@@ -276,7 +276,9 @@ class AnalysisSettings:
         'the end, a pass of >= one revolution whose stretch after its last completed revolution lasts longer than '
         'MMR_END_ARC_SLOWDOWN_FACTOR x the longest revolution of the pass and, doubled, MMR_END_ARC_MIN_FLOOR_PERIODS x '
         'the floor, with no turn of the slow center and no librating episode in it: final_regime arc (range >= pi) or stall, flag extend_time '
-        '(forward), and a non_resonant circulation is capped at medium (record_ends_unresolved). At the start the '
+        '(forward), and a non_resonant circulation is capped at medium (record_ends_unresolved; the minimal policy '
+        "reads it as a candidate span 'arc' and extends, clause A5). Both conventions are read with CONFIDENCE_THIN_BAND: "
+        'a stretch that misses either by less than the band holds too (it only says the edge is unresolved). At the start the '
         'mirror, and one reflection of the slow center an edge cuts (< one revolution between the turn and the edge, '
         '>= one beyond it), give the flag only (backward at the start, forward at the end); so do the clean 1:1 edge '
         'legs of leaf G4c and the edge half-librations of G4h (False = none of this)',
@@ -2825,7 +2827,9 @@ class AnalysisSettings:
         0.1,
         'CONFIDENCE_THIN_BAND',
         'float',
-        'margin U: a decision within this relative distance of a convention; also a secular or ZLK record too short '
+        'margin U: a decision within this relative distance of a convention; a comparison that can only add a doubt '
+        '(a cap, a candidate, a request for a longer record) holds when it misses its convention by less than this '
+        '(the end arc of rule end_arc_extend); also a secular or ZLK record too short '
         'for one cycle that ends in circulation by an end travel below 1 + this many turns is at most medium (W36)',
     )
     confidence_medium_cycles: float = _setting(

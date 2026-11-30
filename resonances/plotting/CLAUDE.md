@@ -239,6 +239,12 @@ figure shows updates both and reruns `make docs-figures`. Every rule below was d
   strip, reason letters, '#id < floor') was removed on 2026-11-16. Numbers ≥ `SCI_FROM`
   (1e6) print as '9.63e35'. The standalone MMR panels' re-run (`mmr_plots._rerun_analysis`) carries the stored verdict, or re-runs with the scans on.
 
+- Multiplet rows (round 9, the author's 1b): the plaque is the angle drawn (`verdict_column_mmr.mmr_header`: on a
+  rule-C catalogue row `argument_status`/`argument_confidence`, the confidence block that level with no pills), the
+  line under it the multiplet (`multiplet_line`: `multiplet 8J-3: RESONANT certain · librates best: X`, coloured by
+  `multiplet_status`; `vc.Header.multiplet`); the Why/Key facts never call a rule-C row's uncounted stretches a
+  libration (`_Mmr.counted` without the fallback there, `_seen_borrowed`); the header names only the side.
+
 ## Known defects (open)
 
 - `benchmark/tools/reclassify.py --figures` writes into `benchmark/data/examples/`; saved figures can be stale.

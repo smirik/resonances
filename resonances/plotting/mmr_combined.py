@@ -135,7 +135,7 @@ from resonances.resonance.analysis.mmr.sampling import body_varpi_slow_unwrap
 from resonances.resonance.analysis.mmr.preprocess import coorbital_planet
 from resonances.resonance.analysis.mmr.owner import FLAG_CATALOGUE, wrapped_angle as owner_wrapped_angle
 from resonances.resonance.analysis.orbit_type import accepted_runs
-from resonances.resonance.analysis.verdict import AngleSubtype, LibrationOrigin
+from resonances.resonance.analysis.verdict import AngleSubtype, LibrationOrigin, Verdict, borrowed_from_member
 
 TWO_PI = 2 * np.pi
 PER_KYR = 1e3  # rad/yr -> rad/kyr
@@ -989,8 +989,12 @@ def orbit_type_text(analysis: MMRAnalysis) -> str:
     """The orbit's type for the header: `verdict.orbit_type`, else the 1:1 regime of a co-orbital (rsp_coorb_regime).
     A sequence of 1:1 regimes (`orbit_type.coorbital_text`: 'compound: horseshoe → tadpole L4') reads 'orbit:
     horseshoe → tadpole L4' (W28 C13, card g03-9 A: one episode, its sub-regimes in time order; 'compound' stays the
-    name of the regime whose swing holds the quasi-satellite and a tadpole well)."""
+    name of the regime whose swing holds the quasi-satellite and a tadpole well). A catalogue row whose status a member
+    gave (rule C) names only its side ('interior'): its own stretches are no counted libration."""
     orbit = str(getattr(analysis.verdict, 'orbit_type', '') or '')
+    # rule C: σ's own stretches count nothing; only the side is named (round 9)
+    if isinstance(analysis.verdict, Verdict) and borrowed_from_member(analysis.verdict):
+        return orbit.split(',')[0] if orbit.startswith(('interior', 'exterior')) else ''
     if orbit.startswith(ORBIT_SEQUENCE_PREFIX):
         return ORBIT_HEADER_PREFIX + orbit[len(ORBIT_SEQUENCE_PREFIX) :]
     if orbit:

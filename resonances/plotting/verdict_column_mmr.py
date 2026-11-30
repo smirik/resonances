@@ -28,7 +28,7 @@ from resonances.plotting import verdict_text as vt
 from resonances.plotting import verdict_vocab as vv
 from resonances.resonance.analysis import policy as pol
 from resonances.resonance.analysis.confidence import Cap
-from resonances.resonance.analysis.verdict import Flag
+from resonances.resonance.analysis.verdict import Flag, borrowed_from_member
 
 FAMILY_TWO_BODY, FAMILY_THREE_BODY, FAMILY_COORBITAL = 'mmr2', 'mmr3', 'coorbital'
 DOCS = 'physics/status-tree.md, physics/confidence.md, libration-analysis.md#names'
@@ -304,6 +304,8 @@ def _decided_words(line: Optional[vc.CheckLine], f: vt.MMRFacts) -> str:
 def subtitle(f: vt.MMRFacts, row: Mapping[str, Any], checks: Sequence[vc.CheckLine]) -> vc.Subtitle:
     key = f.a.resonance.key
     title = f'{key} · {subtype_words(f, row)}'
+    if _own_reading(f)[0]:  # rule C: the plaque is this angle's own reading, the status the member's
+        title = f'{key} on its own: {vc.STATUS_WORDS.get(_own_reading(f)[0], "").lower()} · {f.v.resonant_argument} librates'
     decides = next((line for line in checks if line.decides), None)
     detail = [type_words(f.a.resonance), _decided_words(decides, f)]
     shown = shown_words(f, row)
@@ -341,6 +343,13 @@ def _sigma_fact(f: vt.MMRFacts, row: Mapping[str, Any]) -> str:
     if f.rule in vt.SINGLE_LEAVES:
         swing = 'one 1:1 leg' if f.rule == 'G4c' else 'one half-swing'
         return f'circulates; judged on {swing} between passages{angle}'
+    if status in ('libration', 'episodic') and f.episodes.accepted and borrowed_from_member(f.v) and not _counted(f):
+        # rule C: none of σ's own stretches counts; they are not called a libration (round 9)
+        share = f.episodes.covered_fraction()
+        where = f' ({vt.percent(share)} of {span})' if vt.finite(share) and span else ''
+        return (
+            f'oscillates in {vt.plural(len(f.episodes.accepted), "stretch", "stretches")}{where} about a moving center, none counted{angle}'
+        )
     if status in ('libration', 'episodic') and f.episodes.accepted:
         share = f.episodes.covered_fraction()
         n = _counted(f) or len(f.episodes.accepted)
@@ -763,7 +772,65 @@ def checks(
 # --------------------------------------------------------------------------------------------- confidence
 
 
+def _own_reading(f: vt.MMRFacts) -> Tuple[str, str]:
+    """(status, level) of this angle's own reading (`argument_status`, `argument_confidence`; level '' without one) on a
+    catalogue row whose status a member gave (rule C, `borrowed_from_member`), ('', '') on any other row or a summary
+    written before the column."""
+    status = common.text(getattr(f.v, 'argument_status', ''))
+    if not status or not borrowed_from_member(f.v):
+        return '', ''
+    level = common.text(getattr(f.v, 'argument_confidence', ''))
+    return status, '' if level in ('', 'none') or status in ('uncertain', 'invalid') else level
+
+
+def multiplet_line(f: vt.MMRFacts, row: Mapping[str, Any]) -> Tuple[str, str]:
+    """(line, multiplet status) for a row of a multiplet the package analysed in two rows, a catalogue row and its
+    accepted member (round 9, the author's 1b): 'multiplet 8J-3: RESONANT certain · librates best: 8J-3-1+0+0-4'.
+    The best-librating argument is the member rule C took (`resonant_argument`), else the row whose own status is the
+    multiplet's ('this angle', the parent, the member); the level is printed where it is that argument's own. ('', '')
+    for a row outside a multiplet of two rows."""
+    v = f.v
+    status = common.text(v.multiplet_status)
+    parent = common.text(row.get('parent')) or common.text(getattr(f.a, 'parent', ''))
+    derived = list(getattr(f.a, 'derived', ()) or ())
+    borrowed = borrowed_from_member(v)
+    if not status or not (parent or derived or borrowed):
+        return '', ''
+    own = common.text(getattr(v, 'argument_status', '')) or str(v.status)
+    level = ''
+    if borrowed:
+        best, level = v.resonant_argument, common.text(v.confidence)
+    elif own == status:
+        best, level = 'this angle', common.text(v.confidence)
+    elif parent:
+        best = parent
+    elif derived:
+        best = derived[0].resonance.key
+    else:
+        best = ''
+    comm = common.text(v.commensurability) or f.a.resonance.key
+    word = vc.STATUS_WORDS.get(status, status.upper())
+    level = f' {level}' if level and level != 'none' else ''
+    return f'multiplet {comm}: {word}{level}' + (f' · librates best: {best}' if best else ''), status
+
+
+def mmr_header(f: vt.MMRFacts, row: Mapping[str, Any], family: str, conf: vc.Confidence) -> vc.Header:
+    """The plaque: the row's status, or on a rule-C catalogue row this angle's own reading (`_own_reading`); under
+    it the multiplet's line (`multiplet_line`)."""
+    base = common.header(f.v, row, family, conf)
+    own = _own_reading(f)
+    line, status = multiplet_line(f, row)
+    return replace(base, status=own[0] or base.status, level=own[1] if own[0] else base.level, multiplet=line, multiplet_status=status)
+
+
 def confidence(f: vt.MMRFacts, row: Mapping[str, Any]) -> vc.Confidence:
+    own = _own_reading(f)
+    if own[0]:  # rule C: the plaque's level is this angle's own reading; its pills are not stored (round 9)
+        return vc.Confidence(
+            own[1],
+            f'the level of {f.a.resonance.key} read alone (analysed without its member); the checks below decide the '
+            f'multiplet through {f.v.resonant_argument}',
+        )
     level = str(f.v.confidence or '')
     if level in ('', 'none'):
         missing = []
@@ -1454,7 +1521,7 @@ def mmr_column(
     # D1: a number is printed wherever it is needed (the physics block's ones too)
     emphasis = vt.number_emphasis(f, text.steps, text.checks, vt.info_items(f, text.physics))
     conf = confidence(f, row)
-    header = common.header(f.v, row, family, conf)
+    header = mmr_header(f, row, family, conf)
     lines, rule = checks(f, text, row, emphasis)
     lines = common.tidy_checks(lines)
     caveats = flag_caveats(f, row) + unread_caveats(f, row, text, emphasis)

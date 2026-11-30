@@ -406,6 +406,12 @@ class Verdict:
     cause_term: str = ''
     commensurability: str = ''
     multiplet_status: Optional[Status] = None
+    # the row's own angle as the tree reads it (MMR; round 9, the author's 1b): equal to status, confidence and reason
+    # except on a catalogue row whose status a librating member gave (rule C, reason subresonance_librates): there the
+    # analysis of this angle with the member scan off (`mmr.analyse._argument_reading`); '' for secular and ZLK
+    argument_status: str = ''
+    argument_confidence: str = ''
+    argument_reason: str = ''
     checks: dict[str, CheckValue] = field(default_factory=dict)
     margins: dict[str, MarginValue] = field(default_factory=dict)
     decision_path: list[LedgerEntry] = field(default_factory=list)
@@ -507,6 +513,9 @@ class Verdict:
             'cause_term': self.cause_term,
             'commensurability': self.commensurability,
             'multiplet_status': str(self.multiplet_status) if self.multiplet_status is not None else '',
+            'argument_status': self.argument_status,
+            'argument_confidence': self.argument_confidence,
+            'argument_reason': self.argument_reason,
             'status_code': self.status_code,
         }
         for name in ALL_CHECKS:
@@ -554,7 +563,8 @@ class Verdict:
         The decision path keeps only the comparison names (the numbers are in the row's columns);
         margins keep their class as DECISIVE (the class is a property of the rule, not stored).
         `review_required`/`review_reasons` are not read: they follow from the other columns. Every verdict column must
-        be in the row (`to_flat_dict` writes them all): a missing one raises KeyError.
+        be in the row (`to_flat_dict` writes them all): a missing one raises KeyError, except the additive
+        `argument_*` columns (empty when missing).
         """
         margins = {}
         for key, value in row.items():
@@ -594,6 +604,10 @@ class Verdict:
             cause_term=cell_text(row['cause_term']),
             commensurability=cell_text(row['commensurability']),
             multiplet_status=Status(multiplet) if multiplet else None,
+            # additive measured columns (round 9): a summary written before them reads empty
+            argument_status=cell_text(row.get('argument_status', '')),
+            argument_confidence=cell_text(row.get('argument_confidence', '')),
+            argument_reason=cell_text(row.get('argument_reason', '')),
             checks={name: CheckValue(cell_text(row[name])) for name in ALL_CHECKS if cell_text(row[name])},
             margins=margins,
             decision_path=[LedgerEntry.name_only(name) for name in split_list(row['decision_path'])],
@@ -620,6 +634,18 @@ class Verdict:
             pol_decided_by=cell_text(row['pol_decided_by']),
             pol_objection_check=cell_text(row['pol_objection_check']),
         )
+
+
+def borrowed_from_member(verdict: Verdict) -> bool:
+    """A catalogue row whose status a librating member of its multiplet gave (rule C, `mmr.decide.member_status`):
+    reason subresonance_librates, origin subresonance and the member named in `resonant_argument` ('composite' is the
+    row's own libration about the composite center, not a member's). Its own angle's reading is `argument_status`."""
+    return (
+        str(verdict.reason) == str(Reason.SUBRESONANCE_LIBRATES)
+        and str(verdict.libration_origin) == str(LibrationOrigin.SUBRESONANCE)
+        and bool(verdict.resonant_argument)
+        and verdict.resonant_argument != 'composite'
+    )
 
 
 def join_list(items: Iterable[Any]) -> str:

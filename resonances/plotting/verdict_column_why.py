@@ -46,7 +46,7 @@ from resonances.plotting import verdict_text as vt
 from resonances.plotting.verdict_vocab import BASE_CAUSE_WORDS
 from resonances.resonance.analysis import policy as pol
 from resonances.resonance.analysis.mmr.analyse import QS_STALL_ENTRY
-from resonances.resonance.analysis.verdict import Reason
+from resonances.resonance.analysis.verdict import Reason, borrowed_from_member
 
 MAX_SENTENCES = 5
 WOULD_CHANGE = 'Would change the verdict: '
@@ -302,8 +302,11 @@ class _Mmr:
         self.decided_by = vcc.text(row.get('pol_decided_by')).split(';')[0]
 
     def counted(self) -> List[Mapping[str, Any]]:
-        """The episodes the status counts (episodes.csv `counted`), else the accepted ones the text counts."""
+        """The episodes the status counts (episodes.csv `counted`), else the accepted ones the text counts; none on a
+        catalogue row whose status a member gave (rule C: its own stretches count nothing, round 9)."""
         rows = [row for row in self.f.episodes.rows if vt.episode_accepted(row) and true(row.get('counted'))]
+        if not rows and borrowed_from_member(self.v):
+            return []
         rows = rows or list(self.f.episodes.counted)
         return sorted(rows, key=lambda row: vt._float(row.get('t_start_yr')))
 
@@ -486,11 +489,30 @@ def _seen_slow(m: _Mmr) -> str:
     return f'The swing that counts is on the slow scale: during {where} the center of σ{how} {_panels(M_CENTRE, M_RELATED)}.'
 
 
+def _seen_borrowed(m: _Mmr) -> str:
+    """Sentence 1 of a catalogue row whose status a member gave (rule C, round 9): σ's own stretches are no counted
+    libration; how its centre moves, and its own reading (`argument_status`) when stored."""
+    accepted = m.f.episodes.accepted
+    passed = m.row.get('geo_centre_max_pass_rev')
+    turns = f', whose center passes {vt.fmt(passed)} revolutions one way' if vt.finite(passed) and float(passed) >= 1 else ''
+    stretches = (
+        f'oscillates in {vt.plural(len(accepted), "stretch", "stretches")} about a moving center{turns}' if accepted else 'does not librate'
+    )
+    own = vcc.text(getattr(m.v, 'argument_status', ''))
+    level = vcc.text(getattr(m.v, 'argument_confidence', ''))
+    reason = vcc.text(getattr(m.v, 'argument_reason', ''))
+    gloss = ', '.join(x for x in (level if level != 'none' else '', vt.snake_words(reason) if reason else '') if x)
+    reading = f'; read alone it is {vt.snake_words(own)}' + (f' ({gloss})' if gloss else '') if own else ''
+    return f'σ itself {stretches} {_panels(M_ANGLE, M_CENTRE)}, none of them counted for the status{reading}.'
+
+
 def seen_mmr(m: _Mmr) -> str:
     """Sentence 1: what σ does, by the angle word; a single-swing leaf (G4c/G4h) reads the circulation it judged; a
     K3s row its slow scale."""
     if m.f.rule == 'K3s':
         return _seen_slow(m)
+    if borrowed_from_member(m.v) and not m.counted():
+        return _seen_borrowed(m)
     if m.f.rule in vt.SINGLE_LEAVES and vt.single_swing_clause(m.f) and m.reason != 'baseline_needed':
         return _seen_circulation(m)
     build = SEEN_MMR.get(m.angle)
@@ -684,7 +706,7 @@ def _t_subresonance(m: _Mmr) -> List[str]:
     return [
         f'Its sibling {key}, an angle of the same commensurability with other eccentricity and inclination terms, '
         f'librates about a fixed center while the center of σ moves {_panels(M_RELATED)}; siblings of one '
-        'commensurability are one resonance, so σ takes the sibling’s status.'
+        'commensurability are one resonance, so the status of this row is the multiplet’s, the sibling’s status.'
     ]
 
 
@@ -1251,6 +1273,8 @@ def mmr_why(f, row: Mapping[str, Any]) -> vc.Why:
     # the objection already named by the meaning sentence (`_t_geometric`) is only referred to in the limit
     said = any('objection' in sentence or 'not shown to be' in sentence for sentence in meaning)
     limit = limit_sentence({**row, 'reason': m.reason}, vcc.text(m.v.confidence), said)
+    if borrowed_from_member(m.v) and vcc.text(getattr(m.v, 'argument_status', '')):  # the plaque is σ's own reading
+        limit = f'The multiplet’s level, {vcc.text(m.v.confidence)}, is that of {m.v.resonant_argument}.'
     sentences = [seen_mmr(m), *meaning, excluded_mmr(m), limit]
     return vc.Why(_fit(sentences), would_change_mmr(m))
 

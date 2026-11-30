@@ -143,6 +143,7 @@ references/output.md; every value: references/physics/overview.md and references
 | `angle_status` | what σ does over the whole record (`libration`, `episodic`, `near_separatrix`, `circulation`, `drift`, `insufficient_time`, `undefined`); not the answer |
 | `final_regime` | how the record ends after librating episodes (`circulation`, `libration` = captured at the end), or `arc`/`stall` when σ slows down after circulating (flag `extend_time`) |
 | `reason`, `libration_origin` | why; `dynamic` = this resonance's force was measured; `kinematic`, `induced`, `subresonance`, `unknown` otherwise |
+| `argument_status`, `argument_confidence`, `argument_reason` | MMR: the row's own angle; = `status` except on a `subresonance_librates` catalog row, where it is that angle analysed without the member (the figure's plaque shows it, the line under it the multiplet) |
 | `confidence` | `certain` > `high` > `medium` > `low`: ordinal evidence, not a probability; empty for `uncertain`/`invalid`. Minimal policy: from the evidence alone (below), `confidence_basis` says on what |
 | `caps`, `flags` | `caps` is empty: every cap of the W28 tree is a flag and changes neither status nor level (references/physics/confidence.md) |
 | `policy`, `v2_verdict` | `minimal`; `v2_verdict` is what the W28 tree (the policy's input) said (`status/confidence/reason/action/angle_status`), for comparison only |
@@ -259,7 +260,10 @@ Distinctions that matter when you report:
 - **`subresonance_librates`.** The catalog angle takes the status of a member of its multiplet (σ ± 2mω, nodal
   terms) that holds the center, never more than the member carries: a catalog angle that covers the record itself
   (libration or a union of episodes in its moving well) keeps its own verdict. When counting bodies, count each commensurability once: deduplicate on
-  (`name`, `parent` or `resonance`).
+  (`name`, `parent` or `resonance`). `status` is the commensurability's answer; the catalog angle's own reading is
+  `argument_status` (462672 8J-3+0-5: resonant through 8J-3-1+0+0-4, its own angle transient). Count arguments by
+  `argument_status`. Several members reading bounded at once is one libration of an overlapped multiplet's composite
+  well seen in several frames, not several resonances.
 - **Episodes in the moving well (two-body MMR, v1.1.0).** σ's own episodes stay; the moving well (columns `res_*`;
   rule `well_residence`, G2w) adds stretches between crossings of its outer barrier that hold a closed cycle of
   ψ = σ − c(t) matching the frozen well's loop and in which σ itself turns, and rejects a run of σ that goes over that
@@ -282,9 +286,10 @@ Distinctions that matter when you report:
   a swing below 45° alone keeps `review`.
 - **`extend_time` is a flag, not an action.** It marks a record whose edge a longer integration would resolve, in
   `extend_direction` (`forward`, `backward`, `both`) to `extend_to_years`: σ slows to an arc or a stall after
-  circulating at the end (`final_regime` `arc`/`stall`; a `non_resonant` circulation there is capped
-  `record_ends_unresolved`, ≤ medium), the same at the start, one reflection cut by an edge, a clean 1:1 edge leg.
-  It changes no status or level and keeps the row's action (often `review` or `none`). In a mass run, collect these
+  circulating at the end (`final_regime` `arc`/`stall`; a `non_resonant` circulation there gets the arc as a
+  candidate, `candidate_episode_ids` `arc`: at most medium, action `extend`, clause `A5`; a slowdown within the thin
+  band of the factor 2 counts), the same at the start, one reflection cut by an edge, a clean 1:1 edge leg.
+  Otherwise it changes no status or level and keeps the row's action (often `review` or `none`). In a mass run, collect these
   rows for a second, longer integration (backward ones from the start epoch into the past) rather than reporting
   them as settled; do not count them as captures.
 - **`invalid`** says nothing about the resonance: `alias`/`undersampled` → resample at `resample_step_yr`;

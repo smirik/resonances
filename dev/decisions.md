@@ -800,3 +800,23 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   test). Rejected: exempting a never-left residence from the centre test altogether (lifts the one-way drift); the
   secular turning-centre rule in psi (435092 misses its swing cover by 2-4 deg). 435092 is back to resonant/high;
   315180 11J-5 loses `zone_edge_cycle` (its lift starts after the contradicted cycle).
+- **Nov 30 (round 9, step 1; the author's answers 5a and 1b, done by Claude with Codex).** (5a) A comparison that can
+  only add a doubt is read with the thin band and stands on the row's ledger: `Ledger.compare_setting_within_band`
+  holds a thin miss of a convention and writes both readings (the hand-written forms `near_episode_floor`,
+  `_eligible_floor`, `turn_reflects_within_band`, `_travel_thin` are the same reading). Rule end_arc_extend reads its
+  two conventions so (733736 1M-3+0+2, FAIR run 3: 13.9 kyr after 7.0-kyr revolutions, 1.993 against 2, had missed
+  on a scratch ledger). The minimal policy had turned the cap `record_ends_unresolved` into a flag that nothing read
+  (729890 9J-4 held it and stayed high without an action); it now reads the cap as the stretch it names: the end arc a
+  candidate span 'arc' (non_resonant at most medium) and extend clause A5 (A1/A2/A5 = C14's leg/half/slowdown) —
+  this replaces the dead cap, no new threshold. The other scratch ledgers feed statuses or triggers (F6/B6b/F6g
+  predicates, kinematic routes, subresonance triggers and screens, the QS trigger), not caps: unchanged. 733736
+  integrated to 100 kyr: the 50-kyr end arc is a reversal of the slow circulation; transient/low (one 1.5-cycle
+  episode at 85.7-95.1 kyr, the energy objection, F with no snapshot in the well), extend to 200 kyr. (1b) Codex
+  (independent) confirms: members can read bounded at once only when their difference Delta is bounded or slow over
+  the window; then it is one composite-well libration seen in several frames (246843 9J-4, 486159 3J-1: periods
+  from the projected first harmonic 515-661 / 795-997 yr against 530-683 / 781-977 observed); 462672's Delta winds
+  6.9 turns during the member's libration. `status` stays the commensurability's; additive measured columns
+  `argument_status`/`_confidence`/`_reason` are the row's own angle (`analyse._argument_reading`: on a rule-C row the
+  angle analysed again with the member scan off; 462672 8J-3+0-5 transient/high). The figure's plaque is that own
+  reading, the line under it `multiplet …: STATUS · librates best: …`; the Why/Key facts no longer call a rule-C
+  row's uncounted stretches a libration. Codex: "librates best" names the best-confined angle, not a proven cause.

@@ -110,7 +110,8 @@ The resonant angle $\sigma$, unwrapped: a circulation runs off upwards or downwa
 - a faint fill with a dashed outline labeled `cand`: a candidate the status did not count (an episode a measured
   veto rejected, as in a kinematic or induced row, the episodes of a parent row whose member librates, a leg or
   half-swing that is not counted, or the unfinished arc of an uncertain row: the whole window without a revolution and
-  without a closed slow cycle), shown so the reader can judge it;
+  without a closed slow cycle, or the slow arc a circulating record ends in, rule `end_arc_extend`, which holds the
+  level at medium and asks for a longer record), shown so the reader can judge it;
 - nothing else: rejected runs, runs below the period floor and runs the strength rejected are not drawn; episodes.csv
   lists them (columns `counted`, `candidate`, `reject_reason`) and (l) still shows the accepted ones;
 - a turning point inside the filter's pale edge of a 1:1 angle: a turn read on the orbit-averaged raw angle; it is
@@ -415,6 +416,18 @@ name the panels that show it.
     - `resample to 0.5 yr` (blue), with the step (`resample_step_yr`).
 
     The action appears only in the chip; the text never repeats it.
+
+    A row of a multiplet the package analysed in two rows (a catalog row and its accepted member) has one more line
+    under the plaque: `multiplet 8J-3: RESONANT certain · librates best: 8J-3-1+0+0-4`, the multiplet's status
+    (`multiplet_status`; the line is drawn in its color) and the argument that librates best (the member rule C took, else the row whose
+    own status is the multiplet's: `this angle`, the catalog row, the member). The plaque is always the status of the
+    angle drawn: on a catalog row that takes its member's status (`subresonance_librates`) it is that angle's own
+    reading (`argument_status`, `argument_confidence`), and the subtitle says so (`8J-3+0-5 on its own: transient ·
+    8J-3-1+0+0-4 librates`); Key facts and the Why call its stretches `none counted`, never a libration, and the
+    checks below decide the multiplet. The header names only the side (`interior`). A member that does not librate
+    as well as its catalog row keeps its own plaque (180122 9J-4-1-4: TRANSIENT, `multiplet 9J-4: RESONANT · librates
+    best: 9J-4+0-5`). Several members can read bounded at once in an overlapped multiplet: one libration of the
+    composite well seen in several frames.
 
 2. **Subtitle.** The resonance and the subtype in words, for example `its own libration over the whole record`,
     `induced: borrowed from 5E−16+0+11`, `kinematic (forced) libration of the background` or `too short to decide: slow

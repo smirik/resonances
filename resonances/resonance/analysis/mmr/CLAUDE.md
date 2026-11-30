@@ -199,6 +199,12 @@ guards) → io.
   episode's window, A6b); never more than the libration it carries: a catalogue angle covering the record by itself
   (libration or G2u union, `catalogue_covers`) whose member's row does not keeps its own reading (v1.1.0 2026-11-27,
   642537 8J-3 50 kyr: transient -> resonant; the member's own row stays transient, `multiplet_status` resonant).
+  Round 9 (the author's 1b): `status` stays the commensurability's answer; `argument_status`/`_confidence`/`_reason`
+  are the row's own angle (`analyse._argument_reading`: on a rule-C catalogue row, `verdict.borrowed_from_member`, the
+  angle analysed again outermost with `scan_subresonances=False`, policy included, the second analysis dropped; on
+  every other row its own status). 462672 8J-3+0-5 reads transient/high on its own (its stretches about a centre that
+  turns ~7 times are read in the moving well). The figure's plaque is that own reading, the multiplet line under it
+  (`verdict_column_mmr.multiplet_line`).
 - `roles` (A3a, W28, cards g04-6, g06-1..3, g05-3): splits the decision's other key (`StatusDecision.owner`) by role
   after the status: `owner` only an owner or driver that covers the deciding episode; an owner F7/P2 refused →
   `neighbours` (blocks of its regimes before/during/after the own episodes, by midpoint); a rule C member →
@@ -414,7 +420,12 @@ guards) → io.
   librating episode in it) → final_regime arc/stall, flag `extend_time` forward, cap `record_ends_unresolved` (≤
   medium) only on non_resonant/circulation; a start slowdown, one edge reflection, a G4c LEG_EXTEND edge leg and a G4h
   edge half-libration → the flag only (`Verdict.extend_direction` forward/backward/both, `extend_to_years` =
-  round_up(2T) unless action extend). No status or level from the flag (scratch ledger). Traps: the last revolution as
+  round_up(2T) unless action extend). No status or level from the flag alone (scratch ledger). Both conventions are
+  read with the thin band (`Ledger.compare_setting_within_band`, round 9, the author's 5a): 733736 1M-3+0+2 (FAIR run
+  3, 1.993 against 2) holds; the cap's stretch is written again on the row's ledger. The minimal policy reads the cap
+  (`policy._end_arc`): the arc a candidate span 'arc' (non_resonant at most medium) and extend clause A5 (A1/A2/A5 =
+  C14's leg/half/slowdown); before round 9 the cap was a flag nothing read (729890 9J-4 held, high, no action).
+  Benchmark: no row has the cap. Traps: the last revolution as
   the reference made 2017 XF62 20 kyr (certain) a slowdown at 1.005 ×; the factor 1 is the bound of a steady
   circulation only.
 - **W28 B7 G2c scale ladder** (`analyse._at_ladder_scale`, `_libration_period`, `_slow_scale_cap`;

@@ -203,7 +203,7 @@ and the panel that decides between the two.
 | `jitter_low_e` | medium | invalid: $\varpi$ is undefined at small $e$ |
 | `short_period_aliased` | medium | the turning points are partly the output step's: short-period terms folded into $\sigma_f$ and $a_f$ |
 | `one_cycle_energy_not_conserved` | medium | (1:1) the one cycle may be a passage, not motion in the averaged well |
-| `record_ends_unresolved` | medium | a capture at the end of the record: after circulating, $\sigma_f$ slowed to an arc or a stall that lasts longer than twice its longest revolution ([the record's edges](status-tree.md#how-the-records-edges-end)); a longer integration forward decides |
+| `record_ends_unresolved` | medium (the minimal policy: a candidate span `arc` and extend `A5`) | a capture at the end of the record: after circulating, $\sigma_f$ slowed to an arc or a stall that lasts longer than twice its longest revolution, read with the thin band ([the record's edges](status-tree.md#how-the-records-edges-end)); a longer integration forward decides |
 | `one_coorbital_leg` | medium | (1:1) uncertain: the transient rests on one clean leg between passages (law, energy, two reflecting turns), no closed cycle |
 | `strength_scale_only` | medium | uncertain: only the order-of-magnitude strength agrees, the force is not computed |
 | `all_physics_not_measured` | medium | uncertain: nothing measured shows this angle's own force |

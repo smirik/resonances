@@ -60,7 +60,7 @@ everything; a policy layer (`resonance/analysis/policy.py`) then re-reads the fi
 4. **Everything else is a flag**: every cap of the full tree, zone, owner, subresonance and edge mark. The alias (C5) and the
    undersampled step stay.
 5. **Extend** only for an unfinished libration at the record's end (an end-edge 1:1 leg `A1`, an end-edge
-   half-swing `A2`, insufficient_time or a last counted episode at the end with fewer than
+   half-swing `A2`, a circulation whose record ends in a slow arc `A5` (below), insufficient_time or a last counted episode at the end with fewer than
    `CONFIDENCE_HIGH_CYCLES` cycles `A`), a deciding period above $2T/$`LIBRATION_MIN_TURNING_POINTS` (`B`), or a
    needed veto not measured for lack of length (flag `veto_needs_length`: MMR L4 short of force windows, a ZLK gate
    `short_window`/`planetary_residual`) whose record `pol_veto_need_yr` is within the next-check budget
@@ -440,15 +440,22 @@ edge without one) to the edge.
   circulation whose rate depends on $\sigma$ alone completes the next revolution sooner than a full one takes, so
   this is a slowdown. `final_regime` becomes `arc` (range ≥ π) or `stall` from the last revolution, when it was empty or
   `circulation`, and the flag `extend_time` is set forward. A `non_resonant / circulation` verdict there gets the cap
-  `record_ends_unresolved` (≤ medium): the record ends before it shows whether $\sigma$ circulates on or is
-  captured (2022 BB2: 600 yr after 52-yr revolutions).
+  `record_ends_unresolved`: the record ends before it shows whether $\sigma$ circulates on or is captured (2022
+  BB2: 600 yr after 52-yr revolutions). The minimal policy reads that cap as the stretch it names: the arc, from the
+  last revolution to the end, is a candidate span (`candidate_episode_ids` `arc`, drawn faint), so the row is at most
+  `medium`, and the action is `extend` (clause `A5`) to round_up(2T). Both conventions are read with
+  `CONFIDENCE_THIN_BAND`, as every comparison that can only add a doubt: a stretch that misses either by less than
+  the band holds as well (733736 1M-3+0+2, FAIR run 3: 13.9 kyr after 7.0-kyr revolutions, 1.99 against 2;
+  non_resonant/high → medium, extend to 100 kyr). The ledger keeps both readings, the comparison with the setting
+  (thin) and the one moved by the band.
 - **Flag only.** The same slowdown at the start, one reflection of the slow center cut by an edge (less than a
   revolution between the turn and the edge, at least one beyond it: 2008 EZ84 before 144 yr), a clean 1:1 edge leg
   whose turn reflects (G4c's extend) and an edge half-libration that holds its law (G4h) set `extend_time` with the
   direction of their edge (`backward` at the start, `forward` at the end, `both`); a window that starts at a jump of
   $a$ has no record start to extend. One reflection is no cycle: no cap.
 
-The flag changes no status and no level, whatever the action. `extend_direction` gives the direction and
+The flag alone changes no status and no level, whatever the action (the end arc of a circulation above is read by the
+policy, not through the flag). `extend_direction` gives the direction and
 `extend_to_years` the length: the next check without an estimate, round_up(2T) (with action `extend` the action's
 length stays). The words `libration`, `drift`, `insufficient_time` and `undefined` already say how the record ends:
 no edge stretch is read under them.

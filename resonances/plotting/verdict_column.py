@@ -129,6 +129,11 @@ class Header:
     status: str  # the Status value ('non_resonant')
     level: str  # a LEVELS word, or '' (no level)
     chip: Chip
+    # a row of a multiplet analysed in two rows (round 9, the author's 1b): the plaque is this angle's own reading, the
+    # line under it the multiplet's ('multiplet 8J-3: RESONANT certain · librates best: 8J-3-1+0+0-4'), drawn in the
+    # colour of `multiplet_status`
+    multiplet: str = ''
+    multiplet_status: str = ''
 
     @property
     def word(self) -> str:
@@ -278,7 +283,7 @@ def _group_lines(group: NumberGroup) -> List[str]:
 def _header_text(column: Column) -> List[str]:
     h = column.header
     dots = '●' * LEVEL_DOTS[h.level] + '○' * (4 - LEVEL_DOTS[h.level]) if h.level else '- - - -'
-    return [f'[{h.word}]  {dots} {h.level_word}  → {h.chip.text}']
+    return [f'[{h.word}]  {dots} {h.level_word}  → {h.chip.text}'] + ([plain(h.multiplet)] if h.multiplet else [])
 
 
 def _facts_text(column: Column) -> List[str]:

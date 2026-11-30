@@ -499,6 +499,10 @@ def _header(m: Measure, column: vc.Column, width: float) -> List[Unit]:
     c.y = top + 0.035
     c.lines(lines, 0.0, CHIP_PT, ha='right', right=width - chip_pad)
     c.y = max(height, top + chip_h)
+    if h.multiplet:  # the multiplet's status under this angle's plaque, in its own status colour
+        c.y += 0.06
+        colour = status_colour(h.multiplet_status or h.status)
+        c.paragraph(runs(h.multiplet, Font(SANS, 'bold', SUBTITLE_PT, colour), h.status), 0.0, width, SUBTITLE_PT)
     return [c.unit('header')]
 
 

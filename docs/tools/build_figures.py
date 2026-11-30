@@ -232,9 +232,10 @@ CASES = (
         'Episodes made by a member of the multiplet',
         'The catalog angle librates in episodes about a center that moves with $2(\\varpi_M - \\varpi)$, while its '
         'member $\\sigma + 2(\\varpi_M - \\varpi)$ (13M-24+2+9) keeps a fixed center: the episodes belong to that member '
-        "(reason subresonance_librates), and this row takes the member's status and its 36 cycles. Its own figure draws "
-        "the episodes faint (`cand`, not counted here); the second figure is the member's own verdict, with them "
-        'counted.',
+        "(reason subresonance_librates), and this row's status is the member's, with its 36 cycles. Its own figure "
+        "draws the episodes faint (`cand`, not counted here); its plaque is the catalog angle read on its own "
+        '(`argument_status`), and the line under it says the multiplet\'s status and the member that librates best. '
+        "The second figure is the member's own verdict, with the episodes counted.",
         member='13M-24+2+9',
     ),
     Case(

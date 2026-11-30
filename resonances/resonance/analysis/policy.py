@@ -50,6 +50,7 @@ from resonances.resonance.analysis.geometry import (
     raw_range_in,
     run_of,
 )
+from resonances.resonance.analysis.confidence import Cap
 from resonances.resonance.analysis.ledger import Ledger, LedgerEntry, Margin, Op
 from resonances.resonance.analysis import orbit_type as orbit_type_module
 from resonances.resonance.analysis.mmr import decide as mmr_decide
@@ -111,8 +112,11 @@ N_EPISODE, N_UNION, N_COVER, N_LEG, N_MEMBER = 'episode', 'union', 'cover', 'leg
 # `pol_extend_clause`: an end-edge 1:1 leg (A1), an end-edge half-swing (A2), an unfinished libration at the end (A:
 # A3 insufficient_time, A4 the last counted episode reaches the end with fewer than CONFIDENCE_HIGH_CYCLES), the
 # deciding period longer than 2T / LIBRATION_MIN_TURNING_POINTS (B), a needed veto not measured for lack of length that
-# the next-check budget measures (C: the author, W29 Q5)
+# the next-check budget measures (C: the author, W29 Q5); A5: a non_resonant circulation whose record ends in a slow arc
+# (the tree's end arc, rule end_arc_extend): A1, A2 and A5 are the three end-edge stretches of the tree's flag
+# extend_time (`mmr.decide.edge_sources`: leg, half, slowdown)
 CLAUSE_LEG, CLAUSE_HALF, CLAUSE_END, CLAUSE_PERIOD, CLAUSE_VETO = 'A1', 'A2', 'A', 'B', 'C'
+CLAUSE_ARC = 'A5'
 # the ids a 1:1 leg and a half-swing have in counted/candidate_episode_ids (they are no episode rows)
 LEG_ID, HALF_ID = 'leg', 'half'
 ARC_ID = 'arc'  # candidate_episode_ids: a whole-window stretch without a revolution and without a closed cycle
@@ -438,6 +442,7 @@ def extend_clause(
     *,
     leg_end: bool = False,
     half_end: bool = False,
+    arc_end: bool = False,
     insufficient_time: bool = False,
     has_turning_points: bool = True,
     blocked: bool = False,
@@ -448,7 +453,8 @@ def extend_clause(
 
         status != invalid and the record's end is bounded (no own revolution after the last turning point) and
         A1 an end-edge 1:1 leg with outcome extend (`leg_end`), or A2 an end-edge half-swing holding its law
-        (`half_end`), or A3 the angle is insufficient_time and no counted episode reaches the end, or A4 the last
+        (`half_end`), or A5 a circulation whose record ends in a slow arc (`arc_end`, `_end_arc`), or A3 the angle
+        is insufficient_time and no counted episode reaches the end, or A4 the last
         counted episode reaches the end with N_last < CONFIDENCE_HIGH_CYCLES, or B the deciding period exceeds
         2 T / LIBRATION_MIN_TURNING_POINTS (no turning point at all counts as B on an uncertain row), or C a needed
         veto was not measured for lack of length (flag veto_needs_length) and the record it needs (`veto_need_yr`)
@@ -461,6 +467,8 @@ def extend_clause(
         return CLAUSE_LEG
     if half_end:
         return CLAUSE_HALF
+    if arc_end:
+        return CLAUSE_ARC
     if insufficient_time and not end.last_reaches_end:
         return CLAUSE_END
     if end.last_reaches_end and math.isfinite(end.n_last):
@@ -596,6 +604,8 @@ class _Outcome:
     not_upheld: str = ''  # the tree's leaf whose veto the policy did not uphold
     objections: List[str] = field(default_factory=list)  # the checks behind a forced V ambiguous (`OBJECTION_*`)
     span_tag: str = ''  # the tag of the candidate spans in candidate_episode_ids ('' -> leg or half, `_span_tag`)
+    # the record's end arc after circulation (`_end_arc`): one more candidate span, tagged 'arc'
+    end_arc: Optional[Tuple[float, float]] = None
 
 
 def _keep(v: Verdict, **fields) -> _Outcome:
@@ -656,7 +666,8 @@ def _write(
     v.n_cycles = ev.n_cycles
     v.n_counted_episodes = len(outcome.counted) + len(outcome.counted_spans)
     v.counted_episode_ids = _spans_text(outcome.counted, outcome.counted_spans, LEG_ID)
-    v.candidate_episode_ids = _spans_text(outcome.candidates, outcome.candidate_spans, _span_tag(outcome))
+    candidates = _spans_text(outcome.candidates, outcome.candidate_spans, _span_tag(outcome))
+    v.candidate_episode_ids = join_list([x for x in (candidates, ARC_ID if outcome.end_arc else '') if x])
     v.veto = outcome.veto
     v.confidence_basis = ev.basis()
     v.pol_end_travel_rev, v.pol_t_last_tp_yr, v.pol_period_dec_yr = end.end_travel_rev, end.t_last_yr, end.period_dec_yr
@@ -1413,7 +1424,7 @@ def _counted_cycles(episodes: List[Episode], decisive_id, status: Status, settin
 
 
 def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdict]) -> None:
-    geometry, prep = analysis.geometry, analysis.prep
+    geometry = analysis.geometry
     rule = str(analysis.extra_columns.get('rec_rule', '') or '')
     ledger = Ledger.from_settings(settings)
     # the 1:1 legs are read where they decide (G4c; rule C: a scattering leg is a candidate). Beside an accepted
@@ -1424,14 +1435,47 @@ def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdic
     near = mmr_decide.near_episode_runs(geometry, settings) if geometry is not None else ()
     # the end of the record: the last turning point of any run or candidate span (`_end_witness`), sigma_f's travel after it
     end = EndReading()
+    spans = [(leg.t0_yr, leg.t1_yr) for leg, outcome in legs[0] if outcome] + [(h.t0_yr, h.t1_yr) for h in held]
+    at = len(ledger.entries)
     if geometry is not None:
-        spans = [(leg.t0_yr, leg.t1_yr) for leg, outcome in legs[0] if outcome] + [(h.t0_yr, h.t1_yr) for h in held]
-        t_last = _end_witness(geometry, prep.t_yr, prep.angle_f, spans) if prep is not None else NAN
-        travel = edge_travel_rev(prep.t_yr, prep.angle_f, t_last, geometry.window[1], geometry.window) if prep is not None else NAN
-        ledger.compare('policy:end travel after the last turning point < 1 rev', travel, Op.LT, 1.0, 'rev', 'pol_end_travel_rev')
-        end = EndReading(t_last, travel)
+        end = _mmr_end_witness(analysis, spans, ledger)
     outcome = _mmr_outcome(analysis, rule, settings, ledger, member, end, legs, held)
+    arc = _end_arc(analysis)
+    if arc is not None and geometry is not None and Status(outcome.status) == Status.NON_RESONANT and not outcome.veto:
+        # a candidate span like the others: the end witness reads it (the arc is the last stretch); its entry replaces
+        # the one read without it, in place
+        outcome.end_arc = arc
+        again = Ledger.from_settings(settings)
+        end = _mmr_end_witness(analysis, spans + [arc], again)
+        ledger.entries[at] = again.entries[0]
     _finish_mmr(analysis, outcome, settings, ledger, end, legs, held, near)
+
+
+def _mmr_end_witness(analysis, spans, ledger: Ledger) -> EndReading:
+    """The end of an MMR record (`_end_witness`: the last turning point of any run or candidate span `spans`) and
+    sigma_f's travel after it, on the ledger (one entry)."""
+    geometry, prep = analysis.geometry, analysis.prep
+    t_last = _end_witness(geometry, prep.t_yr, prep.angle_f, spans) if prep is not None else NAN
+    travel = edge_travel_rev(prep.t_yr, prep.angle_f, t_last, geometry.window[1], geometry.window) if prep is not None else NAN
+    ledger.compare('policy:end travel after the last turning point < 1 rev', travel, Op.LT, 1.0, 'rev', 'pol_end_travel_rev')
+    return EndReading(t_last, travel)
+
+
+def _end_arc(analysis) -> Optional[Tuple[float, float]]:
+    """The record's end arc as the stretch it is (rule end_arc_extend, W28 C14, card g01-7 A): when the tree capped a
+    non_resonant circulation record_ends_unresolved (after its last completed revolution sigma_f slows to an arc or a
+    stall longer than MMR_END_ARC_SLOWDOWN_FACTOR x its longest revolution, read with the thin band), the span from that
+    revolution (`final_regime_start_yr`) to the window's end; None otherwise. The policy reads it as a candidate span
+    'arc' (a non_resonant row with a candidate is at most medium) and the extend clause A5: the record ends before it
+    shows whether sigma circulates on or is captured. It replaces the cap, which the minimal policy turned into a flag
+    that nothing read (733736 1M-3+0+2 and 729890 9J-4+0-5 of FAIR run 3 stayed high without an action)."""
+    v, geometry = analysis.verdict, analysis.geometry
+    if geometry is None or str(Cap.RECORD_ENDS_UNRESOLVED) not in v.caps:
+        return None
+    start = v.final_regime_start_yr
+    if start is None or not math.isfinite(start) or not start < geometry.window[1]:
+        return None
+    return float(start), float(geometry.window[1])
 
 
 def _settle_mmr_episodes(analysis, outcome: _Outcome, settings: AnalysisSettings, near) -> List[Episode]:
@@ -1519,6 +1563,7 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
         settings,
         leg_end=legs[2],
         half_end=any(h.edge == LEG_EDGE_END for h in held),
+        arc_end=outcome.end_arc is not None,
         insufficient_time=(outcome.angle_status or v.angle_status) == AngleStatus.INSUFFICIENT_TIME and status == Status.UNCERTAIN,
         has_turning_points=geometry is not None and len(geometry.turning_points) > 0,
         veto_need_yr=veto_need,
@@ -1535,7 +1580,7 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
         veto=outcome.veto,
         veto_thin=outcome.veto_thin,
         second_capture=outcome.second_capture,
-        candidate=bool(outcome.candidates or outcome.candidate_spans),
+        candidate=bool(outcome.candidates or outcome.candidate_spans or outcome.end_arc),
         circulation_clear=_mmr_circulation_clear(v),
         force=mmr_force_shown(v) if status in (Status.RESONANT, Status.TRANSIENT) else '',
     )
@@ -1580,7 +1625,7 @@ def _result(outcome: _Outcome, ev: Evidence, action: Action, clause: str, inputs
         outcome.counted,
         outcome.candidates,
         tuple(outcome.counted_spans),
-        tuple(outcome.candidate_spans),
+        tuple(outcome.candidate_spans) + ((outcome.end_arc,) if outcome.end_arc else ()),
         ev.n_cycles,
         ev.margin == M_FULL,
         ev.veto_state,
@@ -1639,6 +1684,8 @@ def _mmr_extend_to(
     (`mmr.decide.extend_years`)."""
     if clause == CLAUSE_VETO:
         return mmr_decide.next_check(veto_need, span, settings)
+    if clause == CLAUSE_ARC:  # the end arc's own request (`mmr.decide.record_edges`): round_up(f_min T)
+        return mmr_decide.next_check(mmr_decide.min_extension_yr(span, settings), span, settings)
     n_last = end.n_last if math.isfinite(end.n_last) else 0.0
     if math.isfinite(end.period_dec_yr) and end.period_dec_yr > 0 and math.isfinite(span):
         estimate = span + max(settings.confidence_high_cycles - n_last, 1.0) * end.period_dec_yr

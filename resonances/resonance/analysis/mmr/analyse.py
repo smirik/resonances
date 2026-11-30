@@ -119,6 +119,7 @@ from resonances.resonance.analysis.verdict import (
     Status,
     Verdict,
     best_status,
+    borrowed_from_member,
     default_action,
     join_list,
     unmeasured_checks,
@@ -973,6 +974,7 @@ def analyse_mmr(
             return _analyse_mmr_record(series, settings, cells, *options)
         analysis = policy_module.apply_mmr(_analyse_mmr_record(series, settings, cells, *options), settings)
         analysis = _forced_wave_scale(series, analysis, settings, cells, options)
+        _argument_reading(series, analysis, settings, cells, options)
         _coverage_audit(series, analysis, settings)
         _stall_diagnostic(series, analysis, settings)
         analysis.extra_columns.update(well_exit_columns(analysis, settings))
@@ -1095,6 +1097,29 @@ def _forced_wave_scale(series: MMRSeries, analysis: MMRAnalysis, settings: Analy
     v.rules_fired = fire(v.rules_fired, Rule.FORCED_WAVE_SCALE)
     second.extra_columns.update(columns)
     return second
+
+
+def _argument_reading(series: MMRSeries, analysis: MMRAnalysis, settings: AnalysisSettings, cells, options) -> None:
+    """`argument_status`, `argument_confidence`, `argument_reason` of every row of the outermost analysis: the row's own
+    angle as the tree and the policy read it (round 9, the author's 1b). They equal the row's status, level and reason,
+    except on a catalogue row whose status a member gave (rule C, `borrowed_from_member`, its member row present):
+    there the angle is analysed again with the member scan off (`scan_subresonances=False`: no rule C, everything else
+    as in the main pass, the policy included), the measured reading of that angle; nothing else of the row changes and
+    the second analysis is not kept. In an overlapped (composite) multiplet several members read bounded at once (one
+    libration of the composite well in several frames); in a separated one the catalogue angle winds while the member
+    librates (462672 8J-3+0-5: its centre turns ~7 times, member 8J-3-1+0+0-4 resonant)."""
+    rows = [analysis] + list(analysis.derived)
+    for row in rows:
+        v = row.verdict
+        v.argument_status, v.argument_confidence, v.argument_reason = str(v.status), str(v.confidence), str(v.reason)
+    scan_subresonances, scan_owner, parent, centre_scale, quasi_satellite, subfloor = options
+    if parent or not scan_subresonances or not centre_scale or quasi_satellite is not None or subfloor is not None:
+        return
+    if not analysis.derived or not borrowed_from_member(analysis.verdict):
+        return
+    own = analyse_mmr(series, settings, cells, scan_subresonances=False, scan_owner=scan_owner).verdict
+    v = analysis.verdict
+    v.argument_status, v.argument_confidence, v.argument_reason = str(own.status), str(own.confidence), str(own.reason)
 
 
 def _coverage_audit(series: MMRSeries, analysis: MMRAnalysis, settings: AnalysisSettings) -> None:

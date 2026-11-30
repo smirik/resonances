@@ -17,6 +17,12 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   `review_reasons` lists no caps or failed supports (the minimal policy leaves none). `not_measured` is never `fail`.
 - `ledger`: every decisive comparison with its margin U. It feeds the CSV columns, the right column of the figure,
   the verdict text and the confidence; the decision path and the printed numbers must come from it, not be recomputed.
+  A comparison that can only add a doubt (a cap, a candidate, a request for a longer record) is read with the thin
+  band: `Ledger.compare_setting_within_band` holds a convention's thin miss and writes both readings (round 9, the
+  author's 5a: 733736 1M-3+0+2's end arc missed 2 at 1.993 on a scratch ledger). The hand-written forms of the same
+  reading (`near_episode_floor`, `_eligible_floor`, `turn_reflects_within_band`, `_travel_thin`) predate it; the
+  other scratch ledgers (`decide` F6/B6b/F6g wave predicates, the kinematic routes, the subresonance triggers and
+  screens, QS trigger, `_oscillates`) feed statuses or triggers, not caps, and stay as they are.
 - `settings`: `AnalysisSettings` holds every threshold. Fields = `SimulationConfig` attributes = lower-case `.env.dist`
   keys. Shared names `LIBRATION_*`/`FILTER_*`/`SEPARATRIX_*`/`CONFIDENCE_*`; type prefixes `MMR_`/`SECULAR_`/`ZLK_`. A
   new threshold is a field + an `.env.dist` key with a comment (a convention says so, with its physical meaning) + a
@@ -74,7 +80,8 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   TP pairs that only stall a circulation dropped, `geometry.last_reversal_yr`: 143662 s+g5-g8-s3 stays non_resonant), the level `policy.level` from
   N/M/V/S/F (N < `CONFIDENCE_MEDIUM_CYCLES` low; W33 F: an MMR row with none of L4, R0, F passing is at most
   `CONFIDENCE_GEOMETRY_ONLY_MAX`, the identity is no force; S = L1 full and no `filter_sensitive`; a subresonance parent's N is
-  `(member)`; no caps: every cap becomes a flag, `confidence_raw = confidence`, `cell_*` blank, `review_reasons` without
+  `(member)`; no caps: every cap becomes a flag (record_ends_unresolved is read as what it names: the end arc a
+  candidate span 'arc' and extend clause A5, `policy._end_arc`, round 9), `confidence_raw = confidence`, `cell_*` blank, `review_reasons` without
   caps), the action through one extend predicate (`extend_clause`; none at certain, `_certain_clause`; clause C, author Q5: a `veto_needs_length` row whose
 `pol_veto_need_yr` fits `MMR_NEXT_CHECK_SPAN_FACTOR` x T extends to it, beyond it review; an alias with C5 and C2 full
 is certain, Q18), `PolicyResult` (counted and candidate episodes)

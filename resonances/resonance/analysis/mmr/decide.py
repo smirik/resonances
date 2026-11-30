@@ -3400,7 +3400,10 @@ def edge_stretch_holds(
     lasts at least 2 D, read against the floor as a 1:1 leg's 2 L is, `geometry.coorbital_single_legs`; 2008 EZ84's
     start, 87 yr, is 1.57 floors), and a slowdown longer than mmr_end_arc_slowdown_factor x the longest revolution of
     its pass and, when the slow centre reverses inside the window, than the longest time between two of its turns (a
-    circulation near a* that reverses on its own slow scale slows before every reversal: 37908 23J-8, 323879 6V-41)."""
+    circulation near a* that reverses on its own slow scale slows before every reversal: 37908 23J-8, 323879 6V-41).
+    The two conventions are read with the thin band (`Ledger.compare_setting_within_band`): the stretch says only that
+    the edge is unresolved, so a miss within the band holds too (733736 1M-3+0+2, FAIR run 3: 1.993 against 2); the
+    reversal bound is measured and is read as it is."""
     if not stretch.kind:
         return False
     if stretch.side == LEG_EDGE_START and Flag.LAST_REGIME_AFTER_JUMP in geometry.flags:
@@ -3414,13 +3417,14 @@ def edge_stretch_holds(
     prefix = f'{RULE_END_ARC} {stretch.side} {stretch.kind}'
     column = f'geo_{stretch.side}_edge_duration_yr'
     length = 2 * stretch.duration_yr / floor_yr if floor_yr > 0 else math.inf
-    if not ledger.compare_setting(f'{prefix}: 2 x length / floor', length, Op.GE, settings, 'mmr_end_arc_min_floor_periods', 'P', column):
+    floors = f'{prefix}: 2 x length / floor'
+    if not ledger.compare_setting_within_band(floors, length, Op.GE, settings, 'mmr_end_arc_min_floor_periods', 'P', column):
         return False
     if stretch.kind != EDGE_SLOWDOWN:
         return True
     ratio = stretch.duration_yr / stretch.last_rev_yr if is_finite(stretch.last_rev_yr) and stretch.last_rev_yr > 0 else None
     name = f'{prefix}: length / the longest revolution'
-    if not ledger.compare_setting(name, ratio, Op.GT, settings, 'mmr_end_arc_slowdown_factor', '', column):
+    if not ledger.compare_setting_within_band(name, ratio, Op.GT, settings, 'mmr_end_arc_slowdown_factor', '', column):
         return False
     if not is_finite(stretch.reversal_yr):
         return True
@@ -3448,7 +3452,9 @@ def record_edges(
       (range >= pi, as G6) or stall from the last completed revolution, when the final regime was '' or circulation;
       flag extend_time forward; a non_resonant circulation gets the cap record_ends_unresolved (<= medium: the record
       ends before it shows whether sigma circulates on or is captured; 2022 BB2's last 500 yr). Its comparisons go to
-      `ledger` only then.
+      `ledger` only then (each with its thin band: `edge_stretch_holds`). The minimal policy reads that cap as the
+      stretch it names: a candidate span 'arc' (non_resonant at most medium) and the extend clause A5
+      (`policy._end_arc`).
     - Start slowdown, and one reflection of a 1:1 angle at either edge (2008 EZ84 at 144 yr): the flag only (backward
       at the start, forward at the end), no cap: one reflection is no cycle (g01-4 A keeps EZ84 high).
     - Without a librating episode: a clean 1:1 edge leg whose turn reflects (leaf G4c's LEG_EXTEND) and an edge
@@ -3456,7 +3462,7 @@ def record_edges(
 
     The flag's length: the N8 next check without an estimate, round_up(max(f_min T, ...)) = round_up(f_min T)
     (`next_check` of `min_extension_yr`; no 1:1 exit estimate, D18 rejected). Comparisons that only set the flag are
-    read on a scratch ledger: the flag changes no status and no level."""
+    read on a scratch ledger (with the same thin band): the flag alone changes no status and no level."""
     unchanged = RecordEdges(regime, regime_start_yr)
     if not settings.mmr_record_edge_stretch or geometry is None:
         return unchanged
@@ -3483,7 +3489,8 @@ def edge_sources(
     geometry: Geometry, reported: AngleStatus | str, episodes: Sequence[Episode], floor_yr: float, settings: AnalysisSettings
 ) -> List[Tuple[str, str, Optional[EdgeStretch]]]:
     """(edge, what, the stretch or None) of everything that sets the flag extend_time (`record_edges`): the edge
-    stretches that hold (`edge_stretch_holds` on a scratch ledger, not under `WORDS_OF_THEIR_OWN`), and without a
+    stretches that hold (`edge_stretch_holds` on a scratch ledger, thin band included; `record_edges` writes the
+    cap's stretch again on the row's ledger; not under `WORDS_OF_THEIR_OWN`), and without a
     librating episode the 1:1 edge legs of outcome LEG_EXTEND ('leg') and the edge half-librations that hold their
     law ('half')."""
     scratch = Ledger.from_settings(settings)
