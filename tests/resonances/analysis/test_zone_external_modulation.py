@@ -392,7 +392,11 @@ def test_a_short_librator_has_a_standing_separatrix():
     """F5 through the analysis (Codex's short_librator): a libration at h = 0.15 in sigma_ddot = -w0^2 m(t) sin sigma,
     m = 1 + 0.2 sin(2 pi t / 3000 yr), e = 0.15 sqrt(m) (q = 2 for 3J-1), over 1500 yr. P_cyc = 385 yr: the effective
     window 3 P_cyc = 1155 yr leaves no sample a window from both edges (2 x 1155 > 1500), so the zone is the flagged
-    standing [1, 1] (84af9cd: [0.975, 1.025] from an edge-dominated filter, no flag); the status stays resonant."""
+    standing [1, 1] (84af9cd: [0.975, 1.025] from an edge-dominated filter, no flag); the status stays resonant.
+
+    The libration is placed about the stable centre of the directly averaged 3J-1 potential for these elements
+    (Jupiter's fixed orbit and varpi = 1 rad of `w18_series`: 256.7 deg, `Strength.centre_theory_deg`), so it lies in
+    its well; about 0 it would miss the well by 76-106 deg and, since P2 (2026-11-27), stay uncertain (outside_well)."""
     from tests.resonances.independent_w18.test_w18_separatrix import _series as w18_series
 
     t = np.arange(0.0, 1501.0, 1.0)
@@ -400,10 +404,11 @@ def test_a_short_librator_has_a_standing_separatrix():
     def strength(x):
         return 1 + 0.2 * np.sin(2 * np.pi * x / 3000.0)
 
+    centre = np.radians(256.7)
     sol = solve_ivp(
-        lambda x, y: [y[1], -(W0**2) * strength(x) * np.sin(y[0])],
+        lambda x, y: [y[1], -(W0**2) * strength(x) * np.sin(y[0] - centre)],
         (t[0], t[-1]),
-        [0.0, 2 * W0 * np.sqrt(0.15)],
+        [centre, 2 * W0 * np.sqrt(0.15)],
         t_eval=t,
         rtol=2e-11,
         atol=1e-13,

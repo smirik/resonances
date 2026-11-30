@@ -2,7 +2,7 @@
 
 Independent truths:
 - the member keys of sigma +- 2 omega and sigma +- 4 omega of 2003 UG22 10E-17+0+7, written by hand from omega =
-  varpi - Omega (10E-17+0+9[N-2,NE+0] is of degree 9 + 2 = 11 > MATRIX_2BODY_ORDER_MAX);
+  varpi - Omega (10E-17+0+9+0-2 is of degree 9 + 2 = 11 > MATRIX_2BODY_ORDER_MAX);
 - the invariable-plane elements from position and velocity: Kepler's equation, r and v rotated into a frame built
   from the invariable pole of const.py (its own longitude origin, the ascending node), the classical r, v -> elements
   formulas (Murray & Dermott 1999, sect. 2.8); the mean anomaly does not depend on the plane, and a d'Alembert angle
@@ -39,8 +39,8 @@ def test_omega_members_beyond_the_degree_limit_only_with_the_nodes():
     spec = ResonanceSpec.from_key('10E-17+0+7')
     dmax = sr.degree_max(spec, S)
     assert dmax == 10
-    plus2, minus2 = '10E-17+0+9[N-2,NE+0]', '10E-17+0+5[N+2,NE+0]'  # degree 11 and 7
-    plus4, minus4 = '10E-17+0+11[N-4,NE+0]', '10E-17+0+3[N+4,NE+0]'  # degree 15 and 7
+    plus2, minus2 = '10E-17+0+9+0-2', '10E-17+0+5+0+2'  # degree 11 and 7
+    plus4, minus4 = '10E-17+0+11+0-4', '10E-17+0+3+0+4'  # degree 15 and 7
     # i = 15 deg from the invariable plane: the nodal members join, sigma +- 2 omega and +- 4 omega whatever the degree
     assert sr.nodal_applies(math.sin(15 * DEG / 2), S)
     members = sr.enumerate_subresonances(spec, dmax, True, S.mmr_subresonance_omega_harmonics)
@@ -66,7 +66,7 @@ def test_omega_members_of_a_three_body_angle():
     # 4E+9S-5+0+0-8 (2013 AS27): omega is the body's, the planets' coefficients do not change
     spec = ResonanceSpec.from_key('4E+9S-5+0+0-8')
     keys = {sr.member_key(spec, v) for v in sr.omega_vectors(spec, 1)}
-    assert keys == {'4E+9S-5+0+0-6[N-2,NE+0,NS+0]', '4E+9S-5+0+0-10[N+2,NE+0,NS+0]'}
+    assert keys == {'4E+9S-5+0+0-6+0+0-2', '4E+9S-5+0+0-10+0+0+2'}
 
 
 # --- S1: one frame ---------------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ def test_a_nodal_member_is_built_in_one_frame():
     # sigma + 2 omega = 10 lambda'_E - 17 lambda' + 9 varpi' - 2 Omega', every element from the invariable plane
     series, body, earth = _record()
     member = sr.member_spec(series.resonance, (9, 0, -2, 0))  # (varpi, varpi_E, Omega, Omega_E)
-    assert member.key == '10E-17+0+9[N-2,NE+0]'
+    assert member.key == '10E-17+0+9+0-2'
     expected = _invariable_member(body, earth, dict(lam_e=10, lam=-17, varpi=9, node=-2))
     built = np.asarray(series.angle_wrapped) + sr.slow_offset(series.resonance, member, series)
     assert np.max(np.abs(_wrap(built - expected))) < 1e-9
@@ -257,7 +257,7 @@ def test_table_order_puts_the_weak_members_last_then_e_then_w():
 
 def test_listed_member_text_and_columns():
     m = sr.ListedMember(
-        key='31E-36+0+7[N-2,NE+0]',
+        key='31E-36+0+7+0-2',
         degree=9,
         nodal=True,
         rate_rad_yr=-4.1e-5,
@@ -268,7 +268,7 @@ def test_listed_member_text_and_columns():
         slow_cycles=0.093,
         swing_ratio=1.86,
     )
-    assert m.text() == '31E-36+0+7[N-2,NE+0]:0.44:0.85:0.093:1.9'
+    assert m.text() == '31E-36+0+7+0-2:0.44:0.85:0.093:1.9'
     scan = sr.SubresonanceScan(
         triggers=(),
         support=(),
@@ -340,27 +340,27 @@ def test_ug22_sigma_plus_two_omega_leads_the_list():
     # scan window is that piece (0.17-19.9 kyr). Degree 11: listed only with MMR_SUBRESONANCE_OMEGA_HARMONICS
     analysis = _analysis('mmr2__2003_UG22__10E-17+0+7')
     sub = analysis.subresonances
-    rank, member = _listed(analysis)['10E-17+0+9[N-2,NE+0]']
+    rank, member = _listed(analysis)['10E-17+0+9+0-2']
     assert rank == 1 and member.degree == 11 and member.nodal
     assert np.degrees(member.width_rad) == pytest.approx(101, rel=0.10) and member.explained == pytest.approx(0.96, rel=0.10)
     assert np.degrees(sub.catalogue_row.width_rad) == pytest.approx(250, rel=0.10)
     assert 'crossing' in sub.strength_caveat  # q = 0.90 au crosses Earth's orbit: the d'Alembert factor is no measure
-    assert sub.to_columns()['sub_rank1_key'] == '10E-17+0+9[N-2,NE+0]'
+    assert sub.to_columns()['sub_rank1_key'] == '10E-17+0+9+0-2'
 
 
 @pytest.mark.benchmark
 def test_as27_frame_changes_the_order_but_not_the_verdict(monkeypatch):
     # mixed frame (the package before W20, and the G report): sigma + 2 omega W 13.2 deg, E 0.975 (+-15 % on W: running
-    # means against the W_c low-pass); one frame: sigma + 2 omega and 31E-36+1+2[N+2] tie (Codex: S 0.470 and 0.471)
+    # means against the W_c low-pass); one frame: sigma + 2 omega and 31E-36+1+2+0+2 tie (Codex: S 0.470 and 0.471)
     one = _analysis('mmr2__2013_AS27__31E-36+0+5')
     mixed = _analysis('mmr2__2013_AS27__31E-36+0+5', mixed=True, monkeypatch=monkeypatch)
-    rank, member = _listed(mixed)['31E-36+0+7[N-2,NE+0]']
+    rank, member = _listed(mixed)['31E-36+0+7+0-2']
     assert rank == 1 and np.degrees(member.width_rad) == pytest.approx(13.2, rel=0.15)
     assert member.explained == pytest.approx(0.975, rel=0.10)
     assert 'frame_mixed' in mixed.subresonances.flags and 'frame_mixed' not in one.subresonances.flags
     listed = _listed(one)
-    plus2, rival = listed['31E-36+0+7[N-2,NE+0]'][1], listed['31E-36+1+2[N+2,NE+0]'][1]
-    ranks = {listed['31E-36+0+7[N-2,NE+0]'][0], listed['31E-36+1+2[N+2,NE+0]'][0]}
+    plus2, rival = listed['31E-36+0+7+0-2'][1], listed['31E-36+1+2+0+2'][1]
+    ranks = {listed['31E-36+0+7+0-2'][0], listed['31E-36+1+2+0+2'][0]}
     assert max(ranks) - min(ranks) == 1 and abs(plus2.explained - rival.explained) < 0.01
     # W20 round C (review B #11): AS27's factors are unreliable (e, i, crossing), so the list is by E alone: the members
     # test E' calls weak (E 0.98, 0.97, 0.91) now come before the tie instead of after every member it lets through

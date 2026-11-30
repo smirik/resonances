@@ -67,7 +67,7 @@ from .combined_numbers import (  # noqa: F401  (re-exported: the API of this mod
     unit_of,
 )
 from .style import VerdictFigureLayout
-from .verdict_vocab import snake_words
+from .verdict_vocab import PLANET_INEQUALITIES, snake_words
 from .verdict_text import episode_accepted, episode_marks, fmt, interval, residence_sides, years
 
 NOT_RUN_NO_TRIGGER = 'not run: no trigger'
@@ -457,12 +457,19 @@ def _forced_wave(episode: Mapping[str, Any]) -> bool:
 
 
 # episodes.csv `forced_wave` routes that are no forced wave found (W28 B2, B6b): their words in the episode line
-FORCED_ROUTE_WORDS = {'strength': ' forced (strength)', 'unconfirmed_ripple': ' unconfirmed ripple'}
+FORCED_ROUTE_WORDS = {
+    'strength': ' forced (strength)',
+    'unconfirmed_ripple': ' unconfirmed ripple',
+}
 
 
 def _forced_words(episode: Mapping[str, Any]) -> str:
-    """' forced wave' (F6), ' forced (strength)' (a 5s row, B2) or ' unconfirmed ripple' (B6b), by the route."""
-    return FORCED_ROUTE_WORDS.get(str(episode.get('forced_wave')).strip(), ' forced wave')
+    """' forced wave' (F6), ' forced (strength)' (a 5s row, B2), ' unconfirmed ripple' (B6b) or ' unconfirmed ripple (great
+    inequality)' (F6g), by the route."""
+    route = str(episode.get('forced_wave')).strip()
+    if route in PLANET_INEQUALITIES:  # F6g
+        return f' unconfirmed ripple ({PLANET_INEQUALITIES[route][0].removeprefix("the ")})'
+    return FORCED_ROUTE_WORDS.get(route, ' forced wave')
 
 
 # episodes.csv ineligible_reason of an accepted run the status does not count and no other mark names (W28 C11, card

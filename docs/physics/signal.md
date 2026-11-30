@@ -7,6 +7,66 @@ mean-motion resonance; secular and Lidov-Kozai angles use their own cutoff
 ([Secular and Lidov-Kozai](secular-zlk.md)). The [dry-run](../dry-run.md) applies the same rules to the initial
 elements, before the integration starts.
 
+## The frame of the elements
+
+Every saved element and every angle (the body's and the planets' $a$, $e$, $i$, $\Omega$, $\omega$, $M$, $\lambda$,
+$\varpi$) is an osculating element about a **primary** with a gravitational parameter $\mu$. The integration itself
+does not depend on this choice; the choice decides how much short-period motion of the frame enters the elements.
+
+**Principle (`ELEMENTS_FRAME=jacobi`, the default): each orbit is taken about the centre of mass of the Sun and the
+massive bodies interior to it, with $\mu = G(M_\odot + \sum_{\text{interior}} m_j + m)$.** "Interior" means a smaller
+heliocentric $a$ at the start of the run; the set is fixed for the run (a frame that changes during the run would put
+steps into the elements). The planets follow the same rule, so Neptune is taken about the barycentre of the Sun and
+Mercury–Uranus. Two cases need a word:
+
+- a body in a planet's co-orbital zone, $|a/a_P - 1| <$ `ELEMENTS_COORBITAL_HILL_FACTOR` $\times (m_P/3M_\odot)^{1/3}$
+  (3 Hill radii, a convention), is neither inside nor outside the planet: it takes the planet's own primary
+  (a Jupiter Trojan: the Sun + Mercury–Mars, as Jupiter; a Neptune Trojan: the Sun + Mercury–Uranus);
+- with `SOLAR_SYSTEM_MOON=True` the Moon counts exactly when the Earth does.
+
+The result is heliocentric where heliocentric elements are the natural ones and barycentric where those are: for a
+main-belt asteroid, a Hilda, a Jupiter Trojan or an NEA the primary is the Sun plus the inner planets ($\le 6\times
+10^{-6} M_\odot$ at $\le 1.5$ au: the elements differ from the heliocentric ones only by the inner planets' own
+reflex, $\le 4\times10^{-5}$ in $e$), for a TNO it is
+the barycentre of the whole system. Gladman & Volk (2021, ARA&A 59, 203, §2) give the reason: the inner Solar
+System sees the Sun as its centre, while a TNO sees the Solar System as one mass at the barycentre; heliocentric
+elements of a TNO vary with the giant planets' periods because the Sun moves about the barycentre.
+
+**Why it matters for a TNO.** Jupiter and Saturn move the Sun about the barycentre by $\approx 0.005$ and $0.003$ au
+at $\approx 12.5$ and $2.8$ m/s (periods 11.86 and 29.46 yr). Seen from the Sun, a body at 43 au ($v \approx 4.5$
+km/s) gets a velocity offset of relative size $\beta \approx 2.8\times10^{-3}$, so its heliocentric eccentricity
+vector wobbles by $\beta$ to $2\beta$ (rms $\approx 0.0045$). And since $\mu = GM_\odot$ omits the planets' mass
+$\varepsilon M_\odot$ ($\varepsilon \approx 1.34\times10^{-3}$), $1/a_\text{osc} = (1+\varepsilon)/a - 2\varepsilon/r$:
+$a$ and $\lambda$ carry a wave at the body's own period of half-amplitude $2\varepsilon e a$ (the reason for the orbit
+bound of the cutoff, below). Both vanish in the Jacobi frame. Measured on one 20-kyr trajectory read in both frames
+(SABA(10,6,4), dt = 58 d, 0.5-yr step; the part of each series faster than max(50 yr, 3 P_orb)):
+
+| body | heliocentric: e-vector, $a$ | Jacobi: e-vector, $a$ |
+|---|---|---|
+| 548504 (4N−7, $e \approx 0.004$) | 0.0047, 0.18 au | 0.00028, 0.0026 au |
+| 15807 (4N−7), 15788 (Plutino) | 0.0048, 0.18 au; 0.0043, 0.16 au | 0.00028, 0.0037 au; 0.00014, 0.0064 au |
+| 15874 (scattered, $e = 0.58$) | 0.0051, 0.47 au | 0.00026, 0.044 au |
+| 433, 463, 1921, 1862, 588 (inner, Trojan) | 1e-4 to 2e-3, 1e-4 to 6e-3 au | the same; differences $\le 4\times10^{-5}$ in $e$, $2\times10^{-4}$ au in $a$, 0.002° in $\lambda$ |
+
+A full barycentric frame for every body would be wrong inside: for the same main-belt, Trojan and NEA orbits it
+raises the fast e-vector 1.8–32 times and the fast $a$ 1.7–74 times (Jupiter's reflex enters instead of leaving). For
+Centaurs between Saturn and Uranus (2060, 10199, 54598, 5145, 8405; 5 kyr) the Jacobi and the barycentric frames
+agree to about 1 % and are 1.1–4.4 times quieter than heliocentric in the e-vector. With $e \approx 0.004$, 548504's
+heliocentric $\varpi$ has no direction (the wobble is as large as $e$, $\sigma$ with $3\varpi$ steps by ~175°
+between outputs: `invalid`/`undefined_phase`); in the Jacobi frame $e$ stays within 0.0024–0.0042 and $\sigma$
+circulates cleanly (`non_resonant`/circulation, 52 turns in 200 kyr).
+
+The catalogues' elements are heliocentric (AstDyS, MPC, Horizons): bodies are added with the Sun as primary; only the
+output is read in the frame. `ELEMENTS_FRAME=heliocentric` reads every orbit about the Sun, as every run before
+1.1.0 did. A restored run keeps the frame it was saved in (simulation.json `elements_frame`; a run written before 1.1.0 has no
+key and is refused): the analysis reads the saved series as they are. Converting a heliocentric run needs the state of the
+planets interior to the body at every output: with them saved (a TNO: Jupiter–Neptune) the conversion is exact per
+row (no integration), but the package does not do it.
+
+The analysis converts between $a$ and the mean motion with $GM_\odot$ (`a_res`, $a_*$, the strength). In the Jacobi
+frame a TNO's true $\mu$ is $GM_\odot(1+\varepsilon)$, so these differ from the frame's $a$ by $\varepsilon/3$
+($\approx 0.02$ au at 44 au), against $4\varepsilon/3$ for the mean heliocentric $a$.
+
 ## The angle and its rate
 
 The angle $\sigma$, its rate model $\nu(a)$ and the exact resonance $a_*$, where $\nu(a_*) = 0$, are defined on
@@ -106,7 +166,8 @@ with the factors `MMR_FILTER_SYNODIC_FACTOR` = 1.5 and `MMR_FILTER_ORBIT_FACTOR`
 own period $P_\text{orb} = 2\pi/n(\langle a\rangle)$ and the divisor `FILTER_MIN_LIBRATION_CUTOFFS` = 2
 (`flt_cutoff_binding` names the bound that sets $P_c$).
 
-The orbit bound is there because heliocentric elements osculate about $GM_\odot$ alone, while a body moves about the
+The orbit bound is there because heliocentric elements (`ELEMENTS_FRAME=heliocentric`, every run before 1.1.0)
+osculate about $GM_\odot$ alone, while a body moves about the
 Sun and the planets inside its orbit, of mass $\varepsilon M_\odot$ ($\varepsilon \approx 1.34\times10^{-3}$ for
 Jupiter to Neptune). From the energy integral, $1/a_\text{osc} = (1+\varepsilon)/a - 2\varepsilon/r$, so $a$ (and
 $\lambda$) carry a wave at the body's own $P_\text{orb}$ of half-amplitude $\approx 2\varepsilon e a$: measured
@@ -114,7 +175,9 @@ $\lambda$) carry a wave at the body's own $P_\text{orb}$ of half-amplitude $\app
 $P_{\text{syn},j} > P_\text{orb}$ with every outer planet, and so has an outer body inside the planet's 1:2, so the
 orbit bound acts only beyond a 1:2 ($P_\text{orb} > P_{\text{syn},j}$): TNOs and Centaurs against Uranus or
 Neptune. Without it the synodic bound let that wave through as libration cycles (523683 2U-9, 379 yr). Barycentric
-elements would remove the wave at its source; they change $a$ and every angle and are a separate study.
+elements remove the wave at its source: the default frame, `ELEMENTS_FRAME=jacobi`, has none
+([above](#the-frame-of-the-elements)). The bound is kept for both frames for now (it also sets how fast a TNO
+libration may be read; whether to drop it for Jacobi records is open).
 $P_\text{floor}$ is the **shortest libration** the angle may have:
 
 - `MMR_LIBRATION_PERIOD_MIN_YR` = 150 yr for every MMR except the 1:1. This is a convention, not a physical minimum.

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 # -- vocabulary (one table of colours: the spec's plaque colours, white text >= 4.5:1, decision D4)
 
@@ -211,6 +211,9 @@ class EvidenceRow:
 class Evidence:
     title: str  # 'Evidence: is this 2J−1’s own pendulum?'
     rows: Tuple[EvidenceRow, ...] = ()
+    # a drawing under the rows, with `lines()` for the text export and `draw(ax, i)` per panel
+    # (`well_snapshots.WellDiagram`: the well test of the strength check F); None: text only
+    diagram: Any = None
 
 
 @dataclass(frozen=True)
@@ -300,6 +303,8 @@ def _evidence_text(column: Column) -> List[str]:
         out.append(plain(evidence.title))
         width = max((len(row.label) for row in evidence.rows), default=0)
         out += [f'  {row.icon} {row.label.ljust(width)}  {plain(row.value)}' for row in evidence.rows]
+        if evidence.diagram is not None:
+            out += list(evidence.diagram.lines())
     return out
 
 

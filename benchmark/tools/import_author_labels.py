@@ -1,8 +1,9 @@
 """Merge the author's export from review_page/ (author_labels_<date>.csv) into labels.csv.
 
 Writes only author_* columns: author_bucket (the status in bucket spelling: non_resonant -> non-resonant),
-author_confidence, author_angle_status, author_comment, author_discuss, author_agreed_with_claude,
-author_labelled_at. claude_* and every other column are never touched (checked before writing).
+author_confidence, author_angle_status, author_discuss, author_agreed_with_claude, author_labelled_at. The author's
+free-text comments stay out of git: they go to the local benchmark/local/label_comments.csv, and the export's comment
+column is emptied once they are there (author_comment in labels.csv stays empty). claude_* and every other column are never touched (checked before writing).
 
 Per row of the export:
   - unknown example_id -> reported, skipped;
@@ -10,7 +11,7 @@ Per row of the export:
   - status set -> author_bucket, author_confidence, author_angle_status replaced (confidence may be empty:
     uncertain/invalid carry none);
   - status empty (only a comment or the discuss flag) -> author_bucket etc. kept;
-  - author_comment, author_discuss, author_agreed_with_claude, author_labelled_at always taken from the row.
+  - author_discuss, author_agreed_with_claude, author_labelled_at always taken from the row.
 labels.csv is rewritten atomically under labels.lock (the lock tools/integrate.py takes).
 
 Usage (from the repository root):
@@ -95,7 +96,6 @@ def merge(labels: list[dict], export: list[dict]) -> tuple[list[dict], collectio
             target['author_bucket'] = bio.status_bucket(status)
             target['author_confidence'] = row.get('confidence', '').strip()
             target['author_angle_status'] = row.get('angle_status', '').strip()
-        target['author_comment'] = row.get('comment', '')
         target['author_discuss'] = truthy(row.get('discuss', ''))
         target['author_agreed_with_claude'] = truthy(row.get('agreed_with_claude', ''))
         target['author_labelled_at'] = ts or current_ts
@@ -104,6 +104,24 @@ def merge(labels: list[dict], export: list[dict]) -> tuple[list[dict], collectio
         if status:
             stats[f'status {status}'] += 1
     return labels, stats, log
+
+
+def local_comments(path: Path, export: list[dict]) -> int:
+    """Append the export's comments to the local comment file (once) and empty them in the export."""
+    rows = [
+        {'file': path.name, 'key_column': 'example_id', 'key': r['example_id'], 'column': 'comment', 'text': r['comment']}
+        for r in export
+        if r.get('comment', '').strip()
+    ]
+    if not rows:
+        return 0
+    bio.append_comments(rows)
+    fields = list(export[0])
+    with open(path, 'w', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fields, lineterminator='\n')
+        writer.writeheader()
+        writer.writerows({**r, 'comment': ''} for r in export)
+    return len(rows)
 
 
 def newest_export() -> Path:
@@ -151,6 +169,9 @@ def main(argv=None) -> int:
                 writer.writerow({c: row.get(c, '') for c in columns})
         os.replace(tmp, LABELS)
     print(f'written {LABELS}')
+    moved = local_comments(path, export)
+    if moved:
+        print(f'{moved} comments moved to {bio.COMMENTS_CSV} (the export keeps an empty comment column)')
     if args.tree:
         sys.path.insert(0, str(Path(__file__).parent))
         from bench_io import build_review_tree

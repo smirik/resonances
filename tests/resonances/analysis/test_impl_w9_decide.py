@@ -244,11 +244,38 @@ def test_both_librating_keep_their_own_verdicts():
     assert decide.members_locked(LIBRATING_ANGLE, member) == 1.0
     assert decide._foreign(LIBRATING_ANGLE, _accepted_scan(), None, S, ledger, member) is None  # the tree goes on
     assert any(entry.column == 'sub_members_locked' for entry in ledger)
-    # a librating catalogue angle next to a transient member: the member takes it
+    # a librating catalogue angle next to a transient member: the member carries only a part of the libration, the
+    # catalogue row keeps its own reading (v1.1.0, 642537 8J-3; before, the member's transient replaced it)
     transient_member = _member_verdict(Status.TRANSIENT, AngleStatus.EPISODIC)
     assert decide.members_locked(LIBRATING_ANGLE, transient_member) == 0.0
-    assert decide._foreign(LIBRATING_ANGLE, _accepted_scan(), None, S, _ledger(), transient_member).status == Status.TRANSIENT
+    assert decide._foreign(LIBRATING_ANGLE, _accepted_scan(), None, S, _ledger(), transient_member) is None
     assert np.isnan(decide.members_locked(TRANSIENT_ANGLE, member))
+
+
+UNION_ANGLE = decide.AngleDecision(AngleStatus.LIBRATION, AngleSubtype.REGIME_CHANGE, decide.RULE_UNION, 0)
+
+
+@pytest.mark.parametrize(
+    'angle, member_word, member_takes',
+    [
+        # the catalogue's episodes cover the record together (G2u): a member transient in its own frame takes nothing
+        (UNION_ANGLE, (Status.TRANSIENT, AngleStatus.EPISODIC), False),
+        # a member librating over the record carries the whole libration: its status (resonant) as before
+        (UNION_ANGLE, (Status.RESONANT, AngleStatus.LIBRATION), True),
+        # an episodic catalogue angle (not covering): the member's status, as rule 1 always did (31935 9M-16)
+        (TRANSIENT_ANGLE, (Status.RESONANT, AngleStatus.LIBRATION), True),
+        (TRANSIENT_ANGLE, (Status.TRANSIENT, AngleStatus.EPISODIC), True),
+        (decide.AngleDecision(AngleStatus.CIRCULATION, AngleSubtype.NONE, 'G4'), (Status.TRANSIENT, AngleStatus.EPISODIC), True),
+    ],
+)
+def test_a_member_takes_only_the_libration_it_carries(angle, member_word, member_takes):
+    ledger = _ledger()
+    decision = decide.member_status(angle, _accepted_scan(), _member_verdict(*member_word), ledger)
+    assert (decision is not None) == member_takes
+    if member_takes:
+        assert (decision.status, decision.reason, decision.owner) == (member_word[0], Reason.SUBRESONANCE_LIBRATES, '9M-16+2+5')
+    else:
+        assert any(entry.name.startswith('1 the catalogue angle') for entry in ledger)
 
 
 def test_a_member_without_its_own_row_keeps_the_old_leaf():

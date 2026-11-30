@@ -28,8 +28,14 @@ class Rule(StrEnum):
     # joins and episodes
     FRAME_JOIN = 'frame_join'
     STALL_JOIN = 'stall_join'
+    EDGE_STEP_CUT = 'edge_step_cut'  # MMR: a short tail that leaves the core's band cut off a run whose centre moves
     REGIME_CUT_MARK = 'regime_cut_mark'  # not 1:1: a centre step or stall inside one libration region (q-5 i)
     BOUNDED_GAP_MERGE = 'bounded_gap_merge'
+    UNION_SPAN_IN_WELL = 'union_span_in_well'  # G2u: the chain's span goes round in sigma, not in the moving well
+    UNION_GAP_IN_WELL = 'union_gap_in_well'  # G2u: a gap leaves the neighbours' band in sigma, no barrier crossed in the well
+    WELL_RESIDENCE = 'well_residence'  # P3: residences in the theory's moving well read as the episodes
+    DRIFT_BARRIER_GUARD = 'drift_barrier_guard'  # G5: no drift reading while the well's outer barrier is never crossed
+    TERMINAL_CAPTURE = 'terminal_capture'  # the record ends in a residence of the moving well: extend
     LOCAL_CENTRE_ENTRY = 'local_centre_entry'
     # B series
     FORCED_STRENGTH_MARK = 'forced_strength_mark'
@@ -40,6 +46,7 @@ class Rule(StrEnum):
     FORCED_WAVE_SCALE = 'forced_wave_scale'  # G1w: a forced-wave veto sends the angle to its theory's libration scale
     ORBIT_CUTOFF = 'orbit_cutoff'
     RIPPLE_ON_ARC = 'ripple_on_arc'
+    PLANET_INEQUALITY_RIPPLE = 'planet_inequality_ripple'  # F6g: a ripple at a planetary inequality's period is no episode
     SLOW_SWING_IN_WELL = 'slow_swing_in_well'
     SCALE_LADDER = 'scale_ladder'
     DIRECT_FORCE_LAW = 'direct_force_law'
@@ -99,8 +106,16 @@ RULES: dict[Rule, RuleInfo] = {
     Rule.BOTH_RESONANCES_CONFIRMED: _w28('2j', "'both resonances at once?' answered confirmed, origin joint (A2b)"),
     Rule.FRAME_JOIN: _w28('G2q', 'episodes joined over a psi-frame half-cycle (rule q, B1)'),
     Rule.STALL_JOIN: _w28('G2s', 'a stall remainder joined to its episode (rule s, B1)'),
+    Rule.EDGE_STEP_CUT: RuleInfo('G2', 'a short tail leaving the core\'s band cut off a run whose centre moves', 'v1.1.0'),
     Rule.REGIME_CUT_MARK: _w28('G2m', 'a centre step or stall inside one libration region kept as a mark, not a boundary (C16)'),
     Rule.BOUNDED_GAP_MERGE: _w28('G2u', 'episodes joined: sigma stays inside the band through the gap (A7)'),
+    Rule.UNION_SPAN_IN_WELL: RuleInfo('G2u', "a union's span read in the moving well psi: it goes round in sigma only", 'v1.1.0'),
+    Rule.UNION_GAP_IN_WELL: RuleInfo('G2u', "a union's gap read in the moving well psi: no barrier crossed in it", 'v1.1.0'),
+    Rule.WELL_RESIDENCE: RuleInfo(
+        'G2w', 'residences between crossings of the moving well\'s outer barrier read as the episodes (P3)', 'v1.1.0'
+    ),
+    Rule.DRIFT_BARRIER_GUARD: RuleInfo('G5', 'no drift while the outer barrier of the moving well is never crossed (fix 4)', 'v1.1.0'),
+    Rule.TERMINAL_CAPTURE: RuleInfo('G2w', 'the record ends in a residence of the moving well: extend (fix 5)', 'v1.1.0'),
     Rule.LOCAL_CENTRE_ENTRY: _w28('G2', 'entry or exit read against the local centre, other than the mean centre (C9)'),
     Rule.FORCED_STRENGTH_MARK: _w28('5s', 'the episodes of a 5s row marked forced (strength) (B2)'),
     Rule.O1_FOREIGN_WAVE: _w28('O1', 'O1 objects to a coherent foreign a-wave only (B4)'),
@@ -110,6 +125,11 @@ RULES: dict[Rule, RuleInfo] = {
     Rule.FORCED_WAVE_SCALE: RuleInfo('G1w', "G1w: the forced-wave scale replaced by the theory's libration scale", 'v1.1.0'),
     Rule.ORBIT_CUTOFF: _w28('Pc', 'the cutoff raised to the body orbital period bound (B6a)'),
     Rule.RIPPLE_ON_ARC: _w28('F6r', 'a ripple without physics on an unfinished slow swing does not decide (B6b)'),
+    Rule.PLANET_INEQUALITY_RIPPLE: RuleInfo(
+        'F6g',
+        'a ripple below MMR_A_RESPONSE_MIN_AMP_DEG at a planetary inequality\'s period whose identity does not pass is no episode',
+        'v1.1.0',
+    ),
     Rule.SLOW_SWING_IN_WELL: _w28('G5w', 'G5w: an unfinished slow swing compatible with the well (B6c)'),
     Rule.SCALE_LADDER: _w28('G2c', 'slow libration found at a shorter cutoff of the scale ladder (B7)'),
     Rule.DIRECT_FORCE_LAW: _w28('L4d', 'the direct averaged-force law at the libration scale decided L4 (B8)'),

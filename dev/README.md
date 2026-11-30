@@ -24,10 +24,12 @@ Related files in the repository:
 
 - `CLAUDE.md` (root) and the `CLAUDE.md` of each subpackage hold the rules that change how code is written; they link
   here for the reasons.
-- `benchmark/DECISIONS.md` is the author's decision log (Russian, append-only: a later entry overrides an earlier one).
-  [decisions.md](decisions.md) is its English map by topic, not a translation.
-- `benchmark/tools/RUN.md`, `benchmark/LAYOUT.md`, `benchmark/INVENTORY.md`, `benchmark/PAPER-EXAMPLES.md`: how the
-  benchmark is built and run.
+- [decisions.md](decisions.md): the decisions by topic and date. The maintainer's own dated log (cited as
+  "DECISIONS <date>") is kept outside git; decisions.md is its map, not a translation.
+- `benchmark/tools/RUN.md`, `benchmark/LAYOUT.md`, `benchmark/INVENTORY.md`: how the benchmark is built and run;
+  `<benchmark data>/inputs/README.md`: the input files of its tools.
+- `measurements/`: the scripts and text results of measurements the package's constants come from
+  (`planetary-frequencies/`: the secular frequencies and mode phases in `resonances/data/const.py`).
 - `docs/physics/*.md`: every formula and the status tree, for users; `docs/libration-analysis.md` is the rule index.
 
 Conventions of these pages: dates are 2026 unless stated; "W12" is a wave of the v2 program (see

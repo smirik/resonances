@@ -17,6 +17,7 @@ with a prograde planet is n + n_j.
 from __future__ import annotations
 
 import math
+from contextvars import ContextVar
 from typing import Dict, Mapping, Optional, Tuple
 
 import numpy as np
@@ -35,14 +36,32 @@ DEFAULT_PLANET_UNWRAP_MAX_STEP_DEG = AnalysisSettings.__dataclass_fields__['mmr_
 DEFAULT_AXIS_RANGE_PERCENTILE = AnalysisSettings.__dataclass_fields__['mmr_axis_range_percentile'].default
 
 
+# The mass of the primary of the record's element frame over M_sun (item 7, v1.1.0 2026-11-27: `data.frames`; the
+# author: "for consistency"): a Jacobi record's a is about the centre of mass of the Sun and the bodies interior to it,
+# mu = G M_sun x this, so every a <-> n of its analysis uses that mu. Set by `analyse.analyse_mmr` from
+# `MMRSeries.primary_mass_ratio` for the record it analyses; 1 (heliocentric, the package before 1.1: bit for bit)
+# outside it.
+PRIMARY_MASS_RATIO: ContextVar[float] = ContextVar('primary_mass_ratio', default=1.0)
+
+
+def gm_primary() -> float:
+    """G times the mass of the primary of the record's frame [au^3/yr^2] (G M_sun = 4 pi^2 in Gaussian years)."""
+    ratio = PRIMARY_MASS_RATIO.get()
+    return GM_SUN if ratio == 1.0 else GM_SUN * ratio
+
+
 def mean_motion(a_au):
-    """n(a) = 2 pi a^(-3/2) [rad/yr] (au, Gaussian year, G M_sun = 4 pi^2)."""
-    return 2 * np.pi * np.asarray(a_au, dtype=float) ** -1.5
+    """n(a) = sqrt(mu / a^3) [rad/yr] (au, Gaussian year; mu = G M_sun = 4 pi^2 heliocentric, `gm_primary`)."""
+    ratio = PRIMARY_MASS_RATIO.get()
+    n = 2 * np.pi * np.asarray(a_au, dtype=float) ** -1.5
+    return n if ratio == 1.0 else n * math.sqrt(ratio)
 
 
 def axis_from_mean_motion(n_rad_yr):
-    """Inverse of `mean_motion`: a = (2 pi / n)^(2/3) [au]."""
-    return (TWO_PI / np.asarray(n_rad_yr, dtype=float)) ** (2.0 / 3.0)
+    """Inverse of `mean_motion`: a = (mu / n^2)^(1/3) [au]."""
+    ratio = PRIMARY_MASS_RATIO.get()
+    a = (TWO_PI / np.asarray(n_rad_yr, dtype=float)) ** (2.0 / 3.0)
+    return a if ratio == 1.0 else a * ratio ** (1.0 / 3.0)
 
 
 def predictive_unwrap(t_yr: np.ndarray, angle_wrapped: np.ndarray, rate_rad_yr: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -254,10 +273,10 @@ def axis_from_mean_longitude_rate(t_yr: np.ndarray, mean_longitude: Optional[np.
 
 
 def axis_from_rate(rate_rad_yr: float) -> float:
-    """(G M_sun / rate^2)^(1/3) [au]; nan for a zero or unmeasured rate."""
+    """(mu / rate^2)^(1/3) [au] (`gm_primary`); nan for a zero or unmeasured rate."""
     if not math.isfinite(rate_rad_yr) or rate_rad_yr == 0:
         return float('nan')
-    return float((GM_SUN / rate_rad_yr**2) ** (1.0 / 3.0))
+    return float((gm_primary() / rate_rad_yr**2) ** (1.0 / 3.0))
 
 
 def crossed_planets(q_min_au: float, big_q_max_au: float, planets: Mapping[str, Tuple[float, float]]) -> Tuple[str, ...]:

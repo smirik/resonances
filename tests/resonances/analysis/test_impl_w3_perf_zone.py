@@ -24,7 +24,12 @@ def _geometry(times, runs, revolutions=()):
     return SimpleNamespace(
         turning_points=SimpleNamespace(times_yr=np.asarray(times, float)),
         runs=[
-            SimpleNamespace(tp_times_yr=np.asarray(r[0], float), accepted=r[1], before_last_jump=r[2] if len(r) > 2 else False)
+            SimpleNamespace(
+                tp_times_yr=np.asarray(r[0], float),
+                accepted=r[1],
+                before_last_jump=r[2] if len(r) > 2 else False,
+                well_residence=r[3] if len(r) > 3 else None,
+            )
             for r in runs
         ],
         revolutions=[SimpleNamespace(t_start_yr=a, t_end_yr=b) for a, b in revolutions],
@@ -58,6 +63,19 @@ def test_turns_and_runs_cut_off_by_the_last_regime():
         (0.0, 8.0, True, 'turn'),
         (8.0, 16.0, True, 'turn'),
         (20.0, 22.0, False, 'diagnostic'),
+    ]
+
+
+def test_an_episode_lifted_from_the_moving_well_is_diagnostic_for_the_energy():
+    # round 3c (279600 7J-3): sigma's own episode 0..4 stays an episode; the P3 lift 10..14 (accepted, with a
+    # well residence) is read as diagnostic, so V_E and R0 see sigma's cycles only, as before the lift
+    times = [0, 1, 2, 3, 4, 10, 11, 12, 13, 14]
+    geometry = _geometry(times, [([0, 1, 2, 3, 4], True), ([10, 11, 12, 13, 14], True, False, object())])
+    assert zone.labelled_cycle_bounds(geometry) == [
+        (0.0, 2.0, False, 'episode'),
+        (2.0, 4.0, False, 'episode'),
+        (10.0, 12.0, False, 'diagnostic'),
+        (12.0, 14.0, False, 'diagnostic'),
     ]
 
 

@@ -1,74 +1,78 @@
-# Benchmark v2: инвентаризация кандидатов
+# Benchmark v2: inventory of candidates
 
-Дата: 2026-10-13. Сборка: `build_candidates.py` (raw/*.json → `candidates.csv`, `dropped.csv`).
+Date: 2026-10-13. The first `candidates.csv` and `dropped.csv` were built on 2026-10-13 by `build_candidates.py`
+(raw/*.json → `candidates.csv`, `dropped.csv`), a one-off script that is no longer in the repository (see git history,
+commit 8984c45): rerunning it would overwrite rows added later.
 
-## Что есть в этой папке
+## What is in this folder
 
-| файл | что там |
+| file | contents |
 |---|---|
-| `raw/<source>.json` | 10 исходных выгрузок (sweep), дословно, 1810 записей |
-| `candidates.csv` | 770 строк, одна на (name, resonance), колонки по заданию + `confidence` |
-| `dropped.csv` | 71 почти одинаковая алгоритмическая строка, убранная при прореживании |
-| `build_candidates.py` | правила слияния, нормализация имён/резонансов, ручные OVERRIDES |
+| `raw/<source>.json` | 10 source dumps (sweeps), verbatim, 1810 records |
+| `candidates.csv` | 770 rows, one per (name, resonance), the columns of the task + `confidence` |
+| `dropped.csv` | 71 near-identical algorithmic rows removed by thinning; 4 rows `removed:2026-11-28:<id>`: the ZLK fixture-free-omega examples (162474, 3040, 4257, 591986 without a suffix), removed from the benchmark by the author's decision (Jacobi records only) |
+| `build_candidates.py` | (removed; see git history, commit 8984c45) merge rules, normalization of names/resonances, manual OVERRIDES |
 
-Слияние: имена нормализованы (`1999 UJ7 (121514)` → `121514`, `624 Hektor` → `624`), резонансы приведены к полной
-форме по Д'Аламберу (`2J-1` → `2J-1+0-1`, `4J-2S-1` → `4J-2S-1+0+0-1`), все варианты ZLK (`omega`, `lkr`, `LK (omega)`)
-→ `LK`. Вердикт автора важнее любых алгоритмических меток. Для строк бенчмарка primary/acceptable берутся прямо из
-`benchmark/raw/old_ground_truth.csv` (until 2026-10-16 `tests/resonances/benchmark/ground_truth.csv`). 115 случаев разобраны вручную (OVERRIDES).
-Прореживание: если больше 5 строк совпадают по rtype, резонансу и статусу и у них нет вердикта автора,
-оставлено 5. Сколько выброшено и какие имена, записано в `notes` оставшихся.
+Merging (history: the rules of `build_candidates.py`): names were normalized (`1999 UJ7 (121514)` → `121514`,
+`624 Hektor` → `624`), resonances brought to the full d'Alembert form (`2J-1` → `2J-1+0-1`, `4J-2S-1` →
+`4J-2S-1+0+0-1`), all ZLK variants (`omega`, `lkr`, `LK (omega)`) → `LK`. The author's verdict overrides any
+algorithmic label. For benchmark rows, primary/acceptable are taken directly from `benchmark/raw/old_ground_truth.csv`
+(until 2026-10-16 `tests/resonances/benchmark/ground_truth.csv`). 115 cases were resolved by hand (OVERRIDES).
+Thinning: when more than 5 rows share rtype, resonance and status and have no author verdict, 5 were kept. How many
+were dropped, and which names, is recorded in the `notes` of the rows kept.
 
-## Источники и надёжность
+## Sources and reliability
 
-| источник | записей | что внутри | надёжность |
+| source | records | contents | reliability |
 |---|---|---|---|
-| tests | 134 | ground_truth.csv (37 вердиктов автора 2026-07-04 + 47 «verdict:*»), slow-тесты, фикстуры free-omega, синтетика `model:*` | автор / тесты |
-| old-benchmark | 269 | все строки ground_truth.csv: legacy-метки (`gt:D`), 38 исключённых `legacy-3` | в основном алгоритмическая |
-| claude-sessions-sep | 141 | атлас 118 NEA-случаев (+3 контроля), пилот NEA, фикстуры | автор (атлас); остальное алгоритм |
-| claude-sessions-late-sep | 85 | 68 меток автора по парам астероидов (`es_manual_2026-09-30.csv`), прогоны на 200 тыс. лет | автор |
-| claude-sessions-oct | 172 | 127 меток коорбиталов (`es_status.20261008.csv`), вердикты автора по вековым резонансам | автор + литература |
-| codex-and-remember | 228 | 118 NEA с вердиктами автора (исходный русский текст), 68 пар, ZLK/вековые ссылки | автор |
-| nea-mmrs | 342 | атлас + все 183 метки коорбиталов + 45 литературных (Марс) | автор / литература |
-| secular | 60 | вековые эталоны (z1, z2, nu6, nu5, nu16), прогон v4 | литература / алгоритм |
-| zlk | 20 | эталоны ZLK, скан lkr-ias15 (100 тыс. лет, 863 тыс. тел), NEA zlk.csv | adjudicated / алгоритм |
-| docs-misc | 359 | дубли атласа и коорбиталов, docs/*.md, манускрипт, output/batch_mmr_test | автор / литература |
+| tests | 134 | ground_truth.csv (37 author verdicts of 2026-07-04 + 47 "verdict:*"), slow tests, free-omega fixtures, synthetic `model:*` | author / tests |
+| old-benchmark | 269 | every row of ground_truth.csv: legacy labels (`gt:D`), 38 excluded `legacy-3` | mostly algorithmic |
+| claude-sessions-sep | 141 | atlas of 118 NEA cases (+3 controls), NEA pilot, fixtures | author (atlas); the rest algorithmic |
+| claude-sessions-late-sep | 85 | 68 author labels on asteroid pairs (`es_manual_2026-09-30.csv`), runs over 200 kyr | author |
+| claude-sessions-oct | 172 | 127 co-orbital labels (`es_status.20261008.csv`), the author's verdicts on secular resonances | author + literature |
+| codex-and-remember | 228 | 118 NEAs with the author's verdicts (original Russian text), 68 pairs, ZLK/secular references | author |
+| nea-mmrs | 342 | atlas + all 183 co-orbital labels + 45 from the literature (Mars) | author / literature |
+| secular | 60 | secular references (z1, z2, nu6, nu5, nu16), run v4 | literature / algorithmic |
+| zlk | 20 | ZLK references, lkr-ias15 scan (100 kyr, 863 thousand bodies), NEA zlk.csv | adjudicated / algorithmic |
+| docs-misc | 359 | duplicates of the atlas and co-orbitals, docs/*.md, manuscript, output/batch_mmr_test | author / literature |
 
-Итог по `best_reliability`: author 441, algorithmic 170, adjudicated 90 (вердикты LLM-судей и Claude, **не автора**),
-literature 51, model 15, unknown 3. Вердикт автора есть у 432 строк: коорбиталы 184, mmr2 126, mmr3 104, secular 10, zlk 8.
+Totals by `best_reliability`: author 441, algorithmic 170, adjudicated 90 (verdicts of LLM judges and Claude, **not
+the author's**), literature 51, model 15, unknown 3. 432 rows have an author verdict: co-orbitals 184, mmr2 126,
+mmr3 104, secular 10, zlk 8.
 
-Предупреждения:
-- `verdict:*` в ground_truth.csv — это судья-LLM, а не автор. Рядом нужна новая проверка глазами.
-- Метки `-3/-4/-5` в старых источниках поставлены старым классификатором. Статусов `-6/-9/-2` там почти нет.
-- 2026 SZ2 (и 2026 PC6) — ошибочные элементы MPC, это не эталон. Около 30 коорбиталов с плохой орбитой (U≥5, дуга <30 сут)
-  годятся только как граничные случаи. Для них уверенность понижена до medium/low.
-- 162474 и 42355 3N-4 зависят от даты Horizons. 141531 и 613995 зависят от состава пачки ias15.
-- 19289/278067 g-g6 (Tina против кинематической либрации) и 363 Padua (2 против -6) автор пока не решил.
+Warnings:
+- `verdict:*` in ground_truth.csv comes from an LLM judge, not the author. These rows need a fresh visual check.
+- Labels `-3/-4/-5` in the old sources were set by the old classifier. Statuses `-6/-9/-2` are almost absent there.
+- 2026 SZ2 (and 2026 PC6) have wrong MPC elements; they are not references. About 30 co-orbitals with a poor orbit
+  (U≥5, arc <30 days) are usable only as edge cases. Their confidence is lowered to medium/low.
+- 162474 and 42355 3N-4 depend on the Horizons date. 141531 and 613995 depend on the composition of the ias15 batch.
+- 19289/278067 g-g6 (Tina versus kinematic libration) and 363 Padua (2 versus -6): the author has not decided yet.
 
-## Покрытие: rtype × proposed_bucket
+## Coverage: rtype × proposed_bucket
 
-| rtype | resonant | transient | non-res | near-sep | slow-circ | insuff-time | uncertain | chaotic | kinematic | всего |
+| rtype | resonant | transient | non-res | near-sep | slow-circ | insuff-time | uncertain | chaotic | kinematic | total |
 |---|---|---|---|---|---|---|---|---|---|---|
 | mmr2 | 70 | 47 | 84 | 33 | 4 | 0 | 27 | 1 | 0 | 266 |
 | mmr3 | 14 | 20 | 68 | 8 | 17 | 5 | 24 | 0 | 0 | 156 |
 | coorbital | 38 | 67 | 103 | 2 | 10 | 0 | 6 | 0 | 0 | 226 |
 | secular | 30 | 8 | 11 | 0 | 2 | 5 | 4 | 1 | 4 | 65 |
 | zlk | 6 | 0 | 10 | 1 | 0 | 2 | 2 | 2 | 1 | 24 |
-| model (синтетика) | 8 | 0 | 1 | 1 | 0 | 1 | 2 | 1 | 0 | 14 |
-| group (сводные строки) | 0 | 1 | 1 | 2 | 2 | 1 | 10 | 1 | 1 | 19 |
+| model (synthetic) | 8 | 0 | 1 | 1 | 0 | 1 | 2 | 1 | 0 | 14 |
+| group (summary rows) | 0 | 1 | 1 | 2 | 2 | 1 | 10 | 1 | 1 | 19 |
 
-Уверенность (что автор согласится): high 247, medium 176, low 347. Low — в основном «controversial»,
-«ХЗ», legacy-метки и плохие орбиты.
+Confidence (that the author will agree): high 247, medium 176, low 347. Low is mostly "controversial", the author's
+"no idea" labels, legacy labels and poor orbits.
 
-Дыры в покрытии:
-- **kinematic-libration**: есть один надёжный ZLK-пример (591986). Остальные секулярные (19289, 26420, 80218) не утверждены.
-  MMR-аналоги (481085, 285637, 92336) автор называет controversial или non-resonant.
-- **insufficient-time (-6)**: 12 строк, high-уверенность только у 2110 и 2005 GQ107. Для MMR таких строк почти нет:
-  атласные «нужно дольше интегрировать» стоят в uncertain/insufficient с low.
-- **chaotic**: 6 строк, нужны новые (не ZLK) случаи -99.
-- **near-separatrix для коорбиталов, вековых и ZLK** почти пуст. **slow-circulation для mmr2** — 4 строки.
-- **ZLK resonant**: 6 строк, из них 3 только в фикстурах на 500 тыс. лет (3040, 4257, 162474).
+Gaps in coverage:
+- **kinematic-libration**: one reliable ZLK example (591986). The other secular ones (19289, 26420, 80218) are not
+  confirmed. The MMR analogues (481085, 285637, 92336) the author calls controversial or non-resonant.
+- **insufficient-time (-6)**: 12 rows, high confidence only for 2110 and 2005 GQ107. For MMRs there are almost no
+  such rows: the atlas cases "needs a longer integration" sit in uncertain/insufficient with low.
+- **chaotic**: 6 rows; new (non-ZLK) cases of -99 are needed.
+- **near-separatrix for co-orbitals, secular and ZLK** is almost empty. **slow-circulation for mmr2**: 4 rows.
+- **ZLK resonant**: 6 rows, 3 of them only in the 500-kyr fixtures (3040, 4257, 162474).
 
-## Граничные случаи (теги, число строк)
+## Edge cases (tags, number of rows)
 
 transient 192, three-body 120, near-separatrix 119, circulation 117, poor-orbit 116, slow-circulation 91,
 high-order 84, insufficient-baseline 84, centre-drift 78, asteroid-pair 68, horseshoe 48, literature-coorbital 45,
@@ -76,166 +80,175 @@ pair-partner 43, author-unsure 36, transient-middle 35, controversial 34, short-
 chaotic 28, ambiguous-label (legacy-3) 28, kinematic-libration 26, stall-less-than-1-cycle 25, drift 25,
 a-sigma-frequency-match 24, quasi-satellite 24, plateau-not-resonance 23, amplitude-modulation 23, alias 22,
 transient-start 22, staircase 21, author-says-nonresonant 20, stall-not-capture 19, literature-disagree 19,
-modulated-libration 18, unphysical (Mercury/высокий порядок/неверный вход) 18, clone 15, clone-sensitive 12,
+modulated-libration 18, unphysical (Mercury/high order/wrong input) 18, clone 15, clone-sensitive 12,
 weak-phase-portrait 11, negative-control 8, apocentric-libration 8, shared-a-event 7, encounter 7.
-Полный список тегов — в колонке `tags`.
+The full tag list is in the `tags` column.
 
-Отдельно стоит держать кластеры (делить train/validation **по телу**, а не по окну): 433 Eros (#69/#70),
-719 Albert (#71–74, #101), 1627, 1865, 1862, 1685; четвёрка Earth 17:10 при a≈1.4244 (#4, #36, #37, #57);
-7 алиасов с шагом 5 лет (#6, #67, #83, #84, #96, #99, #100; #99 подтверждён мелким шагом).
+Keep the clusters together (split train/validation **by body**, not by window): 433 Eros (#69/#70),
+719 Albert (#71–74, #101), 1627, 1865, 1862, 1685; the Earth 17:10 quartet at a≈1.4244 (#4, #36, #37, #57);
+7 aliases with a 5-year step (#6, #67, #83, #84, #96, #99, #100; #99 confirmed with a small step).
 
-## Что уже лежит на диске
+## What is already on disk
 
-| данные | путь | span / шаг | колонки | строк в candidates |
+| data | path | span / step | columns | rows in candidates |
 |---|---|---|---|---|
-| NEA production | `<external>/nea-mmrs/production-T1T2+rubin-20000-forward/data-<name>.csv` | 20 тыс. лет, ias15, 5 лет (4001) | a,e,inc,Omega,omega,M,longitude,varpi,a_filtered,times,`<res>_angle*`,LK_angle*; планет нет | 125 (7 без колонки угла) |
-| коорбиталы | `experiments/nea-mmrs/coorbitals/output/coorbital-1000-forward/data-<key>.csv` | 1 тыс. лет, ias15 + Луна, 0.05 года (20001) | то же + `1X-1+0+0_angle*` | 217 |
-| пары, 50 тыс. лет | `experiments/2026-09-binary-asteroids/output/run-50000_2026-09-30_07-34-07/` | ias15, 0.6 года (83334) | то же, планеты сохранены | 62 |
-| пары, 200 тыс. лет | `.../output/long-200k_2026-09-30/`, `partners-50k_2026-09-30/` | ias15, 0.6 года | то же | 11 |
-| вековые v4 | `.../output/secular-10myr-v4/data/data-<name>.csv` | 10 млн лет, SABA dt 0.5, 100 лет (100001) | + `_osculating/_proper`; планет нет; 125–220 МБ/тело | 15 |
-| вековые эталоны | `.../output/secular-reference-10myr[-astdys\|-literature-z]/` | 10 млн лет, 100 лет | 9 углов; **статусы в summary.csv старые — переклассифицировать** | 33 |
-| вековые 20 млн лет | `.../output/test-v5-20myr/` | 20 млн лет, измеренные фазы, планеты сохранены | 21 угол | 2 |
-| вековые пары, волна 1 | `experiments/2026-11-pairs-secular-zlk/output/secular-w1[-ias15-p12]/data/data-<name>.csv` | 20 млн лет, SABA dt 0.5 (ias15 для пары 12), 500 лет (40001), измеренные фазы | `<res>_angle*`, планеты в `data/`; SAVE=review: 31 из 186 тел | 11 (W36) |
-| фикстуры ZLK | `tests/fixtures/free-omega/{3040,4257,162474,591986}.csv.gz` | 500 тыс. лет, 100 лет (5001) | times,a,e,inc,Omega,omega,LK_angle_unwrapped | 5 |
-| скан LK | `<external>/lkr-ias15/output_*/data-<name>.csv` | 100 тыс. лет, ias15, около 16 лет (6283) | + LK_angle*; статусы до free-omega gate | 12 |
-| 2nu6-nu5 | `output/batch_mmr_test/data-<name>-g-2g6+g5.csv` | 100 тыс. лет, SABA dt 1 | angle, `_osculating`, `_proper` | 5 |
-| атлас | `experiments/nea-mmrs/research/2026-09-classifier/` (`input/`, `combined-review-en-*`) | копия NEA 20 тыс. лет + npz + PNG 5120×2880 | — | (дубль production) |
+| NEA production | `<external>/nea-mmrs/production-T1T2+rubin-20000-forward/data-<name>.csv` | 20 kyr, ias15, 5 yr (4001) | a,e,inc,Omega,omega,M,longitude,varpi,a_filtered,times,`<res>_angle*`,LK_angle*; no planets | 125 (7 without the angle column) |
+| co-orbitals | `experiments/nea-mmrs/coorbitals/output/coorbital-1000-forward/data-<key>.csv` | 1 kyr, ias15 + Moon, 0.05 yr (20001) | the same + `1X-1+0+0_angle*` | 217 |
+| pairs, 50 kyr | `experiments/2026-09-binary-asteroids/output/run-50000_2026-09-30_07-34-07/` | ias15, 0.6 yr (83334) | the same, planets saved | 62 |
+| pairs, 200 kyr | `.../output/long-200k_2026-09-30/`, `partners-50k_2026-09-30/` | ias15, 0.6 yr | the same | 11 |
+| secular v4 | `.../output/secular-10myr-v4/data/data-<name>.csv` | 10 Myr, SABA dt 0.5, 100 yr (100001) | + `_osculating/_proper`; no planets; 125–220 MB/body | 15 |
+| secular references | `.../output/secular-reference-10myr[-astdys\|-literature-z]/` | 10 Myr, 100 yr | 9 angles; **the statuses in summary.csv are old: reclassify** | 33 |
+| secular 20 Myr | `.../output/test-v5-20myr/` | 20 Myr, measured phases, planets saved | 21 angles | 2 |
+| secular pairs, wave 1 | `experiments/2026-11-pairs-secular-zlk/output/secular-w1[-ias15-p12]/data/data-<name>.csv` | 20 Myr, SABA dt 0.5 (ias15 for pair 12), 500 yr (40001), measured phases | `<res>_angle*`, planets in `data/`; SAVE=review: 31 of 186 bodies | 11 (W36) |
+| ZLK fixtures | `tests/fixtures/free-omega/{3040,4257,162474,591986}.csv.gz` | 500 kyr, 100 yr (5001) | times,a,e,inc,Omega,omega,LK_angle_unwrapped | 5 |
+| LK scan | `<external>/lkr-ias15/output_*/data-<name>.csv` | 100 kyr, ias15, about 16 yr (6283) | + LK_angle*; statuses from before the free-omega gate | 12 |
+| 2nu6-nu5 | `output/batch_mmr_test/data-<name>-g-2g6+g5.csv` | 100 kyr, SABA dt 1 | angle, `_osculating`, `_proper` | 5 |
+| atlas | `experiments/nea-mmrs/research/2026-09-classifier/` (`input/`, `combined-review-en-*`) | copy of NEA 20 kyr + npz + PNG 5120×2880 | — | (duplicates production) |
 
-Планеты примеров NEA production (2026-10-16, W9). Прогон NEA production планет не сохранял (SAVE_PLANETS=False на
-701e34d). Все 118 его примеров (116 и два mmr3 2003 UG22, у которых раньше лежали копии по 1.9 МБ) ссылаются на
-планеты прогона `bench2-R-ias15-19.9999kyr-5.00122yr-jd2461297.5`: та же эпоха JD 2461297.5, ias15, девять планет,
-4000 строк на тех же временах (|Δt| = 0). Сохранённый угол каждого примера, пересобранный из его λ, ϖ и планет
-прогона R, совпадает с точностью ≤ 2.5e-5°. Ссылка — `meta.provenance.planets_run_id` (+ `planets_link`), её читает
-`resonances.resonance.analysis.mmr.io`; файлов-копий больше нет. Эффект на вердикты — в отчёте W9 (44 строки).
+Planets of the NEA production examples (2026-10-16, W9). The NEA production run did not save planets
+(SAVE_PLANETS=False at 701e34d). All 118 of its examples (116 plus the two mmr3 of 2003 UG22, which used to hold
+1.9 MB copies) point to the planets of run `bench2-R-ias15-19.9999kyr-5.00122yr-jd2461297.5`: the same epoch
+JD 2461297.5, ias15, nine planets, 4000 rows at the same times (|Δt| = 0). The saved angle of every example, rebuilt
+from its λ, ϖ and the planets of run R, agrees to ≤ 2.5e-5°. The link is `meta.provenance.planets_run_id`
+(+ `planets_link`), read by `resonances.resonance.analysis.mmr.io`; the copied files are gone. The effect on the
+verdicts is in the W9 report (44 rows).
 
-Сохранённых рядов для бенчмарка (100 тыс. лет SABA, 269 строк) нет: cache/tests стирается. Путь пустой у 268 строк: 254 надо интегрировать, 14 — синтетика и сводные строки.
+There are no saved series for the benchmark (100 kyr SABA, 269 rows): cache/tests is wiped. The path is empty for
+268 rows: 254 need integration, 14 are synthetic and summary rows.
 
-## Что надо интегрировать (пачки для отдельного утверждения)
+## What needs integration (batches, each for separate approval)
 
-`needs_integration`: no 430, yes 286, partial 54 (partial — данные есть, но коротки для вердикта).
+`needs_integration`: no 430, yes 286, partial 54 (partial: data exist but are too short for a verdict).
 
-| пачка | интегратор / span | строк / тел | кто | оценка стоимости |
+| batch | integrator / span | rows / bodies | who | cost estimate |
 |---|---|---|---|---|
-| **A** главный пояс, TNO, троянцы | SABA(10,6,4), 100 тыс. лет, astdys, Nout 6283 (как в бенчмарке) | 219 / 216 | все строки ground_truth.csv, включая троянцев 1J-1; тесты 463, 490, 4177, 17346, 6489, 564160, 666184, 42355 | дёшево: весь бенчмарк из 269 строк идёт ≈3 мин; с save=all и combined-графиками ≈15–20 мин; ≈30 МБ |
-| **B** NEA и пары | ias15, NEA 100 тыс. лет; пары 50–200 тыс. лет, шаг 0.6 года | 23 / 15 | 88710 и клоны c3/c4/c7/c8 (в бенчмарке были SABA — проверить ias15), продление атласных 1980, 1992 SZ, 2002 BG, 2003 TG2, 2004 YG1, контроли 1980/1995 HM/2000 SF8 5J-1/6J-1; пары 21436, 26420 (U/N трёхтельные), 501710 | ≈17.5 с/тело на 40 тыс. лет (пачками ≥20) → 100 тыс. лет ≈45 с/тело; пары ≈2.3 мин/тело на 50 тыс. лет. Всего ≈30–40 мин CPU |
-| **C** коорбиталы (в основном Марс) | ias15 + Луна, 20 тыс. лет, шаг 0.1 года, пресет `coorbital` (`run_20kyr.sh` готов, не запускался) | 32 / 32 | марсианские троянцы, подковы, QS, список коллеги; 2025 ON9, 613440, 2024 TY11; Земля/Венера: 524522, 2025 PN7, 2012 XE133, 2023 YO1, 141531, 2025 MV | измерено: 55 с на 3 тела → ≈18 с/тело, ≈10 мин; 52 МБ/тело полный CSV (≈1.7 ГБ), слим ≈2.7 МБ. Сначала исправить элементы 2026 SZ2/PC6 |
-| **D** ZLK | 500 тыс. лет: SABA dt ≤1 для безопасных орбит, ias15/mercurius для пересекающих орбиту Земли; 162474 — 1.5 млн лет, SABA dt 0.5 | 20 / 20 (+ сводные lkr-группы) | 3752, 10563, 88899, 373136, 797204, 555527, 1373, 15527, 622577, 1981, 1866, 78201, 15544, 592056, 651871, 463, 624, 88710, 189865, 477492 | SABA ≈10–30 с/тело; ias15 ≈6 мин/тело (по прогону пары 12: 10 млн лет ≈2 ч/тело); около 10 пересекающих орбиту → ≈1–1.5 ч CPU, ≈20–30 мин на 4 воркерах |
-| **E** вековые | SABA dt 0.5, 30–50 млн лет, save_planets, измеренные фазы, Nout ≈200 тыс. (250 лет) | 22 / 19 | 363, 3701, 1020, 2110, 2005 GQ107, 2008 UZ220, 21028 (nu3), 4765, 313701, 5739, nu6-список (143199, 295883, 337335, 759, 137335, 397488), 2335, 221, 2012 KL9 | 3–8 CPU-мин на тело на 10 млн лет (v1/v4) → 50 млн лет ≈15–40 мин/тело, 19 тел ≈5–13 CPU-ч, ≈1–3 ч на 5 воркерах; RAM ≈1.4 ГБ/тело при Nout 200 тыс.; полный CSV 0.5–1 ГБ/тело (≈15 ГБ), слим ≈3–6 МБ/тело. Полный v5 (186 тел × 21 угол) ≈10× дороже — утверждать отдельно |
+| **A** main belt, TNOs, Trojans | SABA(10,6,4), 100 kyr, astdys, Nout 6283 (as in the benchmark) | 219 / 216 | every row of ground_truth.csv, including the 1J-1 Trojans; tests 463, 490, 4177, 17346, 6489, 564160, 666184, 42355 | cheap: the whole 269-row benchmark takes ≈3 min; with save=all and combined plots ≈15–20 min; ≈30 MB |
+| **B** NEAs and pairs | ias15, NEAs 100 kyr; pairs 50–200 kyr, step 0.6 yr | 23 / 15 | 88710 and clones c3/c4/c7/c8 (SABA in the benchmark: check with ias15), extensions of the atlas cases 1980, 1992 SZ, 2002 BG, 2003 TG2, 2004 YG1, controls 1980/1995 HM/2000 SF8 5J-1/6J-1; pairs 21436, 26420 (U/N three-body), 501710 | ≈17.5 s/body per 40 kyr (batches of ≥20) → 100 kyr ≈45 s/body; pairs ≈2.3 min/body per 50 kyr. In all ≈30–40 CPU min |
+| **C** co-orbitals (mostly Mars) | ias15 + Moon, 20 kyr, step 0.1 yr, preset `coorbital` (`run_20kyr.sh` ready, not launched) | 32 / 32 | Martian Trojans, horseshoes, QS, a colleague's list; 2025 ON9, 613440, 2024 TY11; Earth/Venus: 524522, 2025 PN7, 2012 XE133, 2023 YO1, 141531, 2025 MV | measured: 55 s for 3 bodies → ≈18 s/body, ≈10 min; 52 MB/body full CSV (≈1.7 GB), slim ≈2.7 MB. Fix the elements of 2026 SZ2/PC6 first |
+| **D** ZLK | 500 kyr: SABA dt ≤1 for safe orbits, ias15/mercurius for Earth-crossing orbits; 162474: 1.5 Myr, SABA dt 0.5 | 20 / 20 (+ lkr summary groups) | 3752, 10563, 88899, 373136, 797204, 555527, 1373, 15527, 622577, 1981, 1866, 78201, 15544, 592056, 651871, 463, 624, 88710, 189865, 477492 | SABA ≈10–30 s/body; ias15 ≈6 min/body (from the pair-12 run: 10 Myr ≈2 h/body); about 10 Earth-crossers → ≈1–1.5 CPU h, ≈20–30 min on 4 workers |
+| **E** secular | SABA dt 0.5, 30–50 Myr, save_planets, measured phases, Nout ≈200 thousand (250 yr) | 22 / 19 | 363, 3701, 1020, 2110, 2005 GQ107, 2008 UZ220, 21028 (nu3), 4765, 313701, 5739, the nu6 list (143199, 295883, 337335, 759, 137335, 397488), 2335, 221, 2012 KL9 | 3–8 CPU min per body per 10 Myr (v1/v4) → 50 Myr ≈15–40 min/body, 19 bodies ≈5–13 CPU h, ≈1–3 h on 5 workers; RAM ≈1.4 GB/body at Nout 200 thousand; full CSV 0.5–1 GB/body (≈15 GB), slim ≈3–6 MB/body. A full v5 (186 bodies × 21 angles) is ≈10× more expensive: approve separately |
 
-Сумма A–D: меньше 2 ч CPU. E: 5–13 CPU-ч. Без E всё помещается в один вечер на Mac.
+Total A–D: under 2 CPU h. E: 5–13 CPU h. Without E everything fits into one evening on a Mac.
 
-## Предлагаемая раскладка
+## Proposed layout
 
 ```
 <root>/<rtype>/<bucket>/<confidence>/<id>__<name>__<resonance>/
-    series.csv.gz     только колонки для классификатора
-    combined.png      combined-график (уменьшить до 2560 px по ширине)
-    meta.json         name, resonance, rtype, bucket, confidence, author_verdict (дословно), sources,
-                      reliability, old_statuses, интегратор/span/шаг/эпоха/источник элементов, tags, notes,
-                      sha256 исходного файла
+    series.csv.gz     only the columns the classifier needs
+    combined.png      combined plot (scaled down to 2560 px wide)
+    meta.json         name, resonance, rtype, bucket, confidence, author_verdict (verbatim), sources,
+                      reliability, old_statuses, integrator/span/step/epoch/elements source, tags, notes,
+                      sha256 of the source file
 ```
-`rtype` ∈ mmr2, mmr3, coorbital, secular, zlk. `bucket` — 9 папок из задания. `confidence` ∈ high, medium, low.
-Синтетику (`model:*`) держать отдельно, генераторами в тестах, а не файлами.
+`rtype` ∈ mmr2, mmr3, coorbital, secular, zlk. `bucket`: the 9 folders of the task. `confidence` ∈ high, medium, low.
+Keep the synthetic cases (`model:*`) apart, as generators in the tests, not as files.
 
-Колонки `series.csv.gz` по типам:
-- mmr2/mmr3/coorbital: `times, a, e, <res>_angle` (угол в разрезе [0, 2π); unwrapped и filtered классификатор
-  пересчитает сам), шаг исходный;
-- secular: `times, a, e, inc, varpi, Omega, <res>_angle` (proper). Для 10–50 млн лет прорежать до 500 лет: быстрые
-  вынужденные члены (≈50–300 тыс. лет) и либрации от 300 тыс. лет сохраняются. Фазы планет (`g_j t + phase`) писать
-  в meta.json или отдельным `planets.csv.gz` (если `measured`);
-- zlk: `times, a, e, inc, Omega, omega, LK_angle` (как фикстуры free-omega), шаг 100 лет.
+Columns of `series.csv.gz` by type:
+- mmr2/mmr3/coorbital: `times, a, e, <res>_angle` (angle wrapped to [0, 2π); the classifier recomputes the unwrapped
+  and filtered ones itself), the original step;
+- secular: `times, a, e, inc, varpi, Omega, <res>_angle` (proper). For 10–50 Myr thin to 500 yr: the fast forced
+  terms (≈50–300 kyr) and librations from 300 kyr are preserved. Write the planets' phases (`g_j t + phase`) into
+  meta.json or a separate `planets.csv.gz` (if `measured`);
+- zlk: `times, a, e, inc, Omega, omega, LK_angle` (as the free-omega fixtures), step 100 yr.
 
-## Объём
+## Size
 
-Мелкие файлы примеров (около 3 на пример) держать на диске с малым кластером (APFS, ext4): на exFAT с кластером 1 МиБ
-и `._`-файлами каждый пример обходится в ≥2–3 МиБ. Корень по умолчанию — `benchmark/data/`.
+Keep the small example files (about 3 per example) on a disk with a small cluster (APFS, ext4): on exFAT with a
+1 MiB cluster and `._` files every example costs ≥2–3 MiB. The default root is `benchmark/data/`.
 
-Измерено (slim csv.gz, только нужные колонки):
+Measured (slim csv.gz, only the needed columns):
 
-| тип | исходный CSV | slim |
+| type | source CSV | slim |
 |---|---|---|
-| NEA 20 тыс. лет, 5 лет | 1.7 МБ | 0.07 МБ |
-| коорбитал 1 тыс. лет, 0.05 года | 5.4 МБ | 0.27 МБ |
-| пара 50 тыс. лет, 0.6 года | 28.6 МБ | 1.1 МБ |
-| пара 200 тыс. лет | 90 МБ | 4.4 МБ |
-| вековой 10 млн лет, 100 лет | 220 МБ | 2.9 МБ; ×5 прорежено 0.6 МБ; ×10 0.3 МБ |
-| LK скан 100 тыс. лет | 1.7 МБ | 0.18 МБ |
-| фикстура ZLK 500 тыс. лет | — | 0.15 МБ |
+| NEA 20 kyr, 5 yr | 1.7 MB | 0.07 MB |
+| co-orbital 1 kyr, 0.05 yr | 5.4 MB | 0.27 MB |
+| pair 50 kyr, 0.6 yr | 28.6 MB | 1.1 MB |
+| pair 200 kyr | 90 MB | 4.4 MB |
+| secular 10 Myr, 100 yr | 220 MB | 2.9 MB; thinned ×5 0.6 MB; ×10 0.3 MB |
+| LK scan 100 kyr | 1.7 MB | 0.18 MB |
+| ZLK fixture 500 kyr | — | 0.15 MB |
 
-PNG: атлас 1.4 МБ (5120×2880), коорбиталы 0.7–1.3 МБ, пары 0.4–0.5 МБ, вековые 0.2 МБ; при 2560 px ≈0.3–0.5 МБ.
+PNG: atlas 1.4 MB (5120×2880), co-orbitals 0.7–1.3 MB, pairs 0.4–0.5 MB, secular 0.2 MB; at 2560 px ≈0.3–0.5 MB.
 
-Оценка всего набора (770 примеров): ряды существующих данных ≈0.25 ГБ (коорбиталы ≈60 МБ, пары ≈110 МБ, вековые ≈30 МБ,
-остальное мелочь); новые интеграции A–D ≈0.15 ГБ slim, E ≈0.1 ГБ slim; PNG ≈0.3–0.4 ГБ. **Итого ≈0.8–1 ГБ.**
-Промежуточные полные CSV новых прогонов: C ≈1.7 ГБ, E ≈15 ГБ (после нарезки удалить).
+Estimate for the whole set (770 examples): series from existing data ≈0.25 GB (co-orbitals ≈60 MB, pairs ≈110 MB,
+secular ≈30 MB, the rest small); new integrations A–D ≈0.15 GB slim, E ≈0.1 GB slim; PNG ≈0.3–0.4 GB.
+**Total ≈0.8–1 GB.** Intermediate full CSVs of the new runs: C ≈1.7 GB, E ≈15 GB (delete after slicing).
 
-## Пробелы и что добавить
+## Gaps and what to add
 
-Как искал: счёт `candidates.csv` по rtype × bucket × тегам, против ветвей `classify_from_metrics`, `secular_centre`,
-`omega_free_gate` и `check_chaos`; конкретные объекты взяты из `summary.csv`/`segments.csv` NEA production
-(2.2 млн строк, 20 тыс. лет) и скана lkr-ias15 (863 тыс. тел), литература — из Zotero. Список: **`gaps.csv`** (106 строк,
-`name,resonance,rtype,reason,suggested_source`). 13 строк там совпадают с `candidates.csv` по паре (3752, 4257, 490, 2335,
-16712, 26420, 80218, 4177, 463, 3040, 1020, 2005 QQ87, 162474). Это не дубли: для них нужен второй ряд при других
-условиях (база, направление, каденс, интегратор) или вердикт автора.
+How they were found: counts of `candidates.csv` by rtype × bucket × tags, against the branches of
+`classify_from_metrics`, `secular_centre`, `omega_free_gate` and `check_chaos`; specific objects taken from
+`summary.csv`/`segments.csv` of NEA production (2.2 million rows, 20 kyr) and the lkr-ias15 scan (863 thousand
+bodies), literature from Zotero. The list: **`gaps.csv`** (106 rows, `name,resonance,rtype,reason,suggested_source`).
+13 of its rows match `candidates.csv` by pair (3752, 4257, 490, 2335, 16712, 26420, 80218, 4177, 463, 3040, 1020,
+2005 QQ87, 162474). They are not duplicates: they need a second series under other conditions (baseline, direction,
+cadence, integrator) or an author verdict.
 
-### Статусы
+### Statuses
 
-| статус | кто ставит | сейчас | чего не хватает |
+| status | who sets it | now | what is missing |
 |---|---|---|---|
-| -1 | никто (классификатор его больше не выдаёт) | только legacy-метки | корзину не заводить, legacy -1 перевести в 1/-3 |
-| -2 | только free-omega gate (ZLK) | 591986 (+ сводная строка lkr) | 2–3 кинематических ZLK после gate; Земные коорбиталы 2020 PN1, 2023 FW13, 2023 RS2 gate **подтверждает** (2), хотя для коорбиталей метод неприменим, это нужные отрицательные примеры |
-| -4 | rev ≤ 1, TTO ≥ 2.5 | mmr3 17, mmr2 4 (все Нептун, low), ZLK только сводная строка | 153951, 434344 (TTO 5.7: потолок TTO 6 в этой ветви не проверяется), 2025 RM3, 2022 QQ7; ZLK: 235756, 163693 |
-| -6 | centre check, только вековые | high только у 2110 и 2005 GQ107 | 2 тела из v4 -6 с ответом на 50 млн лет (становится ли 2 или 0) |
-| -9 | gate: SHORT_WINDOW / PLANETARY_RESIDUAL / UNDEFINED_PHASE | 1866, 88899, сводная строка NEA | SHORT_WINDOW: 3752, 4257 на 20 тыс. лет (на 500 тыс. лет у них 2); PLANETARY_RESIDUAL: 5496, 99942, 138925; **UNDEFINED_PHASE: ни одного**, нужна синтетика |
-| -99 | только e > 1.3 или a < 0 | 620082 (low), ZLK 189865/477492, 9068 | MMR-угол на телах из lkr-chaotic (18916, 189865); второй вековой -99 |
-| chaos_flag -1 | \|Δa\|/a0 > 100%, статус не трогает | 0 | 2003 UO12 5J-2 (статус 1 при Δa 714%), 2003 HP32, 2002 CX58 (-3), 2000 DN1 (-5): решить, какой статус здесь правильный |
+| -1 | nobody (the classifier no longer emits it) | legacy labels only | do not create a bucket; convert legacy -1 to 1/-3 |
+| -2 | only the free-omega gate (ZLK) | 591986 (+ an lkr summary row) | 2–3 kinematic ZLK cases after the gate; the gate **confirms** (2) the Earth co-orbitals 2020 PN1, 2023 FW13, 2023 RS2, although the method does not apply to co-orbitals: these are needed negative examples |
+| -4 | rev ≤ 1, TTO ≥ 2.5 | mmr3 17, mmr2 4 (all Neptune, low), ZLK only a summary row | 153951, 434344 (TTO 5.7: the TTO cap of 6 is not checked in this branch), 2025 RM3, 2022 QQ7; ZLK: 235756, 163693 |
+| -6 | centre check, secular only | high only for 2110 and 2005 GQ107 | 2 bodies from v4 -6 with the answer at 50 Myr (whether they become 2 or 0) |
+| -9 | gate: SHORT_WINDOW / PLANETARY_RESIDUAL / UNDEFINED_PHASE | 1866, 88899, an NEA summary row | SHORT_WINDOW: 3752, 4257 at 20 kyr (at 500 kyr they are 2); PLANETARY_RESIDUAL: 5496, 99942, 138925; **UNDEFINED_PHASE: none**, synthetic data needed |
+| -99 | only e > 1.3 or a < 0 | 620082 (low), ZLK 189865/477492, 9068 | an MMR angle on bodies from lkr-chaotic (18916, 189865); a second secular -99 |
+| chaos_flag -1 | \|Δa\|/a0 > 100%, leaves the status alone | 0 | 2003 UO12 5J-2 (status 1 with Δa 714%), 2003 HP32, 2002 CX58 (-3), 2000 DN1 (-5): decide which status is right here |
 
-### Ветви дерева без примеров
+### Branches of the tree without examples
 
-- **partial libration** (2, TTO 0.5–2.5): тега нет. Взять 251732 42E-55 (TTO 2.49), 311321, 3271.
-- **-3 «by segments»** (есть good-сегменты, глобальный TTO > 3): 2017 WN28, 2006 QY5 (оба ровно на 3.0).
-- **-5/0 на пороге TTO 6**: 137044, 171839.
-- transient high (≥3 good) против medium (1+ good, TTO < 3) не размечены. NEA production: 7155 против 11773.
+- **partial libration** (2, TTO 0.5–2.5): no tag. Take 251732 42E-55 (TTO 2.49), 311321, 3271.
+- **-3 "by segments"** (good segments exist, global TTO > 3): 2017 WN28, 2006 QY5 (both exactly at 3.0).
+- **-5/0 at the TTO threshold of 6**: 137044, 171839.
+- transient high (≥3 good) versus medium (1+ good, TTO < 3) are not labelled. NEA production: 7155 versus 11773.
 
 ### MMR
 
-- **Положение транзиента** (по good-окнам 0.1 в segments.csv): end всего 6 строк (mmr3 и коорбиталы 0), multiple-captures 1.
-  Добавить end: 99935, 159459, 2006 YP; start: 108906, 2005 AV27; middle: 141527; два захвата: 2006 RZ 3J-1, 2009 WL6, 2017 HA1, 2013 JX2.
-- **Классика главного пояса и TNO отсутствует**: Хильды 3J-2 (153, 1911, 334), Туле 4J-3 (279), Плутон 2N-3.
-- **Асимметричная либрация**: тега нет ни одного. Twotino 1997 SZ10 (асимметричный, номер и тип проверить) и 2002 PU170 (симметричный, амплитуда 154°).
-- **Планеты mmr2 без resonant**: Сатурн (0), Меркурий (0), Уран (1 low). Из NEA production: 2021 CT5 9S-1; 85275 34S-3 (порядок 31, проверить правило
-  «physically-negligible»); 2008 QB 2R-11, 466507 1R-4.
-- **mmr3 по парам**: resonant есть только у JS, MJ, MS. Статус 2 в NEA production есть для RE 2021 FP, RM 378526, RV 2022 UV27,
-  VE 613434, VJ 513916, VM 467352, VS 2012 VM82, EJ 868894, EM 2018 TX1, ES 431775. U-N резонансных нет: взять TNO из Nesvorný 2001.
-  490 Veritas (эталон 5J-2S-2) стоит transient/medium без вердикта.
-- **slow-circulation mmr2**: 4 строки. Добавить строки из -4 выше.
-- **Направление и каденс**: backward 7 строк. Нужны пары «вперёд и назад» для 4177, 463, 3040, 1020 и пары по каденсу:
-  2005 QQ87 (шаг 0.05 и 5 лет), 466507 1R-4 (шаг 5 и 16 лет, алиасинг Меркурия).
+- **Position of the transient** (by good windows of 0.1 in segments.csv): end only 6 rows (mmr3 and co-orbitals 0),
+  multiple-captures 1. Add end: 99935, 159459, 2006 YP; start: 108906, 2005 AV27; middle: 141527; two captures:
+  2006 RZ 3J-1, 2009 WL6, 2017 HA1, 2013 JX2.
+- **Main-belt and TNO classics are missing**: Hildas 3J-2 (153, 1911, 334), Thule 4J-3 (279), Pluto 2N-3.
+- **Asymmetric libration**: not a single tag. Twotino 1997 SZ10 (asymmetric; check the number and type) and
+  2002 PU170 (symmetric, amplitude 154°).
+- **mmr2 planets without resonant**: Saturn (0), Mercury (0), Uranus (1 low). From NEA production: 2021 CT5 9S-1;
+  85275 34S-3 (order 31, check the "physically-negligible" rule); 2008 QB 2R-11, 466507 1R-4.
+- **mmr3 by pairs**: resonant exists only for JS, MJ, MS. NEA production has status 2 for RE 2021 FP, RM 378526,
+  RV 2022 UV27, VE 613434, VJ 513916, VM 467352, VS 2012 VM82, EJ 868894, EM 2018 TX1, ES 431775. No resonant U-N:
+  take TNOs from Nesvorný 2001. 490 Veritas (the 5J-2S-2 reference) is transient/medium without a verdict.
+- **slow-circulation mmr2**: 4 rows. Add rows from -4 above.
+- **Direction and cadence**: backward 7 rows. Needed: forward-and-backward pairs for 4177, 463, 3040, 1020 and
+  cadence pairs: 2005 QQ87 (step 0.05 and 5 yr), 466507 1R-4 (step 5 and 16 yr, Mercury aliasing).
 
-### Коорбитали
+### Co-orbitals
 
-- Марс: Эврики (5261) нет. Все марсианские троянцы low из-за базы 1 тыс. лет. Добавить 5261, 385250, 311999 в пачку C (20 тыс. лет).
-- Юпитер: 6 устойчивых троянцев, больше ничего нет. Нужен временный коорбитал (2019 LD2) и троянец с D > 30° у границы устойчивости.
-- **Уран и Нептун: 0 строк.** Уран: 2011 QF99, 2014 YX49 (L4), 83982 Crantor (подкова ↔ QS). Нептун: 2001 QR322, 2008 LC18,
-  2004 KV18 (нестабильный), 2007 RW10 (QS), временные 148975, 310071 (de la Fuente Marcos 2012).
-- Переходы tadpole ↔ horseshoe ↔ QS есть почти только у Земли (compound 30). У Венеры, Марса и Урана таких примеров нет.
+- Mars: no Eureka (5261). All Martian Trojans are low because of the 1-kyr baseline. Add 5261, 385250, 311999 to
+  batch C (20 kyr).
+- Jupiter: 6 stable Trojans, nothing else. Needed: a temporary co-orbital (2019 LD2) and a Trojan with D > 30° near
+  the stability boundary.
+- **Uranus and Neptune: 0 rows.** Uranus: 2011 QF99, 2014 YX49 (L4), 83982 Crantor (horseshoe ↔ QS). Neptune:
+  2001 QR322, 2008 LC18, 2004 KV18 (unstable), 2007 RW10 (QS), temporary 148975, 310071 (de la Fuente Marcos 2012).
+- Transitions tadpole ↔ horseshoe ↔ QS exist almost only for the Earth (compound 30). Venus, Mars and Uranus have no
+  such examples.
 
-### Вековые
+### Secular
 
-- ν16: резонансных 0 (2335 и 127504 стоят transient). 2335 James — ω-либратор в ν16 (Froeschlé 1991), его перепроверить.
-  Ещё 2–3 тела найти через `secular-candidates`.
-- ν5: один 11028 medium. ν3/ν4: только low (21028, 5739), Венгерии с ν4 из Milani 2010.
-- Нелинейные g-типа: g+g5-2g6 резонансных 0, 2g-3g5+g6 даёт 15 чистых отрицательных (Carruba 2024).
-- Кинематическая либрация и случаи, где доминирует вынужденный член: 26420, 80218, 19289 без вердикта автора. ν6 с free divisor ≈0
-  (16712, 48717) — только literature.
+- ν16: 0 resonant (2335 and 127504 are transient). 2335 James is an ω-librator in ν16 (Froeschlé 1991); recheck it.
+  Find 2–3 more bodies through `secular-candidates`.
+- ν5: one, 11028 medium. ν3/ν4: only low (21028, 5739); Hungarias with ν4 from Milani 2010.
+- Nonlinear g-type: g+g5-2g6 has 0 resonant; 2g-3g5+g6 gives 15 clean negatives (Carruba 2024).
+- Kinematic libration and cases dominated by the forced term: 26420, 80218, 19289 without an author verdict. ν6 with
+  free divisor ≈0 (16712, 48717): literature only.
 
 ### ZLK
 
-- **transient: 0 строк**, хотя в lkr их 3973. Взять 727639, 3552 Don Quixote (a 4.27, e 0.71), 152685 (i≈0, подозрение на кинематику).
-- Настоящий ZLK с высоким i: из подтверждённых только 4 эталона. Взять статус 2 из lkr с i 42–55° (408956, 88959, 140288, 410778)
-  и NEA 2010 HY22 (gate CONFIRMED, a 3.66, i 44°); прогнать на 500 тыс. лет (пачка D).
-- ZLK внутри MMR: ни одного. Плутон (ω ≈ 90° внутри 3:2).
-- Пары по базе и интегратору: 3752 и 4257 (20 против 500 тыс. лет), 162474 (SABA dt 0.5 против ias15).
+- **transient: 0 rows**, although lkr has 3973 of them. Take 727639, 3552 Don Quixote (a 4.27, e 0.71), 152685
+  (i≈0, suspected kinematic).
+- Genuine high-i ZLK: only 4 confirmed references. Take status 2 from lkr with i 42–55° (408956, 88959, 140288,
+  410778) and NEA 2010 HY22 (gate CONFIRMED, a 3.66, i 44°); run them over 500 kyr (batch D).
+- ZLK inside an MMR: none. Pluto (ω ≈ 90° inside 3:2).
+- Pairs by baseline and integrator: 3752 and 4257 (20 versus 500 kyr), 162474 (SABA dt 0.5 versus ias15).
 
-**Порядок**: (1) ZLK transient, коорбитали Урана и Нептуна, Хильды/Туле/Плутон: дешёвые и закрывают пустые клетки;
-(2) пороговые примеры ветвей из NEA production: данные уже на диске, нужна только разметка автора;
-(3) -9 по исходам gate и пары по базе, направлению и каденсу; (4) ν16/ν5/g-типа: пачка E.
+**Order**: (1) ZLK transient, co-orbitals of Uranus and Neptune, Hildas/Thule/Pluto: cheap, and they fill empty
+cells; (2) threshold examples of the branches from NEA production: the data are already on disk, only the author's
+labels are needed; (3) -9 by gate outcomes and pairs by baseline, direction and cadence; (4) ν16/ν5/g-type: batch E.

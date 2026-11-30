@@ -490,6 +490,14 @@ c0819,709123,2J-1+0-1,mmr2,extracted,,mmr2__709123__2J-1+0-1__stage1-20kyr,exper
 c0820,13060,5S-2+0-3,mmr2,extracted,,mmr2__13060__5S-2+0-3,experiments/2026-11-fair-borderline/stage1/bench13060/13060-20kyr/data/data-13060.csv
 c0821,523683,2U-9+0+7,mmr2,extracted,,mmr2__523683__2U-9+0+7__stage1-50kyr,experiments/2026-11-fair-borderline/stage1/bench523683/50kyr/data/data-523683.csv
 c0822,523616,5M-4+0-1,mmr2,extracted,,mmr2__523616__5M-4+0-1,experiments/2026-11-fair-borderline/stage1/bench523616/523616-20kyr/data/data-523616.csv
+c0823,244504,8J-3+0-5,mmr2,extracted,,mmr2__244504__8J-3+0-5,experiments/2026-11-fair-borderline/stage2/bench/244504_8J-3/data/data-244504.csv
+c0824,642537,8J-3+0-5,mmr2,extracted,,mmr2__642537__8J-3+0-5,experiments/2026-11-fair-borderline/stage2/bench/642537_8J-3/data/data-642537.csv
+c0825,476403,11J-5+0-6,mmr2,extracted,,mmr2__476403__11J-5+0-6,experiments/2026-11-fair-borderline/stage2/bench/476403_11J-5/data/data-476403.csv
+c0826,598244,11J-5+0-6,mmr2,extracted,,mmr2__598244__11J-5+0-6,experiments/2026-11-fair-borderline/stage2/bench/598244_11J-5/data/data-598244.csv
+c0827,511724,8J-3+0-5,mmr2,extracted,,mmr2__511724__8J-3+0-5,experiments/2026-11-fair-borderline/stage2/bench/511724_8J-3/data/data-511724.csv
+c0828,527970,9J-4+0-5,mmr2,extracted,,mmr2__527970__9J-4+0-5,experiments/2026-11-fair-borderline/stage2/bench/527970_9J-4/data/data-527970.csv
+c0829,500732,11J-5+0-6,mmr2,extracted,,mmr2__500732__11J-5+0-6,experiments/2026-11-fair-borderline/stage2/bench/500732_11J-5/data/data-500732.csv
+c0830,279600,7J-3+0-4,mmr2,extracted,,mmr2__279600__7J-3+0-4,experiments/2026-11-fair-borderline/stage2/bench/279600_7J-3/data/data-279600.csv
 c0669,9068,all secular angles,secular,failed,"resonance ""all secular angles"" names no single angle",,experiments/2026-09-binary-asteroids/output/secular-10myr-ias15-pair12-v4/data-9068.csv
 c0001,620082,4J-1+0-3,mmr2,skipped,needs_integration=yes (batches A-E),,
 c0002,12123,46J-15+0-31,mmr2,skipped,needs_integration=yes (batches A-E),,

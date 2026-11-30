@@ -369,10 +369,9 @@ BENCHMARK = [
     'secular__2306__g-g6+s-s6',
     'secular__363__g-g6+s-s6',
     'secular__847__g-g6+s-s6',
-    'zlk__3040__LK',
-    'zlk__591986__LK',
+    'zlk__591986__LK__4myr',
     'zlk__88899__LK__500kyr',
-    'zlk__162474__LK',
+    'zlk__1373__LK__500kyr',
     'zlk__1981__LK',
     'zlk__2010_HY22__LK',
     'zlk__10563__LK__500kyr',
@@ -436,7 +435,7 @@ def test_847_circulates():
 
 
 @pytest.mark.benchmark
-@pytest.mark.parametrize('example', ['zlk__3040__LK', 'zlk__162474__LK'])
+@pytest.mark.parametrize('example', ['zlk__1373__LK__500kyr', 'zlk__477492__LK'])
 def test_confirmed_gate_decides(example):
     column = _column(example)
     assert (column.header.status, column.header.level) == ('resonant', 'certain')
@@ -448,42 +447,47 @@ def test_confirmed_gate_decides(example):
     assert facts['free ω (g − s)'].split(' · ')[-1].startswith('librates: full range ')
 
 
+# 591986: the 4-Myr record since 2026-11-28 (the 500-kyr fixture-free-omega record, on which these tests were written,
+# left the benchmark). The same kinematic reading; the numbers are the 4-Myr record's.
 @pytest.mark.benchmark
 def test_591986_trojan_kinematic():
-    column = _column('zlk__591986__LK')
+    column = _column('zlk__591986__LK__4myr')
     assert (column.header.status, column.header.level) == ('non_resonant', 'high')
     assert 'only kinematically: the free ω winds' in column.subtitle.title
     assert 'co-orbital zone of Jupiter' in column.subtitle.detail
     facts = {fact.label: vc.plain(fact.value) for fact in column.key_facts}
-    assert '360°/|g − s| 5.96 kyr' in facts['free ω (g − s)'] and 'winds: 83.1 net turns' in facts['free ω (g − s)']  # 1 296 000 / 217.5
+    assert '360°/|g − s| 6.11 kyr' in facts['free ω (g − s)'] and 'winds: 653 net turns' in facts['free ω (g − s)']  # 1 296 000 / 212.1
     assert facts['forcing'].startswith('mode g5')
-    assert '83.3 ≥ 3' in _decides(column).numbers  # 500 kyr / 6 kyr
+    assert '656 ≥ 3' in _decides(column).numbers  # 4 Myr / 6.1 kyr
     assert [pill.key for pill in column.confidence.pills] == ['veto'] and column.confidence.pills[0].icon == vc.THIN
     # D9 'overruled by X', as on the MMR rows; the Why's limit names the same veto
     assert column.confidence.pills[0].text == 'overruled by the winding free ω'
     assert column.confidence.because == 'not certain because overruled by the winding free ω'
-    assert 'forced beat g6 − g5' in _block(column, 'evidence') and 'Ω − ϖ₅' in _block(column, 'evidence')
+    # over 4 Myr the center's wave is the 1.43-Myr node term (Ω − ϖ5 closes two cycles), not the 54-kyr beat g6 − g5
+    # the 500-kyr record showed
     evidence = _block(column, 'evidence')
-    assert 'forced vector' in evidence and 'center wave' in evidence and 'node lock' in evidence
+    assert 'forced vector' in evidence and 'center wave' in evidence and 'node lock' in evidence and 'Ω − ϖ₅' in evidence
     frequencies = next(g for g in column.numbers.groups if g.title.startswith('FREQUENCIES'))
     assert next(cells for cells in frequencies.cells if cells[0] == 'g6 − g5')[2] == '54 kyr'  # 1 296 000 / 23.988
     assert any('does not read it' in text for text in column.caveats)  # the e-i of the episode, not read
 
 
 @pytest.mark.benchmark
-def test_591986_one_free_turn_count_and_the_node_within_the_resolution():
-    """The Why says of the node only what the lock columns support (Ω − ϖ5 closes no cycle: within the resolution, not
-    locked) and prints the free ω's net turns (83.1, as Key facts); |g − s|·T = 217.5 × 500 000 / 1 296 000 = 83.9 is
-    printed only in Numbers, under its own label. DECISIVE is the gate's comparison: 500 kyr / 6 kyr = 83.3 cycles."""
-    column = _column('zlk__591986__LK')
+def test_591986_one_free_turn_count_and_the_node_lock():
+    """The Why says of the node only what the lock columns support (over 4 Myr Ω − ϖ5 stays within 52–129° for two
+    cycles of 1.43 Myr: locked; the unresolved wording is tested on a synthetic row above) and prints the free ω's net
+    turns (653, as Key facts); |g − s|·T = 212.1 × 4 000 000 / 1 296 000 = 655 is printed only in Numbers, under its own
+    label. DECISIVE is the gate's comparison: 4 Myr / 6.1 kyr = 656 cycles."""
+    column = _column('zlk__591986__LK__4myr')
     why = _block(column, 'why')
-    assert 'The node moves at the rate of g5 as closely as the record can resolve' in why and 'locked' not in why
-    assert 'winds instead: 83.1 net turns over the record' in why
+    assert 'The node is locked to g5 too' in why and 'as closely as the record can resolve' not in why
+    assert 'winds instead: 653 net turns over the record' in why
     main = '\n'.join(_block(column, name) for name in vc.BLOCKS if name not in ('numbers', 'footer'))
-    assert '83.9' not in main
+    # (the e-i check's '655 periods' of 6.1 kyr is another count that rounds to the same number)
+    assert '655 net turns' not in main and '655 turns' not in main and 'mean rate' not in main
     rows = dict(next(group for group in column.numbers.groups if group.title == 'FREE-ω GATE').rows)
-    assert rows['net turns of the free ω (record)'] == '83.1' and rows['turns at the mean rate |g − s|·T'] == '83.9'
-    assert column.numbers.decisive[0] == 'free-ω gate: kinematic · ρ_max 0.431 · cycles of ω in the record T / P_cyc 83.3 ≥ 3 [SZ.G]'
+    assert rows['net turns of the free ω (record)'] == '653' and rows['turns at the mean rate |g − s|·T'] == '655'
+    assert column.numbers.decisive[0] == 'free-ω gate: kinematic · ρ_max 0.487 · cycles of ω in the record T / P_cyc 656 ≥ 3 [SZ.G]'
 
 
 @pytest.mark.benchmark
@@ -521,7 +525,8 @@ def test_1981_kinematic_excluded_without_a_gate_verdict():
 def test_2010_hy22_is_invalid():
     column = _column('zlk__2010_HY22__LK')
     assert (column.header.status, column.header.level, column.header.chip.kind) == ('invalid', '', vc.CHIP_REVIEW)
-    assert _decides(column).number == 'Q' and 'e reaches 2.11' in _decides(column).answer
+    # Jacobi record (2026-11-28, same trajectory): e_max 2.0999 (2.1097 on the heliocentric record)
+    assert _decides(column).number == 'Q' and 'e reaches 2.1 > 1' in _decides(column).answer
     assert column.evidence == () and 'FREQUENCIES' not in _block(column, 'numbers')
 
 

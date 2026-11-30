@@ -292,14 +292,18 @@ def test_envelope_without_a_candidate_is_bounded_by_the_rate_bound():
 # are before the swing cap of W22 R-DIV (author 2026-10-24), which the benchmark test applies on top: B = min(B_codex,
 # n min(P, P_cyc) / 2 pi). The R-3B impact run (an independent monkeypatch, SP/dis/impact/R-3B) gave 8306 B = 53.1,
 # residual 1.98e6 (5s, non_resonant).
+# 2012 KL9's residual: Codex's 2.9717e9 was measured on the heliocentric record; its Jacobi record (2026-11-28, same
+# trajectory) gives a ratio 0.55 % higher, ratio / 747.90^2 = 2.9881e9 (the package's number: the kind, the candidate
+# and B stay Codex's independent ones)
 CODEX_ENVELOPES = {
-    'mmr3__2012_KL9__5E-2M-10+0+0+7': (st.DIVISOR_NEAREST, 747.90, 2.9717e9, '57M-77'),
+    'mmr3__2012_KL9__5E-2M-10+0+0+7': (st.DIVISOR_NEAREST, 747.90, 2.9881e9, '57M-77'),
     'mmr3__2012_TK84__1M-9J+1+0+0+7': (st.DIVISOR_NEAREST, 48.260, 6.5289e7, '8J-3'),
     'mmr3__46596__8J+5S-3+0+0-10': (st.DIVISOR_NEAREST, 1357.6, 22.32, '10J-3'),
     'mmr3__501710__1E+7S-4+0+0-4__500kyr': (st.DIVISOR_NO_CANDIDATE, 112.63, 140.2, ''),
     'mmr3__8306__2M-5S-3+0+0+6': (st.DIVISOR_CROSSES_ZERO, math.inf, 0.0, '14M-25'),
 }
-R3B_IMPACT = {'mmr3__8306__2M-5S-3+0+0+6': (53.1, 1.98e6)}
+# Jacobi record (2026-11-28, same trajectory): B 52.92, residual 2.005e6 (53.1, 1.98e6 on the heliocentric record)
+R3B_IMPACT = {'mmr3__8306__2M-5S-3+0+0+6': (52.92, 2.005e6)}
 
 # the verdicts the author chose for the branch (ANSWERS 2026-10-17c, Q3) and the rule that gives them
 EXPECTED_BRANCH = {
@@ -314,11 +318,8 @@ EXPECTED_BRANCH = {
     'mmr2__105247__29M-52+0+23': (Status.NON_RESONANT, '5s'),
     'mmr3__2003_ND__6J-6S-1+0+0+1': (Status.UNCERTAIN, '5n'),
     'mmr3__2013_VA14__2J+6S-1+0+0-7': (Status.UNCERTAIN, '5n'),
-    # W21 D (Q2): O1's background no longer lies on episode #0 (no circulation between #0 and #1: one group), O1
-    # 0.705 (fail) -> 0.450 (thin), so 5o no longer decides; 5n (one independent cycle) gives the same status.
-    # W31: the 150-yr floor read with its thin band joins #0 and #1 into one 140-yr episode 7.9-10.3 kyr: O1 decides
-    # again (5o), the same uncertain (the minimal policy: transient/low, the label the author accepted 2026-11-03)
-    'mmr3__1998_QA62__1V-5M+3+0+0+1': (Status.UNCERTAIN, '5o'),
+    # 1998 QA62 1V-5M (O1 deciding the 7.9-10.3 kyr episode, 5o) left on 2026-11-28: its Jacobi record left the
+    # heliocentric trajectory at 1.7 kyr and circulates (non_resonant/high, the author's label on the new record)
 }
 
 
@@ -346,7 +347,8 @@ def _analyse(example):
         pytest.skip('benchmark data not available')
     settings = replace(S, libration_regime_cuts=False) if example in BEFORE_W20_CUTS else S
     if example in BEFORE_W32_RIPPLES:
-        settings = replace(settings, mmr_ripple_on_arc=False)
+        # F6g (2026-11-28) off too: without B6b its 913-yr ripple (8J+5S-3) sits at the great inequality's period
+        settings = replace(settings, mmr_ripple_on_arc=False, mmr_planet_inequality_ripple=False)
     if example in BEFORE_W20_K2:
         settings = replace(settings, mmr_kin_ripple_share_max=0.0)
     return tree_and_final(io.load_series(example), settings)[0]
@@ -507,7 +509,7 @@ def test_exit_and_capture_mark_and_what_keeps_it_off():
 @pytest.mark.benchmark
 def test_33128_exits_and_captures_as_in_the_q12_report():
     # W17 Q12: the slip over the top at 69.3 kyr is an exit and a capture, 89.2 kyr an exit; the mark is set and lifts
-    # the cap transient_unexplained (author:2026-10-18: "поднять до high? Да")
+    # the cap transient_unexplained (author:2026-10-18: raised to high)
     analysis = _analyse('mmr2__33128__6N-7+0+1')
     transitions = analysis.energy.transitions
     assert [kind for _, kind in transitions] == [pendulum.EXIT, pendulum.CAPTURE, pendulum.EXIT]

@@ -150,7 +150,7 @@ fills are librations the status does not count (the EPISODES group of the right 
 
 The same angle folded into one turn, in a 360° window around the center: gray dots are the osculating samples,
 black is $\sigma_f$, red the center (the lines are left out when the cycles are too dense to draw). An accepted owner
-resonance is drawn purple dashed, an accepted subresonance orange dash-dot.
+resonance is drawn purple dashed, an accepted subresonance orange dash-dot, its name at the right edge as on (j).
 
 A red boxed note `ALIAS step … ≈ P_σ …` means that the output step is close to a multiple of the angle's own fast
 period: the samples, like a stroboscope, make a fast circulation look slow
@@ -355,7 +355,7 @@ rates.
 (k) is the whole record, (l) the accepted episodes (title `(l) episodes, counted solid`: the five longest, the
 counted ones first, each in its episode color, up to 12 cycles each, a dot at its first sample). A counted episode is
 solid; an accepted run the status does not count is dashed and labeled `#3 cand` (a candidate, faint in (a)),
-`#3 not counted`, or by what it is: `#3 wave`, `#3 forced (strength)`, `#3 ripple`. `#2 induced` is an episode
+`#3 not counted`, or by what it is: `#3 wave`, `#3 forced (strength)`, `#3 ripple`, `#3 ripple 2J−5S` (a ripple of a planetary inequality, named by its argument: 2J−5S, 8V−13E, S−3U, J−7U, U−2N). `#2 induced` is an episode
 another resonance induces. (l) draws each episode over the same interval as its fill in (a), cut to the
 window of (k): solid between its first and last turning point, dashed beyond them. An episode that covers the whole
 record is the whole window, so its (l) holds the same samples as (k). Both show $\sigma_f$ (modulo 360°) against $\dot\sigma$ in rad/kyr, with the same
@@ -446,10 +446,23 @@ name the panels that show it.
     - `overruled by X`: a veto.
 
     A forced-wave veto says that σ circulates and that its short runs are the background's forced wave (2012 KL9).
+    A circulation with a long stall (`stl_*`: slower than its mean circulation for at least half a mean revolution)
+    says why the flat stretch is no episode: σ slows almost to a stop and goes round again, because the turning of the
+    perihelion cancels the part of its rate set by the orbital periods; how much of that change a takes up (a resonance
+    holding σ would take up all of it; 476403 11J−5: 13 %, 598244: 96 %); and that σ never swings back and forth around
+    a fixed center there, which is what a libration is. A row whose swings lie outside the resonance's well (flag `outside_well`) says so with the offset of
+    the well's minimum, the period against the well's small-swing period, and why the status stays `uncertain`.
+    An undefined phase (invalid) says why in measured words: σ holds pϖ, the orbit is nearly circular (median and
+    smallest e), the wobble of the osculating eccentricity vector faster than `MMR_JITTER_BAND_YR` exceeds
+    `MMR_JITTER_MAX_RAD` of its length on most of the record, so ϖ has no direction; and that the mean-longitude part
+    of σ is read cleanly (its step residual and its turns): no fault of the integration or the step, but of the
+    heliocentric osculating elements σ is built from (548504 4N-7+0+3: the wobble is at 11.9 and 29.5 yr, the Sun's
+    motion about the barycenter, ~0.004 in e against e ≈ 0.005).
     The last sentence says what limits the level (`The confidence stops at high: …`), or `Nothing limits the confidence.`
     When the code computed one, a last line follows: `Needed: …` for an uncertain or invalid row, else
-    `Would change the verdict: …`, `Next check: …` (an extension that tests, with no promise) or `A longer record cannot
-    make it resonant: …`. For 79653 3M+3J-7, σ circulates during 32.5–61.3 kyr, so the row stays transient.
+    `Would change the verdict: …`, `Next check: …` (an extension that tests, with no promise) or `This record stays
+    transient whatever follows it: …`, then `No longer record is needed.` when nothing else asks for one (a later capture
+    would be a new episode). For 79653 3M+3J-7, σ circulates during 32.5–61.3 kyr, so the row stays transient.
 
 5. **Confidence.** `Confidence: high — not certain because …` names the inputs that hold the level. Then comes one
     pill per input of the level, as the [minimal policy](physics/confidence.md#minimal-policy) read it (column
@@ -507,7 +520,19 @@ name the panels that show it.
 
 7. **Evidence.** The physics, one row per test (icon, short label, value), in two groups:
     - `is this X's own pendulum?`: the period, strength and width in a that the cycles need, against what the averaged
-      potential gives (on a co-orbital, the 1:1 force law);
+      potential gives (on a co-orbital, the 1:1 force law). Three periods, all named: the observed cycle period P
+      (key facts, `observed period P`), the small-swing T₀ from those cycles (`own period`: P reduced to a small swing,
+      P/F(A) per cycle, so a 3.02-kyr cycle at a wide swing gives T₀ 1.92 kyr) and T₀ theory of the averaged potential
+      at snapshots of the episode. `own period` prints the band the check allows on T₀ (T₀ theory ÷ or × √10, the
+      strength band [0.1, 10] on μ = (T₀ theory/T₀)²). The check reads only the snapshots whose observed swing librates
+      in the theory's well: with some of them the rows say so and print the ratio read; with none, a first row
+      `✗ in the well` is the failed criterion and the period and strength numbers below it are – (not read), unless
+      their ratio is implausible (≥ 10³), which rule 5s reads. When some snapshot is outside the well (and the planet's
+      orbit was saved), small panels under these rows draw the test itself, one per snapshot: the theory's averaged
+      potential ⟨D⟩(σ) (0 at its bottom), the observed half-cycle of σ at that time as a bar under it, ● the well's
+      minimum and ▲ the top (red where the bar crosses it); the title says ✓ `in the well`, or ✗ `crosses the top` /
+      `misses the minimum by X°` (511724 8J-3: two swings cross the top, one misses the minimum by 0.012°). The σ axis is
+      unwrapped over the swing and labeled in [0°, 360°);
     - `what makes the cycles?`: the owner search and its best candidate, the identity σ = φ/u + Ψ/u of an induced row,
       a forced wave, and `both resonances at once?`. That last row asks whether σ is held by its own term too while
       the owner pins φ. Its answers are `excluded`, `not ruled out` or `both resonances at once`.
@@ -515,7 +540,9 @@ name the panels that show it.
 8. **Caveats.** The sentences a reader must know before using the verdict. They come from the flags through one table
     (`verdict_vocab.FLAG_CAVEATS`: a flag, the statuses it is said on, its sentence). Examples:
     `episodes_in_separatrix_zone` on a transient row, `exit_suspected`, `last_regime_after_jump`,
-    `a_short_period_scatter` and `strength_scale_only`. A failed check that the level does not read is said here, with
+    `a_short_period_scatter` and `strength_scale_only`. When the libration ended before a jump of a, the jump's
+    sentence names the exit instead: where σ last librates and where a leaves that episode's well (its half-width in a);
+    the jump then only gives the final regime (1580 4M−7J−5: exit at 6.3 kyr, jump at 17.7 kyr). A failed check that the level does not read is said here, with
     its numbers and the reason it is not read (79653: the three-body strength scale). A flag that is an input of the
     level is a pill, not a caveat. A diagnostic flag goes only to the footer. The block reads `none` when there is
     nothing to say.
@@ -532,7 +559,11 @@ name the panels that show it.
     - PENDULUM, ENERGY;
     - RESONANCE;
     - ORBIT (min / med / max);
-    - REFERENCE PERIODS: synodic, orbital, secular and great-inequality periods, to name a period seen on σ;
+    - REFERENCE PERIODS: first the expected libration period, `T₀ theory, own well` (at the episode's snapshots, the
+      number F reads; `nearest well` when no observed swing lies in it) and `T₀ theory, deepest` (the deepest well of the averaged potential at snapshots over the
+      record, no observed swing read, so a circulating row has it too; `not computed: …` when double precision cannot
+      resolve the well; `none` for three-body angles). Both are small-swing periods; a swing of half-amplitude A takes
+      T₀·F(A). Then synodic, orbital, secular and great-inequality periods, to name a period seen on σ;
     - KINEMATICS;
     - SLOW SCALE;
     - SUBRESONANCES, DRIVER;
@@ -542,7 +573,8 @@ name the panels that show it.
     ORBIT, FREQUENCIES where the MMR column has REFERENCE PERIODS, STEP, FILTER last).
 
     A number is printed wherever it is needed; there are no pointers to other blocks. A gray `(not used)` number
-    belongs to a test skipped by design. The pendulum labels name the source of each number:
+    belongs to a test skipped by design (on an `undefined_phase` row a*, mean a − a* and the rates: they read the rate of
+    an undefined ϖ). The pendulum labels name the source of each number:
 
     - `observed cycle period P` is measured on σ;
     - `small-swing period T0 (from observed cycles)` is inferred from those cycles (T0 = P/F(A); never a theory), and
@@ -893,16 +925,16 @@ Three figures from the forced/free split ([Free elements](free-elements.md#files
 Lidov-Kozai row (`ZLK_ANGLE_FRAME`, the invariable plane by default): the osculating ω of the drift figure is the
 row's classified angle.
 
-![free omega drift of (3040) Kozai](https://smirik.github.io/resonances/img/figures/zlk_free_omega_drift.png)
+![free omega drift of (1373) Cincinnati](https://smirik.github.io/resonances/img/figures/zlk_free_omega_drift.png)
 
 ![free omega drift of (591986)](https://smirik.github.io/resonances/img/figures/zlk_kinematic_free_omega_drift.png)
 
 **drift**: how far $\omega$ has moved since the start: blue the free $\omega$, a thick gray line the osculating one,
 in degrees, or in turns when the drift exceeds three turns. A confined band is a libration, a ramp a circulation. Top:
-(3040) Kozai, where both stay within a band of some 70°: a Lidov-Kozai libration. Bottom: (591986), where the osculating
-$\omega$ stays bounded but the free $\omega$ winds about 80 turns in 500 kyr: kinematic.
+(1373) Cincinnati, where both stay within a band of some 40°: a Lidov-Kozai libration. Bottom: (591986), where the
+osculating $\omega$ stays bounded but the free $\omega$ winds about 650 turns in 4 Myr: kinematic.
 
-![free omega portrait of (3040) Kozai](https://smirik.github.io/resonances/img/figures/zlk_free_omega_portrait.png)
+![free omega portrait of (1373) Cincinnati](https://smirik.github.io/resonances/img/figures/zlk_free_omega_portrait.png)
 
 **portrait**: free $e$ against free $\omega$ (0°–360°), colored by time, with red dotted lines at 90° and 270°. A
 librator draws closed loops around one of them (the center can shift inside a mean-motion resonance); a circulator

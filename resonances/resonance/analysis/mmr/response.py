@@ -38,7 +38,7 @@ from resonances.resonance.analysis.geometry import (
 from resonances.resonance.analysis.mmr import coorbital as coorbital_module
 from resonances.resonance.analysis.mmr import forced_lines as forced_lines_module
 from resonances.resonance.analysis.mmr import strength as strength_module
-from resonances.resonance.analysis.mmr.context import mean_longitude_rate, mean_motion, table_mean_motion
+from resonances.resonance.analysis.mmr.context import gm_primary, mean_longitude_rate, mean_motion, table_mean_motion
 from resonances.resonance.analysis.mmr.coorbital import LAW_COORBITAL, CoorbitalInput, CoorbitalLaw
 from resonances.resonance.analysis.mmr.preprocess import coorbital_inputs, coorbital_planet, filter_guard, law_planet
 from resonances.resonance.analysis.mmr.models import (
@@ -1223,7 +1223,7 @@ def _direct_profiles(series: MMRSeries, mu: float, sigma: np.ndarray, windows, s
         visited = np.unique(np.round(np.mod(sigma[part], TWO_PI) / (TWO_PI / nodes)).astype(int) % nodes)
         if float(np.min(closest[visited])) / strength_module.hill_radius(planet.a, mu) < settings.mmr_strength_min_distance_hill:
             return owner_potential.REASON_CLOSE_APPROACH
-        n = np.sqrt(strength_module.GM_SUN / body.a**3)
+        n = np.sqrt(gm_primary() / body.a**3)
         coefficient = 2 * k / (n * body.a) * strength_module.GM_SUN * mu
         profiles.append((start + 0.5 * lengths[start], (TWO_PI * np.arange(nodes) / nodes, coefficient, slope)))
     return profiles

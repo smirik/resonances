@@ -3,7 +3,7 @@
 The linear law g_j*(t + epoch) + phase_j (`PLANETARY_FREQUENCIES`, `PLANETARY_PHASES`) holds for the
 outer planets over any baseline; the inner modes wander (Laskar 1990). In the package's own model g4
 differs by 0.014"/yr between 0-10 and 10-20 Myr and the phase of s4 by 51 deg between the two windows
-(experiments/2026-10-planetary-frequencies): over tens of Myr the linear law is wrong by as much as a
+(dev/measurements/planetary-frequencies): over tens of Myr the linear law is wrong by as much as a
 libration amplitude. Here the phase phi_j(t) of mode j is fitted in sliding windows of planet j's own
 vector — e*exp(i*varpi) for g_j, sin(i/2)*exp(i*Omega) for s_j — by least squares on all eight modes
 of that kind (s5 = 0 is the invariable plane, the constant of every inclination vector). The window

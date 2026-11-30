@@ -1,5 +1,13 @@
 # Status on 2026-11-08
 
+## Open after round 8 (2026-11-30, /simplify review before the commit)
+
+- Done 2026-11-30: a sigma run rejected `barrier_crossed` has its own cap and flag `well_crossed_run` (ceiling
+  medium) and ledger line; `near_episode` again means a run short of turning points only.
+- `tests/resonances/plotting/test_verdict_column_sweep.py` uses this session's `reclassified_run` (it read a possibly
+  stale run before): run alone, it starts a full reclassification (~40 CPU-min); under `make test-benchmark` it is shared.
+- `benchmark/tools/reintegrate.py` reads each `series.csv.gz` three times while planning (a one-off tool).
+
 ## Co-orbital fixes of qs-missed-episodes (2026-11-14/15, merged into v1.0.0)
 
 Rules `coorbital_qs_run_floor`, `coorbital_well_core`, `coorbital_pair_loop_floor` (Hill-sphere limit
@@ -82,7 +90,7 @@ candidates, a subresonance parent's runs are its member's, Q3, P3, the next-chec
 test-fast 5388 passed, 5 xfailed (1.3 min); test-slow 406 passed, 1 xfailed (7.3 min); test-benchmark
 656 passed, 3 xfailed (19.6 min, with the reclassification under `--policy minimal`). The record: `benchmark/DECISIONS.md` 2026-11-02, `dev/decisions.md`.
 
-## Before the merge into main (the author 2026-11-04: «Фикси всё, что осталось до слияния»)
+## Before the merge into main (the author 2026-11-04: fix everything left before the merge)
 
 Done: untracked deletions (86 benchmark runs, 599 tmp binaries; reports, pages and answers stay until the release);
 591986 (Codex + Claude: no rule change, the g7 split is contaminated; docs/CLAUDE.md wording); `pol_veto_need_yr`
@@ -135,7 +143,7 @@ and `w34/claude-force/` (L4/R0 on 79653). Labels: 1865, ND, TG2 100 kyr, 23240, 
   `zlk_gate_rho_episodes_min`, `zlk_gate_free_turns_episodes_max`, detail `episodes`): 88899 500 kyr → transient/low
   (the e-i integral an objection; against his W32 label: the one open disagreement), 1866 low → medium.
 - TG2's stay named in the text (`Episodes.stay_text`). The slow-swing-as-episode rule (1580) was built and removed
-  after the author's bounds B («может, тогда это вообще излишне?»): it fired on 1580 only.
+  after the author's bounds B (perhaps not needed at all): it fired on 1580 only.
 - Episode tool: `pool: geometric` (counted + candidates) for the nine cases; D01, E67 rewritten; known_fail 0.
 Runs `v2-w34a` + `v2-w34-secular-zlk`: moved 79653, 88899, 1866 (+ R0 pass on 10 rows already dynamic, levels kept).
 KNOWN 2 rows (88899). Acceptance PASS with the 88899 swap reason (`w34/swap-reasons.csv`). Page:
@@ -224,6 +232,32 @@ disagreement page (`tmp/.../w30/disagreements/`).
 
 ## Open for the author
 
+- Round 7 (2026-11-29, after the /simplify ad-hoc audit; the author's answers 1-4, then: decide together with Codex):
+  F6g reads every planetary inequality; P2's arc word reads the tree's G5w arc baseline
+  (`MMRAnalysis.slow_swing_arc_baseline`); the edge-step cut of two-body angles reads P3's outer barrier (Codex's
+  modified rule: a passage into the tail that stays out; ratio 2 only where the well cannot be read);
+  `MMR_WELL_LIFT_SIGMA_TURNS` kept as a definition (Codex: B1 is no trapping test; a psi loop over a monotonic sigma is
+  trapping, not seen in this angle). Open: G1w (`_forced_wave_scale`) is a scale choice after the policy; the general
+  form is one choice of the libration scale from the theory's T0_th before the tree, replacing G1f/G1q/G2c/G1w, a
+  redesign that changes the scale of every row (not done; for the author). Also open from the efficiency review: P3
+  runs again on the x2 filter guard and after a jump (`doubled_angle` keeps `record_well`); dropping it changes the
+  guard's comparison, so it needs its own benchmark run.
+- Jacobi output cost (found 2026-11-29 on FAIR run 3): `frames.ElementsFrame.orbits` builds every particle's orbit in
+  Python (a centre per primary, `Particle.orbit` per particle), ~10x the heliocentric `sim.orbits` C call. FAIR's fine
+  step of a 1M-2 body made a pair 10x slower than run 2 (1117 s against 114 s); `stage2/run_one.py` now reads only the
+  body and the FAIR planets between the package's rows (bit-identical). The package pays it at every output step: a
+  vectorised centre (one matrix product for all primaries) or REBOUND's own Jacobi `sim.orbits()` where the frames
+  coincide would cut it.
+
+- The Jacobi switch of the benchmark (2026-11-28; `benchmark/LAYOUT.md`, Jacobi records): resolved the same day. The
+  author relabelled 138537 (medium) and 385266 (circulation/high; E30 retired) and retired E31, E59, E87; round 5
+  read 315180 11J-5 as one libration (`union_gap_in_well`) and 523683 2U-9 as insufficient_time/extend 400 kyr
+  (`MMR_OUTSIDE_WELL_ARC`): no known disagreement, no known_fail. Strict xfails still mark the per-record tests whose
+  claim the frame removed (523683's B6b ripple, 138537, 385533's scale ladder, 182223's centre scale, 145480's edge
+  rule).
+  Three more same-trajectory changes were re-pinned, not xfailed (no author label reads them): 101703 41J-14 (a
+  19.9-kyr run that is no forced wave: induced_libration by rule 2, not circulation by C; the single phase 5s),
+  385266's well diagram (1 of 3 snapshots in the well, not 0 of 3), 129772 4N-7's subtype (few_cycles, not arc).
 - W30 candidates he named: the epoch-anchored mode-phase table for secular rows (Q2; 5026 then resonant), a
   re-measured three-body strength (Q3: today only the e^q scale, a flag), the author's own wish for 1997 GK3 high (Q7,
   default medium), 2016 JA extended to ~5 kyr (c6 A), the noise criterion for the co-orbital edge turn (c7 A, VU6),
@@ -241,7 +275,7 @@ disagreement page (`tmp/.../w30/disagreements/`).
 ## Next steps (agreed order)
 
 1. The benchmark disagreements (109 KNOWN rows, 14 known_fail episode cases) settled with the author, so the gate
-   checks something again (2026-11-02: "они нам нужны работающими"); studies wait until then.
+   checks something again (2026-11-02: they must keep working); studies wait until then.
 2. The deferred studies the author wants to start once the package is in a good state (2026-11-02).
 3. A real co-orbital test.
 4. Before preparing the merge into main: remove everything unused (the author, 2026-11-02). No `CLASSIFIER_POLICY=v2`
@@ -257,12 +291,14 @@ disagreement page (`tmp/.../w30/disagreements/`).
   general method appears (`rejected.md`).
 - **2003 TX9 two-regime split (Q1b).** The author accepted uncertain with one episode. A split needs each regime's
   period measured in one shared two-well potential on every cycle; test 7 currently fails on late cycles.
-- **Barycentric elements for distant bodies (W28 B6a, cards g07-5/g07-6).** Heliocentric elements osculate about
-  GM_sun alone; a distant body moves about the Sun plus the planets inside its orbit (ε ≈ 1.34e-3), so a carries a
-  wave at its own P_orb of half-amplitude 2 ε e a (measured on the benchmark series 2026-10-31: 15874 0.126 au vs
-  0.128 predicted, 523683 0.0379 vs 0.0380, 145480 0.082 vs 0.079, 469333 0.053 vs 0.049). B6a filters it
-  (`MMR_FILTER_ORBIT_FACTOR` = 1.5: P_c ≥ 1.5 P_orb, binds beyond a planet's 1:2: 23 benchmark rows). Barycentric
-  elements would remove the wave at its source but change a and every angle; not done without a separate check.
+- **The frame of the elements (W28 B6a, cards g07-5/g07-6; done 2026-11-27 as `ELEMENTS_FRAME=jacobi`).** Heliocentric
+  elements of a distant body carry the Sun's reflex (Jupiter, Saturn) and a wave at its own P_orb of half-amplitude
+  2 ε e a (measured 2026-10-31: 15874 0.126 au vs 0.128 predicted, 523683 0.0379 vs 0.0380, 145480 0.082 vs 0.079,
+  469333 0.053 vs 0.049). The Jacobi frame (docs/physics/signal.md) removes both at the source; saved runs and the
+  benchmark stay heliocentric. Open: (1) `MMR_FILTER_ORBIT_FACTOR` (B6a, 23 benchmark rows) is kept for both frames;
+  whether to drop it for Jacobi records; (2) the analysis converts a <-> n with GM_sun (a_res, a*, strength), off by
+  ε/3 for a TNO in the Jacobi frame (0.02 au at 44 au; 4ε/3 heliocentric): a per-body μ would remove it; (3) the
+  benchmark's TNO examples (heliocentric records) were not re-integrated: the author's labels belong to them.
 
 - **Leaf 5o reads the old O1 ratio (W28 B4).** The cap `onset_failed` reads the narrowed O1 (a coherent, in-phase
   background a-wave not explained by the episode's own law); leaf 5o still reads the ratio alone, because narrowed it
@@ -451,6 +487,8 @@ disagreement page (`tmp/.../w30/disagreements/`).
   385458 9N-17 at 100 kyr (few_cycles 200 kyr → arc 300 kyr: identity 1.00, a 1.01, period 0.97; its 300-kyr record
   is resonant/high, so the slow swing is the libration). The card's other fix, keeping a center-scale (G2c) 'slow part
   unresolved' outcome in `_decide_at_scale`, was not needed: G5w reads the same center track at the fine scale.
+  It was on the Jacobi record (2026-11-28): without the fine ripple G2c ran after G5w and read 385458's two slow
+  turns as 1.78 cycles (resonant/low); G2c is now not tried after G5w (`decide.slow_swing_decided`).
 
 - 591986: the free-element g is 220″/yr (the 6-kyr free precession, seen directly as the period of the osculating ω
   libration) against 6.65″/yr in the proper-element catalog (definition not resolved). Its ~54-kyr center wave is the

@@ -1,4 +1,5 @@
-"""The runs of `make test-benchmark`, shared by its gates: one reclassification of every saved MMR and co-orbital example
+"""The runs of `make test-benchmark`, shared by every benchmark test (fixtures registered in tests/conftest.py): one
+reclassification of every saved MMR and co-orbital example
 (`benchmark/tools/reclassify.py` into benchmark/data/test-benchmark) and one of every secular and Lidov-Kozai example
 (`benchmark/tools/reclassify_secular_zlk.py` into benchmark/data/test-benchmark-secular-zlk, a few seconds) per session,
 read by the disagreement gate (test_classify_benchmark.py) and the episode gate (test_episode_expectations.py). Skipped
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-TOOLS = Path(__file__).resolve().parents[3] / 'benchmark' / 'tools'
+TOOLS = Path(__file__).resolve().parents[1] / 'benchmark' / 'tools'
 sys.path.insert(0, str(TOOLS))
 
 import bench_io as bio  # noqa: E402

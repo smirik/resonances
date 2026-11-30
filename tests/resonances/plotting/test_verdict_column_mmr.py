@@ -434,6 +434,24 @@ def test_flag_caveats_follow_the_registry_and_the_status():
     assert vm.flag_caveats(vt.MMRFacts(analysis, S, row, analysis.episode_rows()), row) == []
 
 
+def test_the_jump_caveat_names_the_exit_when_the_libration_ended_before_the_jump():
+    """The author 2026-11-28 (1580 4M-7J-5): with the exit from the last episode's well measured before the jump
+    (`analyse.well_exit_columns`), the caveat of last_regime_after_jump names that exit and says the jump comes after
+    it; without the exit the generic sentence stays."""
+    from dataclasses import replace
+
+    analysis = _slow_arc()
+    analysis = replace(analysis, verdict=replace(analysis.verdict, flags=('last_regime_after_jump',)))
+    base = {**analysis.numbers_row(), **analysis.summary_row(), 'regime_start_yr': 17674.3}
+    row = {**base, 'geo_well_exit_yr': 6296.5, 'geo_well_exit_episode_end_yr': 5806.4}
+    assert vm.flag_caveats(vt.MMRFacts(analysis, S, row, analysis.episode_rows()), row) == [
+        'σ last librates up to 5.81 kyr, and a leaves that episode’s well (its half-width in a) at 6.3 kyr; the jump of a '
+        'at 17.7 kyr comes after the exit and gives only the final regime.'
+    ]
+    row = {**base, 'geo_well_exit_yr': float('nan'), 'geo_well_exit_episode_end_yr': 5806.4}
+    assert vm.flag_caveats(vt.MMRFacts(analysis, S, row, analysis.episode_rows()), row)[0].startswith('a jumps at 17.7 kyr;')
+
+
 def test_edge_caveats_print_the_distance_in_periods():
     """exit_suspected / entry_suspected are said with the record left after the exit (before the entry) in the
     episode's periods; 2019 GM1 1E-1 (test-benchmark, 2026-11-04): exit_remaining_P 0.159977, entry_remaining_P
@@ -594,11 +612,12 @@ def test_79653_transient_high_with_the_strength_scale_grey():
 
 @pytest.mark.benchmark
 def test_k2_near_threshold_condition_is_named_by_what_it_compared():
-    """1998 QA62 1V-5M+3: K2 is measured (8 force windows) and stops at the centre correlation; its force law R² 0.361
-    is within the thin band of 0.4, so step 3 names that condition by what it compared, tagged K2."""
-    _, column = _real('mmr3__1998_QA62__1V-5M+3+0+0+1')
+    """1995 HM 16M-15: K2 is measured and its force law R² (0.389, 0.382, 0.392 in its windows) is within the thin band
+    of 0.4, so step 3 names that condition by what it compared, tagged K2. (Until 2026-11-28 1998 QA62 1V-5M+3, R²
+    0.361; its Jacobi record left the heliocentric trajectory at 1.7 kyr and circulates, without step 3.)"""
+    _, column = _real('mmr2__1995_HM__16M-15+0-1')
     (k2,) = [child for child in _step(column, '3').children if child.rule_id == 'K2']
-    assert 'a does not answer σ, force law R²' in k2.text and '(K2)' not in k2.text and k2.numbers.startswith('0.361 < 0.4')
+    assert 'a does not answer σ, force law R²' in k2.text and '(K2)' not in k2.text and k2.numbers.startswith('0.389 < 0.4')
 
 
 @pytest.mark.benchmark
@@ -613,18 +632,19 @@ def test_385458_names_the_leaf_and_the_angle_rule_apart():
     assert [pill.text for pill in column.confidence.pills] == ['the slow swing must close: 3 slow periods, a record of 300 kyr']
     # steps 1-6 collapsed into one quiet line
     assert (column.checks[-1].number, column.checks[-1].icon) == ('1–6', vc.QUIET)
-    # Evidence A speaks of the slow swing (ledger G5w: period ratio 0.9655, a ratio 1.0128; T0_th 47 657 yr, the period
-    # 76 258 yr), never of the 1.55-kyr rejected run against T0_th
+    # Evidence A speaks of the slow swing (ledger G5w on the Jacobi record, 2026-11-28, same trajectory: period ratio
+    # 0.9913, a ratio 0.977; T0_th 47 818 yr, the period 78 470 yr; heliocentric: 0.9655, 1.0128, 47 657 yr, 76 258 yr),
+    # never of the 1.55-kyr rejected run against T0_th
     analysis, _ = _real('mmr2__385458__9N-17+0+8')
     row = analysis.numbers_row()
-    assert vt.fmt(row['geo_slow_swing_period_ratio']) == '0.966' and vt.years(row['geo_slow_swing_t0_theory_yr']) == '47.7 kyr'
+    assert vt.fmt(row['geo_slow_swing_period_ratio']) == '0.991' and vt.years(row['geo_slow_swing_t0_theory_yr']) == '47.8 kyr'
     block = column.evidence[0]
     assert block.title.startswith('Evidence: is the slow swing 9N-17+0+8’s own pendulum?')
     rows = {item.label: item for item in block.rows}
     assert rows['own period'].icon == vc.OK
-    assert rows['own period'].value.startswith('slow swing 76.3 kyr = 0.966 × T₀ theory F(A) [[T₀ theory 47.7 kyr')
-    assert rows['swing in a'].value.startswith('a swings 1.01 × the pendulum’s')
-    assert rows['σ̇ follows a'].value == 'the slow identity holds [[|slope/c − 1| 0.00144 ≤ 0.2, corr 1 ≥ 0.9]]'
+    assert rows['own period'].value.startswith('slow swing 78.5 kyr = 0.991 × T₀ theory F(A) [[T₀ theory 47.8 kyr')
+    assert rows['swing in a'].value.startswith('a swings 0.977 × the pendulum’s')
+    assert rows['σ̇ follows a'].value == 'the slow identity holds [[|slope/c − 1| 0.00057 ≤ 0.2, corr 1 ≥ 0.9]]'
     assert '1.55 kyr' not in vc.column_text(column).split('— Caveats')[0]
 
 
@@ -695,7 +715,8 @@ def test_1999_uq_is_an_alias():
     # the alias leaf's margin: full at MMR_FAR_FROM_RES_FACTOR (10), while the leaf needs MMR_C5_FAR_RATIO_MIN (3)
     c5 = next(child for child in column.checks[0].children if child.rule_id == 'C5')
     assert c5.text == 'margin of the alias leaf: far from a*, one branch'
-    assert c5.numbers.startswith('⟨a⟩ 66.2 ≥ 10 a-scales from a* for a full margin, the leaf needs ≥ 3;')
+    # Jacobi record (2026-11-28, same trajectory): ⟨a⟩ 67 a-scales from a* (66.2 on the heliocentric record)
+    assert c5.numbers.startswith('⟨a⟩ 67 ≥ 10 a-scales from a* for a full margin, the leaf needs ≥ 3;')
 
 
 @pytest.mark.benchmark
@@ -720,3 +741,16 @@ def test_2897_is_too_weak():
     assert column.subtitle.title.startswith('35S-4+0-31 · too weak')
     assert _decides(column).rule_id == '5s'
     assert column.numbers.decisive[0].startswith('strength implausible for this period [F]: needed / theory strength')
+
+
+@pytest.mark.benchmark
+def test_1580_names_its_exit_from_the_well_not_the_later_jump():
+    """1580 4M-7J-5 (NEA, 20 kyr, Jacobi record; the author 2026-11-28: "the drop of a around 6.5-7.5 kyr takes it out
+    of the resonance", not the jump at 17.7 kyr). The last episode ends at 5.81 kyr; an independent reading of the
+    record (Codex, 2026-11-28) puts a leaving the well at 6.2-6.4 kyr and deepening at 7-7.4 kyr, the jump at 17.7 kyr
+    only speeding up a circulation that had begun."""
+    analysis, column = _real('mmr3__1580__4M-7J-5+0+0+8')
+    exit_yr = analysis.extra_columns['geo_well_exit_yr']
+    assert 6200 <= exit_yr <= 6400 and analysis.extra_columns['geo_well_exit_episode_end_yr'] < exit_yr
+    caveats = [line for line in _all_text(column).splitlines() if 'leaves that episode’s well' in line]
+    assert len(caveats) == 1 and 'at 6.3 kyr' in caveats[0] and 'comes after the exit' in caveats[0]

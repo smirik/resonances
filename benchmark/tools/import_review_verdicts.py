@@ -19,9 +19,10 @@ The export is a JSON object, one entry per reviewed row, keyed by `example_id` (
   by hand before it goes into EPISODE_EXPECTATIONS.csv, so the importer never touches the episode gate.
 
 Label rows go to `author_label_decisions_2026-10-15.csv` (columns example_id, status, confidence, angle_status,
-source; source `author:<date> (review <NAME>: ...)` with his comment), proposed cases to
-`benchmark/review/<NAME>_PROPOSED_CASES.csv` (the columns of EPISODE_EXPECTATIONS.csv, ids R1, R2, ...). Without
---write the tool prints both as a unified diff and changes nothing. A key that is not a row of the review CSV, an
+source; source `author:<date> (review <NAME>: ...)`), his comments to the local `benchmark/local/label_comments.csv`
+and proposed cases to the local `benchmark/local/<NAME>_PROPOSED_CASES.csv` (the columns of EPISODE_EXPECTATIONS.csv,
+ids R1, R2, ...; his words, so not in git). Without --write the tool prints all three as a unified diff and changes
+nothing. A key that is not a row of the review CSV, an
 unknown verdict, status, confidence or angle_status rejects the whole export (nothing is written). A derived row takes
 no label (labels are per record): it is listed and skipped. Idempotent: a label row identical to one in the file, or a
 case with the same example_id and note, is not added again.
@@ -44,11 +45,15 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from resonances.resonance.analysis.verdict import AngleStatus, Confidence, Status
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bench_io as bio  # noqa: E402
+
 BENCH = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get('RESONANCES_BENCHMARK_DATA') or BENCH / 'data').expanduser().resolve()
 LABELS_CSV = BENCH / 'author_label_decisions_2026-10-15.csv'
 CASES_CSV = BENCH / 'EPISODE_EXPECTATIONS.csv'
 LABEL_COLUMNS = ['example_id', 'status', 'confidence', 'angle_status', 'source']
+COMMENTS_CSV, COMMENT_COLUMNS = bio.COMMENTS_CSV, bio.COMMENT_COLUMNS  # the author's words: the local comment file
 CASE_COLUMNS = ['case', 'example_id', 'tier', 'scope', 'mechanism', 'expected', 'checks', 'sources', 'known_fail', 'known_reason']
 CASE_PREFIX = 'R'  # proposed case ids R1, R2, ... (EPISODE_EXPECTATIONS.csv uses E and C)
 VERDICTS = ('agree', 'status')
@@ -67,6 +72,7 @@ class Plan:
     labels: List[Dict[str, str]] = field(default_factory=list)  # rows to append to the label file
     cases: List[Dict[str, str]] = field(default_factory=list)  # rows to append to the proposed cases file
     skipped: List[str] = field(default_factory=list)  # entries that give nothing to write, with why
+    comments: List[Dict[str, str]] = field(default_factory=list)  # rows to append to the local comment file
 
 
 def read_csv_rows(path: Path) -> List[Dict[str, str]]:
@@ -135,9 +141,15 @@ def label_row(entry: Mapping, row: Mapping[str, str], name: str, date: str) -> D
     else:
         values = {f: str(entry[f] or '') if f in entry else new[f] for f in LABEL_FIELDS}
         what = f'corrects the run verdict {"/".join(new.values())} to {"/".join(values.values())}'
+    return {'example_id': row['example_id'], **values, 'source': f'author:{date} (review {name}: {what})'}
+
+
+def comment_row(entry: Mapping, row: Mapping[str, str], name: str, date: str) -> Optional[Dict[str, str]]:
+    """The author's free-text comment of one entry, for the local comment file (never a tracked label file)."""
     comment = _clean(entry.get('comment'))
-    source = f'author:{date} (review {name}: {what}' + (f'; comment: {comment}' if comment else '') + ')'
-    return {'example_id': row['example_id'], **values, 'source': source}
+    if not comment:
+        return None
+    return {'file': f'review {name} {date}', 'key_column': 'example_id', 'key': row['example_id'], 'column': 'comment', 'text': comment}
 
 
 def scope_of(example_id: str) -> str:
@@ -203,6 +215,9 @@ def plan(
                 number += 1
                 noted.add((row['example_id'], note))
                 out.cases.append(case_row(entry, row, key, name, date, number, export_name))
+        comment = comment_row(entry, row, name, date)
+        if comment is not None:
+            out.comments.append(comment)
         if not entry.get('verdict') and not note:
             out.skipped.append(f'{key}: no verdict and no episode note (comment only: {_clean(entry.get("comment"))!r})')
     return out
@@ -234,7 +249,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument('--review-csv', help='the review CSV (default from --review and --data)')
     ap.add_argument('--data', default=str(DATA), help='the data root (default benchmark/data or RESONANCES_BENCHMARK_DATA)')
     ap.add_argument('--labels', default=str(LABELS_CSV), help='the label file to append to')
-    ap.add_argument('--cases', help='the proposed cases file (default benchmark/review/<NAME>_PROPOSED_CASES.csv)')
+    ap.add_argument('--cases', help='the proposed cases file (default benchmark/local/<NAME>_PROPOSED_CASES.csv, not in git)')
+    ap.add_argument('--comments', default=str(COMMENTS_CSV), help='the local comment file (not in git) the comments go to')
     ap.add_argument(
         '--gate-cases', default=str(CASES_CSV), help='EPISODE_EXPECTATIONS.csv (read only: a note already there is not proposed)'
     )
@@ -244,7 +260,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     name = args.review.strip()
     review_csv = Path(args.review_csv) if args.review_csv else Path(args.data) / 'figures' / f'review-{name}' / f'review-{name}.csv'
     labels_path = Path(args.labels)
-    cases_path = Path(args.cases) if args.cases else BENCH / 'review' / f'{name.upper()}_PROPOSED_CASES.csv'
+    cases_path = Path(args.cases) if args.cases else BENCH / 'local' / f'{name.upper()}_PROPOSED_CASES.csv'
+    comments_path = Path(args.comments)
     export_path = Path(args.export)
     try:
         export = json.loads(export_path.read_text(encoding='utf-8'))
@@ -263,9 +280,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (ExportError, json.JSONDecodeError) as error:
         print(error, file=sys.stderr)
         return 2
+    comments = bio.new_comments(result.comments, comments_path)
     changes = [
         (labels_path, *appended(labels_path, result.labels, LABEL_COLUMNS)),
         (cases_path, *appended(cases_path, result.cases, CASE_COLUMNS)),
+        (comments_path, *appended(comments_path, comments, COMMENT_COLUMNS)),
     ]
     for path, old, new in changes:
         if old != new:

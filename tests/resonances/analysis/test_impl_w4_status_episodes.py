@@ -28,7 +28,7 @@ from resonances.resonance.analysis.mmr.decide import AngleDecision
 from resonances.resonance.analysis.settings import settings_from_config
 from resonances.resonance.analysis.verdict import AngleStatus, AngleSubtype, CheckValue, Confidence, Flag, LibrationOrigin, Status
 from tests.resonances.analysis.test_impl_preprocess_geometry_geometry import ONE_DEG, filtered
-from tests.resonances.analysis.builders import make_energy, make_response, make_sampling
+from tests.resonances.analysis.builders import make_energy, make_episode, make_response, make_sampling
 
 S = settings_from_config()
 SAMPLING = make_sampling(
@@ -162,6 +162,50 @@ def test_a_reversal_over_the_top_is_no_near_episode():
     assert decide.near_episode_tp(geometry, S) == 0
     _, decision, _ = decide_all(geometry)
     assert str(Flag.NEAR_EPISODE) not in decision.flags
+
+
+def test_a_run_the_moving_well_rejected_stays_a_candidate():
+    """The author (2026-11-29, 755731 11J-5): P3 rejects a run of sigma that crosses the moving well's barrier
+    (barrier_crossed), but sigma's own loop stays a candidate, like a run short of turning points. The runs of 755731's
+    episodes.csv: 22.86-26.31 kyr, 3 TPs, half-amplitude up to 46.5 deg (barrier_crossed); 31.74-33.31 kyr, 2 TPs, 25.1
+    deg (too_few_tp); 6.16 kyr, 1 TP (over_the_top). Not candidates: a barrier run over the top (half-amplitude 190 deg)
+    and a run whose centre moves."""
+    deg = np.radians
+    barrier = make_episode(
+        tp_times_yr=np.array([22864.5, 23961.0, 26309.0]),
+        accepted=False,
+        reject_reason=g.RejectReason.BARRIER_CROSSED,
+        half_amp_max_rad=deg(46.5),
+    )
+    short = make_episode(
+        tp_times_yr=np.array([31735.5, 33309.5]), accepted=False, reject_reason=g.RejectReason.TOO_FEW_TP, half_amp_max_rad=deg(25.1)
+    )
+    over = make_episode(
+        tp_times_yr=np.array([6158.5]), accepted=False, reject_reason=g.RejectReason.OVER_THE_TOP, half_amp_max_rad=deg(40.0)
+    )
+    wide = make_episode(n_tp=3, accepted=False, reject_reason=g.RejectReason.BARRIER_CROSSED, half_amp_max_rad=deg(190.0))
+    moving = make_episode(n_tp=3, accepted=False, reject_reason=g.RejectReason.CENTRE_MOVES, half_amp_max_rad=deg(30.0))
+    assert g.short_runs([over, barrier, short, wide, moving]) == [barrier, short]
+
+
+def test_every_near_episode_run_is_judged_on_its_own():
+    """Three reversals of a circulation of a turn per 400 yr, 2 TPs each: two slow ones (width 150 and 200 yr, a
+    period of about 160 and 215 yr, above the 150-yr floor) and a fast one (30 yr: 82 yr, a forced wave). The slow ones
+    are both near-episode runs; the fast one is not, though it has as many TPs (the author 2026-11-29, 755731: every run
+    that passes its own period and centre tests is a candidate). Between the reversals the angle circulates, so the
+    runs read over_the_top; they are set to too_few_tp here (as 755731's runs bounded by small rebounds), the period and
+    centre tests stay measured."""
+    t = np.arange(0, 12000, 1.0)
+    dips = sum(1.6 * np.exp(-(((t - t0) / w) ** 2)) for t0, w in ((3000, 150.0), (6000, 30.0), (9000, 200.0)))
+    rate = 2 * np.pi / 400 * (1 - dips)
+    angle = np.concatenate([[0.0], np.cumsum((rate[1:] + rate[:-1]) / 2)])
+    geometry = g.measure_geometry(filtered(t, angle, 20.0), ONE_DEG, S)
+    geometry.runs = [dataclasses.replace(run, reject_reason=g.RejectReason.TOO_FEW_TP) for run in geometry.runs]
+    short = g.short_runs(geometry.runs)
+    assert [run.n_tp for run in short] == [2, 2, 2]
+    near = decide.near_episode_runs(geometry, S)
+    assert [round(run.t_start_yr / 1000) for run in near] == [3, 9]
+    assert decide.near_episode_tp(geometry, S) == 2
 
 
 CONTEXT = SimpleNamespace(rate_from_mean_longitude_rad_yr=np.nan, rate_expected_rad_yr=np.nan, rate_measured_rad_yr=np.nan)

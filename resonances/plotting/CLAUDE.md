@@ -79,6 +79,18 @@ figure shows updates both and reruns `make docs-figures`. Every rule below was d
   `explain_long_period` of the old engine were removed with their tests on 2026-11-14 (history in `dev/decisions.md`,
   Figures, Oct 31); the cap alternatives were removed (2026-11-14, unprinted since 2026-11-04).
   Oracles only the tests need live in `tests/resonances/plotting/helpers.py` (`printed_lines`, `printed_columns`).
+  2026-11-27 (author's FAIR points): `theory_period_lines` (REFERENCE PERIODS first: T₀ theory own well / deepest,
+  `str_P_deep_theory_*`), `_own_period_text`/`_strength_text`/`_outside_well_text` (Evidence A names P, T₀ from
+  the cycles and T₀ theory; `✗ in the well` when no snapshot is in the well, the rows below then – unless rule 5s's
+  implausible ratio reads them), `small_swing_cycle_period`; `verdict_column_why._t_undefined_phase`;
+  `verdict_column_mmr.UNDEFINED_PHASE_GREY`. Tests: `test_figure_periods_explained.py`.
+  F's well test drawn (the author 2026-11-27, 7b: it must be shown clearly): `plotting/well_snapshots.py`
+  rebuilds, per evaluation, ⟨D⟩(σ), the minimum, the top and the observed swing with the strength module's own steps
+  (`_evaluations`, `observed_swing`, `centre_curvature`) and returns None unless its in-the-well count equals
+  `Strength.n_consistent` (direct averaging, saved planet, some snapshot outside); `vc.Evidence.diagram` carries it
+  (`lines()` for `column_text`), `verdict_column_draw.Inset` + `_diagram_unit` draw the panels under the rows;
+  `figure_column(..., series)` / `prepare_column(..., series)` / `with_well_diagram` attach it (the export without
+  `series` has no diagram).
 - `plotting/verdict_vocab.py`: the words of that column, a registry without logic (W28 E2): `CAPS`/`CapText` (a WP that
   adds a cap adds its `CapText` here; `test_w20_cs11_physics`), the reason, flag, ledger and margin words, and
   `RULE_NAMES`: every printable id → short name, printed `short name [id]` (`named`), the subtitle `decided: circulation
@@ -175,8 +187,8 @@ figure shows updates both and reruns `make docs-figures`. Every rule below was d
   panel letter or the ALIAS plaque is raised over it, its number tried right/hanging, level, left; the boxes are
   measured in pixels (`text_box` with the plaque). The W23 census overlaps (1862 12V-35, 2000 YG4 7E-23, 2025 PN7
   20 kyr) are tested at their positions.
-- Panels (i), (j) and the secular cause (W28 B10b, author g08-8: "если причина — в вековом цикле, это надо показывать
-  линией … и везде"): (i) hatches the slow scale (`slow_intervals`, `SLOW_HATCH`, 'slow #id'); (j) overlays the
+- Panels (i), (j) and the secular cause (W28 B10b, author g08-8: a secular cause is drawn as a line,
+  everywhere): (i) hatches the slow scale (`slow_intervals`, `SLOW_HATCH`, 'slow #id'); (j) overlays the
   detrended p·ϖ of the slow scale, orange dashed, '−9ϖ 7.11 kyr', whenever slow_cause is secular (`varpi_overlay`);
   the kinematic mode (`centre_mode`: a kinematic origin, or a non_resonant row with slow_origin kinematic) draws
   σ = λ part + pϖ in degrees at `kinematic_scale` (the decisive episode at its response cutoff, as K1e; the slow
@@ -192,7 +204,7 @@ figure shows updates both and reruns `make docs-figures`. Every rule below was d
   Induced episodes (episodes.csv libration_origin induced, `induced_episode_ids`) hatched `\\\\` on (a)
   (`INDUCED_HATCH`, apart from the jump's `////`) and labelled `#id induced` on (l); LEGEND (a) names both hatches.
 - FAIR is not drawn for three-body or retrograde resonances; 33128 6N-7 is the benchmark's "FAIR fails" example.
-- No empty slot (W28 g03-7, 2026-10-31: "пустой слот рисовать — не хорошо"): without FAIR there are no (m) axes, the
+- No empty slot (W28 g03-7, 2026-10-31: an empty slot is not drawn): without FAIR there are no (m) axes, the
   legend takes the slot under one dark-orange warning line with the reason in words (`fair_warning`,
   `FAIR_REASON_WORDS`; a 1:1 without the planet adds 'for a 1:1 FAIR = (M, σ) repeats (b)'); the header's
   'FAIR no (<reason>)' stays. FAIR is not restored for co-orbitals without saved planets.

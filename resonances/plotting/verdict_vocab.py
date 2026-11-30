@@ -48,6 +48,7 @@ RULE_NAMES: Dict[str, str] = {
     'G1f': 'cycle below the floor',
     'G2': 'librating episode',
     'G2u': 'episodes joined',
+    'G2w': 'residence in the moving well',
     'G2a': 'step of the action',
     'G2c': 'slow-center libration',
     'G3': 'stalls and slips at the separatrix',
@@ -55,6 +56,7 @@ RULE_NAMES: Dict[str, str] = {
     'G4b': 'net revolutions of the center',
     'G4c': 'single co-orbital leg',  # W28 C6: a 1:1 circulation judged on its best single leg
     'G4h': 'one half-swing between passages',  # W28 C6, q-5 i: not 1:1
+    'G4w': 'the moving well holds the angle',  # P3: no circulation or drift without a crossing of its barrier
     'G5': 'drifting center',
     'G5a': 'one slow arc',
     'G5w': 'slow swing in the well',
@@ -173,6 +175,7 @@ CAP_NAMES: Dict[str, str] = {
     'episode_before_jump': 'episodes before the jump',
     'episode_force_law_mixed': 'force law mixed over episodes',
     'near_episode': 'almost an episode',
+    'well_crossed_run': 'the moving well objects',
     'short_period_aliased': 'short periods folded',
     'second_capture_unresolved': 'both resonances at once? open',  # card g05-5 A (W28 A3b)
     'one_cycle_energy_not_conserved': 'one-cycle energy fails',
@@ -298,6 +301,9 @@ CAPS = {
     'episode_before_jump': CapText('the librations precede a jump of a; their potential and zone were not measured'),
     'episode_force_law_mixed': CapText('the force law holds on one librating episode and fails on another'),
     'near_episode': CapText('one more turning point would make a librating episode'),
+    'well_crossed_run': CapText(
+        "σ librates over a run in which σ − c crosses the moving well's outer barrier: a forced passage, not a capture"
+    ),
     'short_period_aliased': CapText(
         'the output step folds short-period terms into slow ones (Δt ≥ P_orb/2 or P_syn/2, or a harmonic folded slower than the period floor)'
     ),
@@ -612,10 +618,22 @@ GLANCE_OVERRIDES = {
 # caveats. Slots: {jump} the start of the regime after the jump of a (regime_start_yr), {ratio} the short-period scatter
 # of a over the episode's a swing (smp_da_sp_over_a_excursion), {exit_P} / {entry_P} the record left after the exit /
 # before the entry in the episode's periods (exit_remaining_P; entry_remaining_P, else record_entry_remaining_P after a
-# cut); a sentence whose slot has no value is not said.
+# cut), {episode_end} / {well_exit} the end of the last episode before the jump and the time a leaves its well
+# (geo_well_exit_episode_end_yr, geo_well_exit_yr); a sentence whose slot has no value is not said.
 LIBRATING = ('resonant', 'transient', 'near_separatrix')
+# the caveat of last_regime_after_jump when the libration ended before the jump (`analyse.well_exit_columns`; the author
+# 2026-11-28 on 1580 4M-7J-5: name the exit from the resonance, not the later jump); slots {episode_end}, {well_exit}, {jump}
+WELL_EXIT_CAVEAT = (
+    'σ last librates up to {episode_end}, and a leaves that episode’s well (its half-width in a) at {well_exit}; the '
+    'jump of a at {jump} comes after the exit and gives only the final regime.'
+)
 ALL_STATUSES = ('resonant', 'transient', 'near_separatrix', 'non_resonant', 'uncertain', 'invalid')
 FLAG_CAVEATS = {
+    'terminal_capture': (
+        ALL_STATUSES,
+        'The record ends inside the moving well of this resonance, half a libration of its loop long, with a answering: '
+        'a capture at the end may have begun; a longer record would show it.',
+    ),
     'episodes_in_separatrix_zone': (
         ('transient',),
         'Every libration cycle lies in the separatrix zone and σ crosses it, so the episode edges may be crossings of '
@@ -714,3 +732,24 @@ MEMBER_CAVEATS = (
     'nodal_subresonance_candidate',
     'subresonance_theory_disagrees',
 )
+
+
+# F6g (`decide.planet_inequality_waves`): the planetary inequalities (`const.PLANET_NEAR_COMMENSURABILITIES` keys, also
+# episodes.csv `forced_wave`) -> (words, the argument as the reference periods name it)
+PLANET_INEQUALITIES = {
+    'great_inequality': ('the great inequality', '2J−5S'),
+    'venus_earth_8_13': ('the Venus–Earth inequality', '8V−13E'),
+    'saturn_uranus_1_3': ('the Saturn–Uranus inequality', 'S−3U'),
+    'jupiter_uranus_1_7': ('the Jupiter–Uranus inequality', 'J−7U'),
+    'uranus_neptune_1_2': ('the Uranus–Neptune inequality', 'U−2N'),
+}
+
+
+def inequality_of(route) -> str:
+    """The planetary inequality named in a forced-wave route ('' when none): its words and argument, e.g. 'the great
+    inequality 2J−5S'."""
+    for name in str(route).split(';'):
+        if name in PLANET_INEQUALITIES:
+            words, term = PLANET_INEQUALITIES[name]
+            return f'{words} {term}'
+    return ''

@@ -386,26 +386,15 @@ def test_136108_g2c_comes_before_the_union():
     assert analysis.prep.cutoff.binding == 'centre_scale'
 
 
-@pytest.mark.benchmark
-@pytest.mark.parametrize('example', ['mmr2__2002_XA__5J-2+0-3'])
-def test_xa_and_wk15_gaps_longer_than_the_two_periods_are_bounded(example):
-    """Author 2026-10-31 (W28 g06-5 A, cancelling D1b): sigma_f stays inside the band through gaps of 1.05 (XA) and
-    1.5, 1.7 (WK15) x (P_left + P_right), so the episodes join and the dynamic transient becomes resonant (6u). W31
-    (the author 2026-11-03: WK15 is one libration over the record): its gaps were turning points the 150-yr floor
-    lost; read with the floor's thin band it has no gap left (`test_wk15_is_one_libration`)."""
-    analysis = _analysis(example)
-    episodes = sorted(decide.librating_episodes(analysis.geometry, S), key=lambda e: e.t_start_yr)
-    pairs = list(zip(episodes, episodes[1:]))
-    assert max((b.t_start_yr - a.t_end_yr) / (a.period_med_yr + b.period_med_yr) for a, b in pairs) > 1.0
-    margin = math.radians(S.libration_union_band_margin_deg)
-    assert all(g.gap_band_overshoot(analysis.geometry, a, b) <= margin for a, b in pairs)
-    assert analysis.extra_columns['geo_union_n_episodes'] >= 2
-    assert _word(analysis.verdict) == ('resonant', 'libration', 'regime_change', 'medium')
+# test_xa_and_wk15_gaps_longer_than_the_two_periods_are_bounded (2002 XA 5J-2, author 2026-10-31, W28 g06-5 A: a gap of
+# 1.05 (P_left + P_right) inside the band joins the episodes) was removed on 2026-11-28: the Jacobi record of 2002 XA
+# left the heliocentric trajectory at 3.2 kyr and circulates (invalid/circulation, the author's label on the new
+# record; E59 known_fail); WK15 is one libration since W31 (below), and the synthetic union tests keep the rule
 
 
 @pytest.mark.benchmark
 def test_wk15_is_one_libration():
-    # the author 2026-11-03 (E60): "весь промежуток интегрирования — эпизод"; 252 turning points, 142.9-yr period
+    # the author 2026-11-03 (E60): the whole integration is one episode; 252 turning points, 142.9-yr period
     analysis = _analysis('mmr2__2001_WK15__32E-39+0+7')
     episodes = decide.librating_episodes(analysis.geometry, S)
     assert len(episodes) == 1 and episodes[0].n_tp > 200
@@ -416,7 +405,15 @@ def test_wk15_is_one_libration():
 @pytest.mark.parametrize(
     'example, word',
     [
-        ('mmr2__138537__13N-25+0+12', ('non_resonant', 'episodic', 'recurrent', 'low')),  # 48 episodes, centre goes round
+        pytest.param(
+            'mmr2__138537__13N-25+0+12',
+            ('non_resonant', 'episodic', 'recurrent', 'low'),  # 48 episodes, centre goes round
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason='Jacobi record (2026-11-28, same trajectory): non_resonant/circulation/medium; the author to '
+                'confirm (KNOWN_DISAGREEMENTS frame_change)',
+            ),
+        ),
         ('mmr3__2003_TG2__4E-1M-3+0+0+0__step0.5yr', ('transient', 'episodic', 'recurrent', 'low')),  # a stall of 12.6 P
         ('mmr2__15875__2N-3+0+1', ('resonant', 'libration', 'stationary', 'high')),
     ],

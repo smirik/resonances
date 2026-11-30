@@ -162,14 +162,6 @@ No closed libration cycle, but in each revolution $\sigma$ turns back briefly at
 
 [![mmr2__523899__3N-5+0+2](../img/gallery/mmr2__523899__3N-5+0+2.png){ loading=lazy }](../img/gallery/mmr2__523899__3N-5+0+2.png)
 
-### Top passages that slow down to the separatrix {#near-separatrix-slowing}
-
-The same pattern B on a 1 Myr record with nothing objecting: $\sigma$ circulates, and turn after turn it passes the top of its own well more slowly than its rotating branch at that energy allows, ever closer to the separatrix, until at about 730 kyr it turns back at the top and circulates the other way. The identity check passes, but the zone of the separatrix is not measured (only its estimate from $e^q$), so the confidence is medium.
-
-**145480**, `1N-4+0+3`: `near_separatrix` · `near_separatrix` · `separatrix_zone` · `medium`. Record: 1 Myr, step 5 yr, SABA(10,6,4).
-
-[![mmr2__145480__1N-4+0+3__1Myr](../img/gallery/mmr2__145480__1N-4+0+3__1Myr.png){ loading=lazy }](../img/gallery/mmr2__145480__1N-4+0+3__1Myr.png)
-
 ## Non-resonant
 
 Circulation, or a bounded angle that this resonance does not make.
@@ -224,11 +216,11 @@ $a$ oscillates because of another resonance, the driver 11M-20+0+9: it circulate
 
 ### The owner librates {#induced-owner-librates}
 
-Here the owner, the two-body resonance 10E-17+0+7 with Earth, librates itself and drives $a$; the episodes of the three-body angle are its consequence (origin induced).
+Here the owner, the two-body resonance 2E-7+0+5 with Earth, librates itself and drives $a$; the episodes of the three-body angle are its consequence (origin induced).
 
-**1997 GK3**, `3M+5S-3+0+0-5`: `non_resonant` · `episodic` · `ends: libration` · `induced_libration` · `medium`. Record: 20 kyr, step 5 yr, ias15.
+**78085**, `5J-4S-1+0+0+0`: `non_resonant` · `episodic` · `induced_libration` · `medium`. Record: 100 kyr, step 1 yr, SABA(10,6,4).
 
-[![mmr3__1997_GK3__3M+5S-3+0+0-5](../img/gallery/mmr3__1997_GK3__3M+5S-3+0+0-5.png){ loading=lazy }](../img/gallery/mmr3__1997_GK3__3M+5S-3+0+0-5.png)
+[![mmr3__78085__5J-4S-1+0+0+0](../img/gallery/mmr3__78085__5J-4S-1+0+0+0.png){ loading=lazy }](../img/gallery/mmr3__78085__5J-4S-1+0+0+0.png)
 
 ### An implausible strength {#implausible-strength}
 
@@ -264,9 +256,9 @@ The record cannot be measured at these settings.
 
 ### An ambiguous alias {#invalid-alias}
 
-The output step folds the angle so that its alias branches cannot be told apart: the angle cannot be measured at this step, and the action asks for a resample at the step given in the plaque (0.2 yr).
+The output step folds the angle so that its alias branches cannot be told apart: the angle cannot be measured at this step, and the action asks for a resample at the step given in the plaque (0.1 yr).
 
-**1864**, `51M-50+0-1`: `invalid` · `circulation` · `alias`. Record: 20 kyr, step 5 yr, ias15.
+**1864**, `51M-50+0-1`: `invalid` · `undefined` · `alias`. Record: 20 kyr, step 5 yr, ias15.
 
 [![mmr2__1864__51M-50+0-1](../img/gallery/mmr2__1864__51M-50+0-1.png){ loading=lazy }](../img/gallery/mmr2__1864__51M-50+0-1.png)
 
@@ -322,23 +314,23 @@ The argument of perihelion $\omega$, judged together with its free part (the fre
 
 $\omega$ librates and its free part does too, so the free-omega gate confirms a Lidov-Kozai libration.
 
-**3040**, `LK`: `resonant` · `libration` · `dynamic_libration` · `certain`. Record: 500 kyr, step 100 yr, mercurius.
+**1373**, `LK`: `resonant` · `libration` · `dynamic_libration` · `certain`. Record: 500 kyr, step 10 yr, SABA(10,6,4).
 
-[![zlk__3040__LK](../img/gallery/zlk__3040__LK.png){ loading=lazy }](../img/gallery/zlk__3040__LK.png)
+[![zlk__1373__LK__500kyr](../img/gallery/zlk__1373__LK__500kyr.png){ loading=lazy }](../img/gallery/zlk__1373__LK__500kyr.png)
 
 ### A kinematic libration of the argument of perihelion {#zlk-kinematic}
 
 The osculating $\omega$ librates, but the free $\omega$ (the forced terms removed) winds: the forced eccentricity holds the osculating $\omega$, and the libration is kinematic.
 
-**591986**, `LK`: `non_resonant` · `libration` · `kinematic_libration` · `high`. Record: 500 kyr, step 100 yr, mercurius.
+**591986**, `LK`: `non_resonant` · `libration` · `kinematic_libration` · `high`. Record: 4 Myr, step 100 yr, SABA(10,6,4).
 
-[![zlk__591986__LK](../img/gallery/zlk__591986__LK.png){ loading=lazy }](../img/gallery/zlk__591986__LK.png)
+[![zlk__591986__LK__4myr](../img/gallery/zlk__591986__LK__4myr.png){ loading=lazy }](../img/gallery/zlk__591986__LK__4myr.png)
 
 ### Lidov-Kozai episodes {#zlk-transient}
 
 Two long episodes of libration of $\omega$, the first about 270°, the second about 90°, with a short switch between them. The free-omega gate confirms the libration, and the deciding episode closes 13 cycles: certain.
 
-**162474**, `LK`: `transient` · `episodic` · `dynamic_episode` · `certain`. Record: 1.5 Myr, step 10 yr (one point in 5 of a 2 yr output), SABA(10,6,4).
+**162474**, `LK`: `transient` · `episodic` · `dynamic_episode` · `certain`. Record: 1.5 Myr, step 10 yr, SABA(10,6,4).
 
 [![zlk__162474__LK__1500kyr](../img/gallery/zlk__162474__LK__1500kyr.png){ loading=lazy }](../img/gallery/zlk__162474__LK__1500kyr.png)
 

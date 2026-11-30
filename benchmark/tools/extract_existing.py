@@ -46,7 +46,7 @@ from resonances.secular.proper_angle import calc_proper_angle_series  # noqa: E4
 CANDIDATES = io.BENCH / 'candidates.csv'
 REPORT = io.BENCH / 'extract_report.csv'
 FIXTURE_DIR = io.REPO / 'tests' / 'fixtures' / 'free-omega'
-V4_DIR = io.REPO / 'experiments/2026-09-binary-asteroids/output/secular-10myr-v4'
+V4_DIR = io.INPUTS / 'secular-10myr-v4'  # the pairs' 10-Myr secular run v4 (summaries; inputs/README.md)
 
 # Candidate rows whose resonance names several angles: each becomes its own example.
 EXPANSIONS = {'z1/z2 angles': ['g-g6+s-s6', '2(g-g6)+(s-s6)']}
@@ -579,6 +579,9 @@ def build_example(row, key: str, run: Run, df: pd.DataFrame, data_path: Path, pl
         raise ValueError('time column is not monotonic')
 
     cfg = run.config
+    if not cfg.get('elements_frame'):
+        # a run saved before ELEMENTS_FRAME (1.1.0) holds heliocentric elements: the benchmark keeps no such record
+        raise LookupError(f'{run.run_id}: the run records no elements_frame (before 1.1.0): integrate it again (reintegrate.py)')
     name = str(row.name)
     meta = {
         'candidate_id': row.id,
@@ -598,6 +601,7 @@ def build_example(row, key: str, run: Run, df: pd.DataFrame, data_path: Path, pl
             'elements_source': cfg.get('source'),
             'planets': run.planets(),
             'moon': run.moon(),
+            'elements_frame': cfg['elements_frame'],  # the run's simulation.json (data/frames.py)
             'source_Nout': cfg.get('Nout'),
             'secular_phases': phases,
             'decimation': decimation,

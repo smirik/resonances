@@ -37,7 +37,6 @@ STRATA = (
     'angle_subtype',
     'pol_decided_by',
 )
-RUN = 'test-benchmark'
 
 
 def _contract(column: vc.Column, status: str, level: str) -> list:
@@ -66,16 +65,13 @@ def mmr_sample(run_dir) -> list:
     return sorted(picked['example_id'])
 
 
-def test_every_kind_of_mmr_verdict_keeps_the_contract():
-    import bench_io as bio
+def test_every_kind_of_mmr_verdict_keeps_the_contract(reclassified_run):
     from resonances.plotting.verdict_column_mmr import figure_column
     from resonances.resonance.analysis.mmr import io
     from resonances.resonance.analysis.mmr.analyse import analyse_mmr
     from resonances.resonance.analysis.settings import settings_from_config
 
-    run_dir = bio.DATA / RUN
-    if not (run_dir / 'summary.csv').exists():
-        pytest.skip(f'no {RUN} run in {bio.DATA} (make test-benchmark writes it)')
+    run_dir = reclassified_run  # this session's run, written on first use (not a stale one from an earlier session)
     sample = mmr_sample(run_dir)
     assert len(sample) >= 60, sample
     settings = settings_from_config()

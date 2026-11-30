@@ -23,6 +23,7 @@ import pytest  # noqa: E402
 
 from resonances.plotting import mmr_combined as mc  # noqa: E402
 from resonances.plotting import mmr_verdict_panel as vp  # noqa: E402
+from resonances.plotting import verdict_column_why as vcw  # noqa: E402
 from resonances.plotting import verdict_text as vt  # noqa: E402
 from resonances.resonance.analysis.ledger import LedgerEntry, Op  # noqa: E402
 from resonances.resonance.analysis.mmr import response as R  # noqa: E402
@@ -323,8 +324,22 @@ def test_59358_panel_e_draws_the_direct_law():
 
 @pytest.mark.benchmark
 def test_523683_words():
-    """523683: decided at G5w with the orbital period."""
+    """523683 2U-9 over 100 kyr (Jacobi record, 2026-11-28): the 3.68-kyr cycles at 62-72 kyr lie outside the 2U-9
+    well (P2), the window is one unfinished arc and its slow swing 11.9-67.7 kyr one of the well's own (G5w): the word
+    is insufficient_time, the extension that of three slow cycles (400 kyr, the author's g07-5), and the Why names the
+    slow swing and the candidates."""
     analysis, _ = _bench('mmr2__523683__2U-9+0+7')
+    v = analysis.verdict
+    assert (str(v.status), str(v.angle_status), str(v.reason), str(v.action)) == (
+        'uncertain',
+        'insufficient_time',
+        'baseline_needed',
+        'extend',
+    )
+    assert v.extend_to_years == 400_000.0 and 'outside_well' in v.flags and 'arc' in v.candidate_episode_ids
     row = {**analysis.numbers_row(), **analysis.summary_row()}
-    text = vt.explain_mmr(analysis, S, row, analysis.episode_rows())
-    assert vt.shown_rule(vt.MMRFacts(analysis, S, row, analysis.episode_rows())) == 'G5w' and 'orbital period' in text.steps[0].outcome
+    facts = vt.MMRFacts(analysis, S, row, analysis.episode_rows())
+    assert vt.slow_swing_decided(facts)
+    why = ' '.join(vcw.mmr_why(facts, row).sentences)
+    assert 'its slow center turns back twice and swings 114°' in why
+    assert 'The faster cycles of 3.68 kyr are no libration of 2U-9' in why and '455 × its strength' in why

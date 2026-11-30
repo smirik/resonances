@@ -214,18 +214,24 @@ def test_624_is_judged_by_its_strength():
 
 
 @pytest.mark.benchmark
-def test_129772_keeps_its_word_and_385266_its_forced_wave_word():
-    """Review C #5: the rewrite touches circulation and drift words only (129772 4N-7 stays insufficient_time/arc under
-    G6); 385266 keeps the episodic word with the circulation's reason. The calibration cells are not looked up any more
-    (2026-11-14), so cell_* stays blank."""
+def test_129772_keeps_its_word():
+    """Review C #5: the rewrite touches circulation and drift words only (129772 4N-7 stays insufficient_time under
+    G6; its subtype is few_cycles on the Jacobi record, 2026-11-28, same trajectory: arc on the heliocentric one)."""
     v = _analysis('mmr2__129772__4N-7+0+3').verdict
-    assert (str(v.angle_status), str(v.angle_subtype), str(v.reason)) == ('insufficient_time', 'arc', 'baseline_needed')
+    assert (str(v.angle_status), str(v.angle_subtype), str(v.reason)) == ('insufficient_time', 'few_cycles', 'baseline_needed')
+
+
+@pytest.mark.benchmark
+def test_385266_circulation_word():
+    """Review C #5 kept 385266's episodic word (its forced wave) with the circulation's reason on the heliocentric
+    record. On the Jacobi record of the same trajectory the forced wave is gone and the word is circulation (the
+    author accepted it 2026-11-28). The calibration cells are not looked up any more (2026-11-14), so cell_* stays
+    blank."""
     _analysis_needs('mmr2__385266__16N-27+0+11')
     tree, final = tree_and_final(io.load_series('mmr2__385266__16N-27+0+11'), S)
     w = final.verdict
-    assert str(w.angle_status) == 'episodic' and str(w.reason) == 'circulation'
+    assert str(w.angle_status) == 'circulation' and str(w.reason) == 'circulation'
     assert tree.verdict.cell_n_examples is None and w.cell_n_examples is None
-    assert 'forced wave about' in w.orbit_type and 'libration' not in w.orbit_type
 
 
 # --------------------------------------------------------------------------------------------- 3. R0 of a 1:1 angle

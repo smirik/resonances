@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import replace
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from resonances.plotting import combined_numbers as numbers
@@ -358,7 +359,7 @@ def _sigma_fact(f: vt.MMRFacts, row: Mapping[str, Any]) -> str:
 def _libration_fact(row: Mapping[str, Any]) -> str:
     parts = []
     if vt.finite(row.get('ep_period_med_yr')):
-        parts.append(f'P {vt.years(row["ep_period_med_yr"])}')
+        parts.append(f'observed period P {vt.years(row["ep_period_med_yr"])}')  # not T₀ (the author 2026-11-27, 279600)
     if vt.finite(row.get('ep_half_amp_med_deg')):
         amp = f'half-amplitude {vt.fmt(row["ep_half_amp_med_deg"])}°'
         if vt.finite(row.get('ep_half_amp_max_deg')):
@@ -917,7 +918,8 @@ def evidence_value(text: str) -> str:
                     grey.append(_flat(''.join(piece)).strip())
                 continue
         (piece if depth else head).append(ch)
-    head_text = re.sub(r'\s+', ' ', ''.join(head)).strip().rstrip(':;,').replace(' ,', ',').replace(' ;', ';').replace(' :', ':')
+    # whitespace runs collapse, but a thin space stays: it groups the digits of a number ('1 956'), never a break
+    head_text = re.sub(r'[^\S\u2009]+', ' ', ''.join(head)).strip().rstrip(':;,').replace(' ,', ',').replace(' ;', ';').replace(' :', ':')
     if len(head_text) > EVIDENCE_HEAD_MAX and ': ' in head_text:
         head_text, rest = head_text.split(': ', 1)
         head_text = head_text.strip()
@@ -1024,6 +1026,9 @@ def slots(row: Mapping[str, Any]) -> Dict[str, str]:
     out = {}
     if vt.finite(row.get('regime_start_yr')):
         out['jump'] = vt.years(row['regime_start_yr'])
+    if vt.finite(row.get('geo_well_exit_yr')) and vt.finite(row.get('geo_well_exit_episode_end_yr')):
+        out['well_exit'] = vt.years(row['geo_well_exit_yr'])
+        out['episode_end'] = vt.years(row['geo_well_exit_episode_end_yr'])
     if vt.finite(row.get('smp_da_sp_over_a_excursion')):
         out['ratio'] = vt.fmt(row['smp_da_sp_over_a_excursion'])
     # the distance of a suspected edge from the record's edge, in the episode's periods (`geometry.EdgeEvent`)
@@ -1056,7 +1061,10 @@ def flag_caveats(f: vt.MMRFacts, row: Mapping[str, Any]) -> List[str]:
             continue
         if flag == 'no_full_physics_support' and 'strength_scale_only' in {str(x) for x in f.v.flags}:
             continue  # the strength-scale caveat already names the one support (2348, 24820)
+        # a libration that ended before the jump: the caveat names its exit (`analyse.well_exit_columns`)
         sentence = flag_caveat(flag, status, filled)
+        if sentence and flag == 'last_regime_after_jump' and 'well_exit' in filled:
+            sentence = vv.WELL_EXIT_CAVEAT.format(**filled)
         if sentence and sentence not in out:
             out.append(sentence)
     return out
@@ -1248,6 +1256,11 @@ LATER_GROUPS = (
 )
 
 
+# the RESONANCE numbers built from the angle's measured or expected rate: on an undefined_phase row that rate holds p ϖ̇
+# of an undefined ϖ, so they print '(not used)'
+UNDEFINED_PHASE_GREY = ('ctx_a_star_au', 'ctx_delta_a_au', 'ctx_rate_expected_deg_yr', 'ctx_rate_measured_deg_yr')
+
+
 def _group_rows(row: Mapping[str, Any], columns: Sequence[str], grey: Mapping[str, str]) -> Tuple[Tuple[str, str], ...]:
     """(label, value) of the columns with a value and a label in words; a min/max pair of RANGE_LABELS one line."""
     out: List[Tuple[str, str]] = []
@@ -1301,6 +1314,8 @@ def number_groups(f: vt.MMRFacts, row: Mapping[str, Any], episodes, constants, t
     if episode is not None:
         out.append(episode)
     grey = dict(text.grey_columns)
+    if str(f.v.reason) == 'undefined_phase':  # these read the rate of the undefined ϖ (548504 4N-7: a* 14.8 au)
+        grey.update({column: 'undefined_phase' for column in UNDEFINED_PHASE_GREY})
     for title, columns in GROUPS:
         rows = _group_rows(row, columns, grey)
         if rows:
@@ -1311,9 +1326,10 @@ def number_groups(f: vt.MMRFacts, row: Mapping[str, Any], episodes, constants, t
     orbit = _orbit_group(row)
     if orbit is not None:
         out.append(orbit)
-    periods = panel.period_lines(row, constants)
+    # the expected libration period first (vt.theory_period_lines), then what else a period seen on the figure may be
+    periods = tuple(vt.theory_period_lines(f)) + tuple((line.label, line.value) for line in panel.period_lines(row, constants))
     if periods:
-        out.append(vc.NumberGroup('REFERENCE PERIODS', tuple((line.label, line.value) for line in periods)))
+        out.append(vc.NumberGroup('REFERENCE PERIODS', periods))
     for title, columns in LATER_GROUPS:
         rows = _later_rows(row, title, columns, grey)
         if rows:
@@ -1458,14 +1474,29 @@ def mmr_column(
     )
 
 
-def figure_column(analysis, rows=None, settings=None) -> vc.Column:
+def figure_column(analysis, rows=None, settings=None, series=None) -> vc.Column:
     """The column the MMR verdict figure draws, exactly as `mmr_combined.draw_combined` builds it: `rows` = (summary,
     numbers, episodes, constants) as read from the CSV files, by default the analysis' own (`mmr_combined.figure_rows`);
-    `settings` default: from the configuration. `verdict_column.column_text` writes it as text."""
+    `settings` default: from the configuration. `verdict_column.column_text` writes it as text. With the record's
+    `series` the strength's Evidence gets the well test of F drawn (`well_snapshots.well_diagram`; only when some
+    snapshot is outside the well), as the figure does."""
     if rows is None:
         from resonances.plotting.mmr_combined import figure_rows
 
         rows = figure_rows(analysis)
     summary, numbers_row, episodes, constants = rows
     settings = panel.config_settings(settings)
-    return mmr_column(analysis, settings, {**numbers_row, **summary}, episodes, constants)
+    column = mmr_column(analysis, settings, {**numbers_row, **summary}, episodes, constants)
+    return with_well_diagram(column, analysis, series, settings) if series is not None else column
+
+
+def with_well_diagram(column: vc.Column, analysis, series, settings) -> vc.Column:
+    """`column` with F's well test drawn under the Evidence section 'is this … own pendulum?' (the author 2026-11-27,
+    511724 8J-3); unchanged when `well_snapshots.well_diagram` has nothing to draw."""
+    from resonances.plotting.well_snapshots import well_diagram
+
+    diagram = well_diagram(analysis, series, settings)
+    if diagram is None:
+        return column
+    evidence = tuple(replace(block, diagram=diagram) if block.title.startswith('Evidence: is this') else block for block in column.evidence)
+    return replace(column, evidence=evidence)

@@ -201,6 +201,7 @@ class Flag(StrEnum):
     # G2a cut with fewer than LIBRATION_JUMP_CYCLES energy cycles on a side: a provisional split (cap action_step_provisional)
     ACTION_STEP_PROVISIONAL = 'action_step_provisional'
     NEAR_EPISODE = 'near_episode'  # a verdict without libration next to a run a few TPs short of an episode
+    WELL_CROSSED_RUN = 'well_crossed_run'  # sigma librates over a run the moving well rejects (barrier crossed)
     LIBRATION_IN_SEPARATRIX_ZONE = 'libration_in_separatrix_zone'
     NEAR_SEPARATRIX_ENERGY = 'near_separatrix_energy'
     IMPLAUSIBLE_STRENGTH = 'implausible_strength'
@@ -285,6 +286,10 @@ class Flag(StrEnum):
     ONE_HALF_LIBRATION = 'one_half_libration'  # a bounded half-swing between passages (G4h), not counted
     REJECTED_CANDIDATE = 'rejected_candidate'  # a bounded stretch was read and not counted (drawn faint)
     MEASURED_OBJECTION = 'measured_objection'  # a measurement objects to the angle's own dynamics: level low
+    # no counted swing librates in the well of the directly averaged potential (F fails, centre_outside_well): the
+    # geometry's episodes are not this resonance's libration, the tree's uncertain stays (`policy.swings_outside_well`)
+    OUTSIDE_WELL = 'outside_well'
+    TERMINAL_CAPTURE = 'terminal_capture'  # P3 fix 5: the record ends in a residence of the moving well (extend)
     STRENGTH_SCALE_IMPLAUSIBLE = 'strength_scale_implausible'  # three-body e^q scale far below the need: level low
     VETO_THIN = 'veto_thin'  # the veto's deciding comparison lies within CONFIDENCE_THIN_BAND of its threshold
     VETO_NEEDS_LENGTH = 'veto_needs_length'  # a needed veto was not measured for lack of length (pol_veto_need_yr)

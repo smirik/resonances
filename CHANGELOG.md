@@ -6,13 +6,98 @@ All notable changes to `resonances` are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Docs page "Organizing a study" (`docs/experiments.md`) (also in the agent skill): one layout for research studies
+  built on the package (README for a person, `memory/` for an agent, `inputs/`, `runs/<run>/run.json`, `storage/` for
+  the saved series, `share/` for the final figures, stage prefixes) and how to archive one.
+- `make test-benchmark-portable`: the benchmark gate on a fresh copy of the repository with a data folder that holds
+  only the distributed benchmark data (`examples`, `runs`, `fixtures`, `inputs`).
+- `dev/measurements/planetary-frequencies/`: the scripts and text results behind the secular frequencies and mode
+  phases in `resonances/data/const.py` (formerly a local study, not in the repository).
+
+- Node (Ω) terms in MMR arguments: after the λ part the ϖ and then the Ω coefficients, planets first
+  (`3J-1+0+0-1-1` = 3λ_J − λ − Ω_J − Ω, `6J-2S-2+0+0+0+0-1-1`), or markers `p`/`n` (`3J-1n-1-1`, `5J-1p0-2n0-2`;
+  a part not written is zero). One parser (`resonances/resonance/mmr_notation.py`) for `TwoBody`, `ThreeBody`,
+  `create_mmr` and `ResonanceSpec.from_key`; d'Alembert counts the nodes and needs an even node sum; an angle that
+  is a multiple of another argument is refused. A nodal angle and its elements are measured from the invariable
+  plane (`MMR.calc_angle`, `MMRSeries.plane`, `models.in_plane`). Nodal members of a multiplet have the positional
+  key (`8J-3-1+0+0-4`, formerly `8J-3-1+0[N-4,NJ+0]`); planar keys are unchanged. `MMR.node_coeff` holds the node
+  coefficients; `coeff` keeps the λ and ϖ ones.
+
+- Episodes in the theory's moving well (P3, rule G2w, `resonances/resonance/analysis/residence.py`,
+  `MMR_WELL_RESIDENCES`, `MMR_WELL_ADIABATIC_EPS`, `MMR_WELL_MEMBER_OVERLAP_MIN`): a two-body angle's residences
+  between crossings of the outer barrier of its moving well (the global maximum of the directly averaged potential),
+  closed cycles of psi = sigma - c(t) tested against the frozen well's loop (period law, a swing), adiabaticity and
+  member overlap; on the catalogue row's main pass (not at the G2c centre scale), the pieces of holding spans outside
+  the accepted runs of sigma in which sigma itself turns (`MMR_WELL_LIFT_SIGMA_TURNS`) are lifted to episodes, never
+  replacing a sigma or centre-scale reading, and an accepted run is rejected (`barrier_crossed`) only when the well is
+  valid and adiabatic over it and sigma goes over the barrier one way, a net revolution; a lifted episode's cycles are
+  not read by the energy test R0, so a lift cannot lower a level; no circulation or drift while
+  the barrier is never crossed or a residence is untested (G4w); the record ending in a residence: flag
+  `terminal_capture`, extend. P2 does not apply when a residence holds. Columns `res_*`. A piece is lifted only when
+  it is a libration of psi about the well: psi's centre passes sigma's own centre test over the run of psi around it,
+  or, in a residence never left, turns back at least once (column `res_centre_moved` counts the refused spans); a
+  span is not bridged across a contradicted cycle; a terminal capture's first half-swing goes through the minimum.
+- A sigma run rejected `barrier_crossed` that stays a near-episode candidate has its own cap and flag
+  `well_crossed_run` (ceiling medium, ledger line), instead of `near_episode` (a run short of turning points).
+- A nodal member that wins the multiplet scan of a two- or three-body angle is accepted (`MMR_SUBRESONANCE_NODAL_ACCEPT`): its own row, and by rule C
+  the catalogue row's status and resonant argument (462672 8J-3 -> resonant via 8J-3-1+0+0-4).
+- The analysis converts a <-> n with the mu of the record's element frame (`MMRSeries.primary_mass_ratio`,
+  `data.frames.primary_mass_ratio`): heliocentric records unchanged bit for bit.
+
 ### Changed
 
+- Benchmark tools read their inputs from `<benchmark data>/inputs/` (the NEA and co-orbital samples, the JPL
+  comparison, the September atlas, the pairs' secular run v4), never from a local research folder. The maintainer's
+  decision log, the verbatim quotes behind the episode cases, the paper plans and the free-text comments of the label
+  files are local files outside git (`dev/decisions.md` stays the public record; the quote checks run with the
+  benchmark tests where the quotes exist); the label importers write comments to the local `benchmark/local/`.
+
+- The saved elements and every angle are read in the hierarchical (Jacobi) frame by default (`ELEMENTS_FRAME=jacobi`,
+  `resonances/data/frames.py`): each orbit about the centre of mass of the Sun and the massive bodies interior
+  to it (smaller a at the start of the run, fixed for the run; a co-orbital takes its planet's primary,
+  `ELEMENTS_COORBITAL_HILL_FACTOR`), with μ = G × that mass; the planets alike. Main-belt asteroids, Trojans and NEAs
+  keep heliocentric elements (to the inner planets' reflex, ≤ 4·10⁻⁵ in e); TNOs get barycentric ones, without the
+  Sun's reflex about the barycentre (Jupiter, Saturn: ~0.005 in e, ~0.2 au in a) and without the wave at their own
+  period. 548504 4N-7 (e ≈ 0.004, 200 kyr): invalid/undefined_phase → non_resonant/circulation/medium.
+  `ELEMENTS_FRAME=heliocentric` reproduces earlier runs; a restored run keeps its saved frame (a simulation.json
+  without `elements_frame`, written before 1.1.0, is refused). The dry-run pilot and the catalogue longitudes follow the frame.
 - MMR rule G2c (the scale of the center) no longer displaces a fine libration of dynamic origin by a slower reading
   that a measurement contradicts at its own scale (leaves 5a, 5a*, 5b, 5e, 5f, 5g, 5o): the fine verdict stays, the
   slower motion is reported as the slow scale and in the new `geo_cs_displaced_*` columns (rule
   `centre_scale_displaced`, setting `LIBRATION_CENTRE_SCALE_OBJECTION_GUARD`, on by default). 709123 2J-1 over 50 kyr:
   resonant/low (P 3.26 kyr, the g − g5 wave of the center) → resonant/high (P 458 yr); no other benchmark row moves.
+- MMR rule G2c is not tried after G5w: when the fine pass reads the slow center's two turns as half a swing of the
+  resonance's own well (`insufficient_time`/`arc`), the scale of the center, where those turns are the only turning
+  points, no longer counts that half-swing as libration cycles. 385458 9N-17 over 100 kyr on its Jacobi record:
+  resonant/low → uncertain/insufficient_time, as on the heliocentric one.
+- MMR rule F6g (`MMR_PLANET_INEQUALITY_RIPPLE`, rule `planet_inequality_ripple`): an accepted run below 45° at the
+  period of a planetary inequality strong enough to force a wave (`MMR_PLANET_INEQUALITY_MIN_ARCSEC`, 30″ in its
+  planets' longitudes: the Jupiter–Saturn great inequality, Uranus–Neptune 1:2; within `MMR_KIN_PERIOD_TOL`) whose
+  identity does not pass is that
+  inequality's forced ripple, no episode (episodes.csv `forced_wave` = the inequality's key). 1036 3M−8J−4 over 20 kyr:
+  transient/low → non_resonant.
+- MMR edge step (`LIBRATION_EDGE_STEP_CUT`, rule `edge_step_cut`): a run whose center moves only in a short tail at
+  an end, where the tail leaves the core's band, is cut there when the tail is another regime: on a two-body angle,
+  σ_f passes the outer barrier of the theory's moving well into the tail and stays out; where the well cannot be read
+  (three-body, the well invalid or not adiabatic there), a half-swing at least `LIBRATION_EDGE_STEP_SWING_RATIO` (2,
+  geometric segmentation) times the core's largest; the core
+  is an episode, the tail an `edge` piece. 1865 5E+4M−8 over 20 kyr: non_resonant/high → transient/low (an episode
+  at 18.15–18.94 kyr).
+- MMR union gap in the moving well (`LIBRATION_UNION_GAP_IN_WELL`, rule `union_gap_in_well`): a gap between two
+  librating episodes that leaves their band in σ joins them when σ_f crosses no outer barrier of the theory's moving
+  well there (the P3 residences) and nothing goes round in ψ = σ − c(t), the argument the union already used for its
+  whole span. 315180 11J−5 over 50 kyr: transient/high → resonant/libration (one residence over the record; the gap
+  6.05–10.09 kyr spans 422° in σ and 256° in ψ).
+- MMR P2 on one unfinished arc (`MMR_OUTSIDE_WELL_ARC`): when no counted swing lies in the resonance's well and σ_f
+  makes no revolution over the window while that slow swing is one in the resonance's own well (G5w), the word is
+  insufficient_time with the window as the candidate arc, and the extension reads the slow swing; the status stays
+  uncertain. Without G5w (a libration about the top of the potential) P2's word stays.
+  523683 2U−9 over 100 kyr: uncertain/episodic/review → uncertain/insufficient_time, extend to 400 kyr.
+- When the libration ended before a jump of a, the jump's caveat names the exit: where σ last librates and where a
+  leaves that episode's well (new columns `geo_well_exit_*`, display only). 1580 4M−7J−5: exit at 6.3 kyr, jump at
+  17.7 kyr.
 - MMR near_separatrix, pattern B (rule G3) is judged revolution by revolution: a turn counts only when it is slowest
   at the top, slower than a free rotation at its own energy by `LIBRATION_STALL_RATE_TOL`, and its top passage is
   within reach of the separatrix zone (new columns `geo_stall_counted_fraction`, `geo_h_top_med`, `geo_h_top_min`).

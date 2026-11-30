@@ -119,7 +119,7 @@ def test_subresonance_table():
         'sub_rank1_E': 0.1212,
         'sub_rank1_N': 0.0793,
         'sub_rank1_AW': 0.0597,
-        'sub_rank2_key': '31E-36+1+2[N+2,NE+0]',
+        'sub_rank2_key': '31E-36+1+2+0+2',
         'sub_rank2_W_ratio': 0.37,
         'sub_rank2_E': 0.86,
         'sub_rank2_N': 1.7,
@@ -139,7 +139,7 @@ def test_subresonance_table():
     assert lines == [
         'member          W/W0     E     N   A/W',
         '16N-27+3+8      0.93  0.12 0.079  0.06',
-        '31E-36+1+2[N+2,NE+0]',
+        '31E-36+1+2+0+2',
         '                0.37  0.86   1.7   2.2',
         '20N-29+1+8      0.99  2e-3  6e-3  -4e6',
         'σ W0 36°           1     0     —  0.81',
@@ -277,11 +277,12 @@ def test_rows_say_why_when_not_measured():
     assert _rows(text)[('Is', 'strength')].icon == '✓'
     *_, text = _analysis('mmr2__153__3J-2+0-1')
     owner = _rows(text)[('What', 'owner')]
-    assert owner.icon == '✗' and owner.text.startswith('18 candidates, none accepted; best ')
+    # Jacobi record (2026-11-28, same trajectory): 17 candidates (18 on the heliocentric record)
+    assert owner.icon == '✗' and owner.text.startswith('17 candidates, none accepted; best ')
     # 385533 lost its 'no cycle to read a required strength from' at W_c 22.7 kyr: since W28 B7 the scale ladder reads
     # it at 7.95 kyr, where F by direct averaging measures T0_th 33.9-36.8 kyr (Codex's scratch at 2 kyr: 33.8-36.7)
     *_, text = _analysis('mmr2__385533__7N-12+0+5')
-    assert text.physics[0].subtitle == 'directly averaged potential' and text.physics[0].rows[0].text.startswith('T0_th 33.9')
+    assert text.physics[0].subtitle == 'directly averaged potential' and 'against T0_th 33.9' in text.physics[0].rows[0].text
     *_, text = _analysis('mmr3__237743__5J-2S-2+0+0-1')
     assert _rows(text)[('What', 'theory')].text.startswith('no direct theory for a three-body owner (second order)')
 
@@ -304,7 +305,8 @@ W20_WORDING = {
     'coorbital__164207__1E-1+0+0': ('steps', 'the orbit-averaged angle stays in the quasi-satellite well for 566 yr ≥ 69.8 yr'),
     # W20 round D: no lift by the record; the cap names the scatter of a (0.597 of the a swing, MEASURE: 0.60); W34: the
     # W28 tree's cap ('tree cap'), a flag under the minimal policy
-    'mmr3__2001_HW7__5J+6S-2+0+0-9': ('tree cap', 'short-period scatter of a 0.597 > 0.5 × the a swing'),
+    # Jacobi record (2026-11-28, same trajectory): 0.598
+    'mmr3__2001_HW7__5J+6S-2+0+0-9': ('tree cap', 'short-period scatter of a 0.598 > 0.5 × the a swing'),
 }
 
 

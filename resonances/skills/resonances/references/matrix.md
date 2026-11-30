@@ -19,6 +19,25 @@ It is used to find the resonances near a body before integrating it.
 These are nominal values from fixed planetary axes. The classifier does not use them: it measures the exact
 resonance $a_*$ of each angle from the integration ([The resonant pendulum](physics/pendulum.md)).
 
+## Notation
+
+A resonance is written by its λ part (`3J-1`, `4J-2S-1`: the planets' coefficients with their letters R, V, E, M, J, S,
+U, N, then the body's), optionally followed by its slow coefficients, planets first and the body last:
+
+| form | example | angle |
+|---|---|---|
+| short | `3J-1` | $3\lambda_J - \lambda - 2\varpi$ (the body's ϖ takes the d'Alembert remainder) |
+| λ + ϖ | `3J-1-1-1` | $3\lambda_J - \lambda - \varpi_J - \varpi$ |
+| λ + ϖ + Ω | `5J-1+0-2+0-2` | $5\lambda_J - \lambda - 2\varpi - 2\Omega$ |
+| markers | `3J-1p-1-1`, `3J-1n0-2`, `5J-1p0-2n0-2` | `p` before the ϖ coefficients, `n` before the Ω ones; a part not written is zero |
+
+All coefficients, the nodes included, sum to zero, and the Ω coefficients to an even number (the factor
+$\sin^{2m}(i/2)$); an angle that is an integer multiple of another argument is refused (`4J-2`, `6J-2+0+0+0-4`).
+The key printed in the output is positional: planar keys keep their form (`3J-1+0-2`), a nodal one has all
+3n + 3 numbers (`8J-3-1+0+0-4`). A nodal angle is measured from the invariable plane (every longitude, perihelion and
+node of the body and its planets). The catalogs list the planar angles of each commensurability; the nodal members are
+found by the multiplet scan ([subresonances](physics/response.md#subresonances)).
+
 ## Initialization
 
 When the app needs to know the value of the resonant semi-major axis for the first time, it calculates it and stores it in the file (the config items `MATRIX_3BODY_FILE`, `MATRIX_2BODY_FILE` and `MATRIX_2BODY_RETRO_FILE`). The files have the following structure:

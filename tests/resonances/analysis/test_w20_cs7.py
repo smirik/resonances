@@ -387,6 +387,11 @@ def test_k2_grades_the_centre_as_a_drift(drift_records):
 
 
 @pytest.mark.benchmark
+@pytest.mark.xfail(
+    strict=True,
+    reason='Jacobi record (2026-11-28, same trajectory): with both switches off there is no run 680-681 kyr and no forced '
+    'wave (one rejected run at 732.6 kyr), so the edge rule has no real last episode to read here; the author to confirm',
+)
 def test_the_edge_rule_reads_the_real_last_episode():
     """145480 1N-4 at 1 Myr (review B #9): the real episode 0 ends at 680.9 kyr, the forced waves 1 and 2 come after it
     (682.0-683.6 and 730.0-734.6 kyr). Before round C the exit was read after wave 2 (758.1 kyr); now it is read after
@@ -394,17 +399,19 @@ def test_the_edge_rule_reads_the_real_last_episode():
 
     W28: at the default settings the record has no runs at all (B6a: the cutoff is bound by 1.5 P_orb, 329 -> 990 yr,
     and all three runs were the P_orb wave of a), and B2 marks the episodes of a 5s row as forced (strength). The edge
-    rule is read on the geometry it was written for, with both switches off. The default reading is
-    near_separatrix since 2026-11-20 (docs/physics/geometry.md, near the separatrix)."""
+    rule is read on the geometry it was written for, with both switches off. The default reading was near_separatrix
+    from 2026-11-20 (docs/physics/geometry.md, near the separatrix) on the heliocentric record; on the Jacobi record
+    (2026-11-28, same trajectory) it is non_resonant/circulation, the author's label (pattern-B share 0.70 < 0.75)."""
     example = 'mmr2__145480__1N-4+0+3__1Myr'
     if not io.example_path(example).exists():
         pytest.skip('benchmark data not available')
     series = io.load_series(example)
     default = analyse_mmr(series, S)
     assert default.prep.cutoff.binding == 'orbit' and not default.geometry.episodes and not default.geometry.forced_wave_ids
-    # 2026-11-20 (per-turn pattern B): its top passages crawl below their branch to h_top 1.000 before it turns back at
-    # 732 kyr: near_separatrix/pattern_b (a circulation before; no author label yet)
-    assert (str(default.verdict.status), str(default.verdict.angle_status)) == ('near_separatrix', 'near_separatrix')
+    # 2026-11-20 (per-turn pattern B): on the heliocentric record its top passages crawled below their branch to h_top
+    # 1.000 before it turned back at 732 kyr: near_separatrix/pattern_b. The Jacobi record (2026-11-28) has no
+    # heliocentric noise there: non_resonant/circulation, the author's label (non-resonant, as now)
+    assert (str(default.verdict.status), str(default.verdict.angle_status)) == ('non_resonant', 'circulation')
     before_w28 = replace(S, mmr_filter_orbit_factor=0.0, mmr_forced_wave_strength=False)
     geometry = analyse_mmr(series, before_w28).geometry
     (real,) = geometry.episodes

@@ -57,7 +57,7 @@ FIGURES_DIR = DOCS / 'img' / 'figures'
 GALLERY_PAGE = DOCS / 'physics' / 'gallery.md'
 VERDICTS = GALLERY_DIR / 'verdicts.json'
 TOOLS = REPO / 'benchmark' / 'tools'
-SAVED_RUNS = {'mmr': 'v2-qs-final', 'long_period': 'v2-w37-clean-secular-zlk'}  # under the benchmark data folder
+SAVED_RUNS = {'mmr': 'v2-w38-jacobi', 'long_period': 'v2-w38-jacobi-secular-zlk'}  # under the benchmark data folder
 
 GALLERY_WIDTH_PX = 2000  # the verdict figures are 24 in wide: 83 dpi
 GALLERY_COLOURS = 256  # palette PNG: the figures are flat colours and text
@@ -259,17 +259,9 @@ CASES = (
         '($\\dot\\sigma$ does not follow $a - a_*$ closely: the identity check fails) makes the confidence low, and the '
         'action asks for a review. This status is rare.',
     ),
-    Case(
-        'near-separatrix-slowing',
-        'mmr2__145480__1N-4+0+3__1Myr',
-        'near_separatrix',
-        'Top passages that slow down to the separatrix',
-        'The same pattern B on a 1 Myr record with nothing objecting: $\\sigma$ circulates, and turn after turn it passes '
-        'the top of its own well more slowly than its rotating branch at that energy allows, ever closer to the '
-        'separatrix, until at about 730 kyr it turns back at the top and circulates the other way. The identity check '
-        'passes, but the zone of the separatrix is '
-        'not measured (only its estimate from $e^q$), so the confidence is medium.',
-    ),
+    # 'near-separatrix-slowing' (145480 1N-4 at 1 Myr, pattern B with nothing objecting) left on 2026-11-28: on its Jacobi
+    # record the top passages no longer slow to the separatrix (pattern-B share 0.70 < 0.75), non_resonant/high, the
+    # author's label
     # non-resonant
     Case(
         'circulation',
@@ -322,10 +314,10 @@ CASES = (
     ),
     Case(
         'induced-owner-librates',
-        'mmr3__1997_GK3__3M+5S-3+0+0-5',
+        'mmr3__78085__5J-4S-1+0+0+0',  # 1997 GK3 3M+5S-3 until 2026-11-28 (its Jacobi record drifts, no episode)
         'non_resonant',
         'The owner librates',
-        'Here the owner, the two-body resonance 10E-17+0+7 with Earth, librates itself and drives $a$; the episodes of the '
+        'Here the owner, the two-body resonance 2E-7+0+5 with Earth, librates itself and drives $a$; the episodes of the '
         'three-body angle are its consequence (origin induced).',
     ),
     Case(
@@ -354,7 +346,7 @@ CASES = (
         'invalid',
         'An ambiguous alias',
         'The output step folds the angle so that its alias branches cannot be told apart: the angle cannot be measured '
-        'at this step, and the action asks for a resample at the step given in the plaque (0.2 yr).',
+        'at this step, and the action asks for a resample at the step given in the plaque (0.1 yr).',
     ),
     # secular
     Case(
@@ -398,14 +390,14 @@ CASES = (
     # Lidov-Kozai
     Case(
         'zlk-resonant',
-        'zlk__3040__LK',
+        'zlk__1373__LK__500kyr',  # 3040 until 2026-11-28 (its fixture-free-omega record left the benchmark)
         'zlk',
         'A Lidov-Kozai libration',
         '$\\omega$ librates and its free part does too, so the free-omega gate confirms a Lidov-Kozai libration.',
     ),
     Case(
         'zlk-kinematic',
-        'zlk__591986__LK',
+        'zlk__591986__LK__4myr',  # the 500-kyr fixture-free-omega record until 2026-11-28
         'zlk',
         'A kinematic libration of the argument of perihelion',
         'The osculating $\\omega$ librates, but the free $\\omega$ (the forced terms removed) winds: the forced eccentricity holds the '
@@ -989,8 +981,8 @@ KIND_EXAMPLES = {
     'kinds_mmr': 'mmr3__463__4J-2S-1+0+0-1',  # a libration of ~10 kyr: slower than the body-level filter of a
     'kinds_fair': 'mmr2__1921__2J-1+0-1',
     'kinds_secular': 'secular__1222__g-g6',
-    'kinds_zlk': 'zlk__3040__LK',
-    'kinds_zlk_kinematic': 'zlk__591986__LK',
+    'kinds_zlk': 'zlk__1373__LK__500kyr',  # 2026-11-28: 3040 and 591986 at 500 kyr (fixture-free-omega) left the benchmark
+    'kinds_zlk_kinematic': 'zlk__591986__LK__4myr',
 }
 
 

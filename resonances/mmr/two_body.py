@@ -1,23 +1,27 @@
 from typing import ClassVar
-import numpy as np
-import re
 from resonances.mmr.mmr import MMR
 from resonances.data import const
+from resonances.resonance.mmr_notation import planets_parsed
 
 
 class TwoBody(MMR):
+    """sigma = k_P lambda_P + k lambda + p_P varpi_P + p varpi (+ v_P Omega_P + v Omega): `coeff` = [k_P, k, p_P, p],
+    `node_coeff` = [v_P, v]. Notation (`resonances.resonance.mmr_notation`): `3J-1`, `3J-1+0-2`, nodal `3J-1+0+0+0-2` or
+    `3J-1n0-2`. A nodal angle is measured from the invariable plane."""
+
     mmr_type: ClassVar[str] = "two-body"
 
-    def __init__(self, coeff, planets_names=None):
+    def __init__(self, coeff, planets_names=None, node_coeff=None):
         if isinstance(coeff, str):
-            coeff, planets_names = self.init_from_short_notation(coeff)
+            coeff, planets_names, node_coeff = self.init_from_short_notation(coeff)
 
-        super().__init__(coeff, planets_names)
+        super().__init__(coeff, planets_names, node_coeff=node_coeff)
 
-        if np.gcd(self.coeff[0], self.coeff[1]) > 1:
-            raise Exception('The integers should have gcd equals 1. Given {}.'.format(', '.join(str(e) for e in coeff)))
+        self.check_gcd()
 
     def calc_angle(self, body, planets):
+        if self.nodal:
+            return self.nodal_angle(body, planets[:1])
         body1 = planets[0]
         angle = (
             self.coeff[0] * body1.l
@@ -31,29 +35,20 @@ class TwoBody(MMR):
         return int(abs((0 - self.coeff[0] - self.coeff[1])))
 
     def init_from_short_notation(self, s):
-        tmp = re.split('-|\\+', s)
-        if 2 != len(tmp):
-            raise Exception('You must specify two integers only for a short notation, i.e., 2J-1.')
-
-        first_letter = tmp[0][len(tmp[0]) - 1]
-        planets_names = [self.get_planet_name_from_letter(first_letter)]
-
-        coeff1 = int(str.replace(tmp[0], first_letter, ''))
-        coeff2 = int(tmp[1])
-        symbol2 = s[len(tmp[0])]
-        if symbol2 == '-':
-            coeff2 = -coeff2
-        coeff = [coeff1, coeff2, 0, (0 - coeff1 - coeff2)]
-        return coeff, planets_names
+        """(coeff, planets_names, node_coeff) of any notation of this class (short, positional, markers; `parse_mmr`)."""
+        return planets_parsed(s, 1, 'You must specify two integers only for a short notation, i.e., 2J-1.')
 
     def to_s(self):
         if not hasattr(self, '_to_s'):
-            self._to_s = '{:d}{:.1}{:+d}{:+d}{:+d}'.format(
-                int(self.coeff[0]),
-                self.get_letter_from_planet_name(self.planets_names[0]),
-                int(self.coeff[1]),
-                int(self.coeff[2]),
-                int(self.coeff[3]),
+            self._to_s = (
+                '{:d}{:.1}{:+d}{:+d}{:+d}'.format(
+                    int(self.coeff[0]),
+                    self.get_letter_from_planet_name(self.planets_names[0]),
+                    int(self.coeff[1]),
+                    int(self.coeff[2]),
+                    int(self.coeff[3]),
+                )
+                + self.nodal_suffix()
             )
         return self._to_s
 

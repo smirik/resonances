@@ -81,6 +81,7 @@ nav:
       - Simulations, bodies, resonances: core.md
       - Examples: examples.md
       - Using with AI agents: agents.md
+      - Organizing a study: experiments.md
   - How the status is determined:
       - Overview: physics/overview.md
       - The resonant pendulum: physics/pendulum.md

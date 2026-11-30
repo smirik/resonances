@@ -44,7 +44,7 @@ angle_status (first rule that fires, SPEC §5.2):
      swing in the resonance's own well (slow identity, the a swing and the period against the directly averaged
      pendulum at its amplitude within sqrt(MMR_STRENGTH_CHECK_RATIO), `slow_swing.py`) -> insufficient_time/arc, also
      without G5 (before the ripple and few_cycles reading of G6: the turning points are waves on the slow swing);
-     extension MMR_EXTEND_SLOW_CYCLES slow periods (`baseline`)
+     extension MMR_EXTEND_SLOW_CYCLES slow periods (`baseline`); G2c is then not tried (`slow_swing_decided`)
   G6 TPs without episode or drift -> insufficient_time/few_cycles; no TPs -> arc (range >= pi) | stall; with
      unconfirmed ripples set aside only the TPs outside them count, and without any the slow centre decides: G5a's
      arc (one turn), else arc | stall by its range (`_g6_ripple`)
@@ -117,11 +117,13 @@ the test read, so that the decision path, the CSV and the figure show why.
 from __future__ import annotations
 
 import math
+from types import MappingProxyType
 from dataclasses import dataclass, field, replace
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from resonances.data import const
 from resonances.resonance.analysis.confidence import Cap
 from resonances.resonance.analysis.filtering import is_finite
 from resonances.resonance.analysis.geometry import (
@@ -272,6 +274,7 @@ K2_CORR = '3 kinematic (slow centre): the centre follows the lambda part + the s
 G5A_ONE_REVOLUTION = 'G5a slow centre stays within one revolution'
 # G5w (W28 B6c, `_g5w`): the unfinished slow swing is a swing in the resonance's own well
 RULE_G5W = 'G5w'
+RULE_G4W = 'G4w'  # P3: no circulation or drift while the moving well holds the angle (`_g4w`)
 G5W_IDENTITY_SLOPE = 'G5w slow identity |slope / c - 1| (sigma and a low-passed at W_c)'
 G5W_IDENTITY_CORR = 'G5w slow identity correlation'
 G5W_A_LOW = 'G5w a swing between the turns / pendulum at its amplitude, lower bound 1/sqrt(MMR_STRENGTH_CHECK_RATIO)'
@@ -517,7 +520,10 @@ def librating_union(geometry: Geometry, settings: AnalysisSettings) -> UnionCove
 
 
 def forced_wave_episodes(
-    episode_responses: Sequence, settings: AnalysisSettings, geometry: Optional[Geometry] = None
+    episode_responses: Sequence,
+    settings: AnalysisSettings,
+    geometry: Optional[Geometry] = None,
+    inequality_periods_yr: Mapping[str, float] = MappingProxyType({}),
 ) -> Tuple[ForcedWave, ...]:
     """The accepted episodes that are forced waves of another argument, not librations of this angle (W20 F6; 37087
     3J+8S-3: a 168-yr wave of 2 lambda_J - lambda - varpi at the edge of the 2:1 gap, sigma_dot against c (a - a*) at
@@ -532,7 +538,8 @@ def forced_wave_episodes(
 
     `Geometry.forced_waves` holds them (`Geometry.episodes` leaves them out); the analysis measures the response again
     without them. With the window's `geometry`, the unconfirmed ripples on an unfinished slow swing follow
-    (`ripple_waves`, W28 B6b)."""
+    (`ripple_waves`, W28 B6b), then the ripples at a planetary inequality's period `inequality_periods_yr`
+    (`planet_inequality_waves`, F6g)."""
     scratch = Ledger.from_settings(settings)
     found = []
     for episode in episode_responses:
@@ -558,8 +565,61 @@ def forced_wave_episodes(
                 on_line=on_line,
             )
         )
-    taken = {wave.episode_id for wave in found}
-    return tuple(found) + tuple(w for w in ripple_waves(geometry, episode_responses, settings) if w.episode_id not in taken)
+    for route in (
+        ripple_waves(geometry, episode_responses, settings),
+        planet_inequality_waves(geometry, episode_responses, inequality_periods_yr, settings),
+    ):
+        taken = {wave.episode_id for wave in found}
+        found += [w for w in route if w.episode_id not in taken]
+    return tuple(found)
+
+
+def planet_inequality_waves(
+    geometry: Optional[Geometry], episode_responses: Sequence, periods_yr: Mapping[str, float], settings: AnalysisSettings
+) -> Tuple[ForcedWave, ...]:
+    """F6g (v1.1.0, MMR_PLANET_INEQUALITY_RIPPLE; the author 2026-11-28 on 1036 3M-8J-4: non_resonant; 2026-11-29: every
+    planetary inequality, not the great one alone): the accepted episodes that are a forced ripple of a
+    near-commensurability of two planets, not a libration of this angle. All of:
+
+    - (i) its period is one of the inequalities' `periods_yr` (`Context.near_commensurability_periods_yr`, from
+      `const.PLANET_NEAR_COMMENSURABILITIES` and the record's planets) within MMR_KIN_PERIOD_TOL (as origin_detail
+      planet_ripple matches it), the nearest one naming it, among those strong enough to force a wave: the planets'
+      own longitude wave of the term (`const.PLANET_INEQUALITY_DLAMBDA_ARCSEC`) at least MMR_PLANET_INEQUALITY_MIN_ARCSEC
+      (the Jupiter-Saturn great inequality 2 pi / |2 n_J - 5 n_S + 3 g6|, 2808", and Uranus-Neptune 1:2, 301"; the
+      others, 1.5-4.5", would take a ripple of another period by chance: 2003 TG2's 1110-yr episode at Jupiter-Uranus
+      1:7's 1010 yr);
+    - (ii) its half-amplitude stays below MMR_A_RESPONSE_MIN_AMP_DEG (neither L4 nor R0 can be measured on it);
+    - (iii) its identity does not pass (fails or not measured, as B6b: nothing confirms that sigma_dot follows
+      c (a - a*));
+
+    and it is no record-covering episode, the angle not 1:1. Every planet perturbs the body, so a strong inequality
+    forces a wave in its a (and in sigma's lambda), whichever planets the angle holds; the planets' own ripple in sigma is
+    removed before the analysis where they are saved (`preprocess.remove_planet_ripple`). The reading is B6b's burden
+    of proof: a small swing at the period of a known forcing is that forcing's until the pendulum is shown (its
+    identity passing over two cycles); the amplitude bound and the period tolerance are conventions, not bounds of the
+    forcing's amplitude. 1036 3M-8J-4 (NEA, 20 kyr, Jacobi record): one 935-yr episode at 5.0-5.95 kyr against the
+    great inequality's 934 yr, half-swings 3.1-8.1 deg (the rule reads the largest), identity not measured (one cycle).
+    () without a geometry or a finite period."""
+    strong = const.PLANET_INEQUALITY_DLAMBDA_ARCSEC
+    named = {
+        name: float(p)
+        for name, p in periods_yr.items()
+        if is_finite(p) and p > 0 and strong.get(name, 0.0) >= settings.mmr_planet_inequality_min_arcsec
+    }
+    if not settings.mmr_planet_inequality_ripple or geometry is None or geometry.coorbital or not named:
+        return ()
+    found = []
+    for episode in episode_responses:
+        offsets = {name: abs(episode.period_yr / p - 1) for name, p in named.items()} if is_finite(episode.period_yr) else {}
+        if not offsets:
+            continue
+        name = min(offsets, key=offsets.get)
+
+        def at_inequality(response, scratch: Ledger, offset=offsets[name]) -> bool:
+            return scratch.compare('period', offset, Op.LE, settings.mmr_kin_period_tol, '', '')
+
+        found += _small_unconfirmed(geometry, [episode], settings, at_inequality, inequality=name)
+    return tuple(found)
 
 
 def unfinished_slow_swing(geometry: Geometry) -> bool:
@@ -595,12 +655,23 @@ def ripple_waves(geometry: Optional[Geometry], episode_responses: Sequence, sett
     'unconfirmed_ripple'), so G5a/G6 read the slow centre (`_g4_to_g6`)."""
     if not settings.mmr_ripple_on_arc or geometry is None or geometry.coorbital or not unfinished_slow_swing(geometry):
         return ()
+    return _small_unconfirmed(geometry, episode_responses, settings, None, ripple=True)
+
+
+def _small_unconfirmed(
+    geometry: Geometry, episode_responses: Sequence, settings: AnalysisSettings, extra, **route
+) -> Tuple[ForcedWave, ...]:
+    """The accepted episodes (not before the last jump, not covering both edges) whose identity does not pass and whose
+    largest half-amplitude stays below MMR_A_RESPONSE_MIN_AMP_DEG, and that pass `extra(episode, scratch ledger)` when
+    given: the forced waves of the routes `route` (F6r `ripple_waves`, F6g `planet_inequality_waves`)."""
     limit = math.radians(settings.mmr_a_response_min_amp_deg)
     scratch = Ledger.from_settings(settings)
     found = []
     for episode in episode_responses:
         run = run_of(geometry, episode.episode_id) if episode.episode_id is not None else None
         if run is None or not run.accepted or run.before_last_jump or episode.identity == CheckValue.PASS:
+            continue
+        if extra is not None and not extra(episode, scratch):
             continue
         if not scratch.compare('ripple', run.half_amp_max_rad, Op.LT, limit, 'rad', '') or all(covers_edges(run, settings)):
             continue
@@ -615,8 +686,8 @@ def ripple_waves(geometry: Optional[Geometry], episode_responses: Sequence, sett
                 force_line_offset=episode.force_line_offset,
                 wrong_sign=False,
                 on_line=False,
-                ripple=True,
                 half_amp_max_rad=run.half_amp_max_rad,
+                **route,
             )
         )
     return tuple(found)
@@ -694,6 +765,7 @@ def forced_wave_columns(geometry: Optional[Geometry]) -> dict:
         'geo_forced_wave_episode_id': wave.episode_id if wave is not None else nan,
         'geo_forced_wave_period_yr': wave.period_yr if wave is not None else nan,
         'geo_forced_wave_line': wave.force_line if wave is not None else '',
+        'geo_forced_wave_route': wave.route if wave is not None else '',  # F6g's inequality key names its cause
         'geo_forced_wave_line_offset': wave.force_line_offset if wave is not None else nan,
         'geo_forced_wave_identity_slope_ratio': slope,
         'geo_forced_wave_identity_slope_offset': abs(slope - 1) if is_finite(slope) else nan,
@@ -1151,6 +1223,20 @@ def edge_observed(geometry: Optional[Geometry], ledger: Ledger) -> bool:
     return False
 
 
+G2C_AFTER_G5W = 'G2c not after G5w: the slow centre holds an unfinished swing of the own well'
+
+
+def slow_swing_decided(decision: AngleDecision, ledger: Ledger) -> bool:
+    """G5w before G2c (v1.1.0, 2026-11-28): the fine pass read the slow centre's two turns as half a swing of the
+    resonance's own well (G5w, insufficient_time/arc). The scale of the centre reads that same slow centre, whose two
+    turns are then its only turning points: an episode there would count the unfinished swing as libration cycles
+    (385458 9N-17 at 100 kyr on its Jacobi record: one half-swing, slow period 78 kyr, read as 1.78 cycles, resonant/low;
+    its 300-kyr record is the libration). G2c is then not tried. On the ledger only when it holds."""
+    if decision.rule != RULE_G5W:
+        return False
+    return ledger.compare(G2C_AFTER_G5W, 1, Op.GE, 1, '', '')
+
+
 def union_columns(geometry: Optional[Geometry], settings: AnalysisSettings) -> dict:
     """The numbers `_regimes_cover` reads (mmr_numbers.csv): the episodes of the covering union, the largest ranges of
     the turning points and of the orbit-averaged raw angle in one gap and over the chain, the longest gap over
@@ -1254,13 +1340,16 @@ def _g4_to_g6(
     sampling: Sampling, geometry: Geometry, settings: AnalysisSettings, ledger: Ledger, slow_swing: Optional[SlowSwing] = None
 ) -> AngleDecision:
     alias = sampling.verdict in ALIASED or sampling.alias_numpy_differs
+    guarded = _g4w(geometry, ledger)  # P3: the moving well's barrier never crossed, or a residence it cannot test
     rule = centre_circulates(geometry, settings, ledger, 'G4 largest centre pass', G4B_NET)
     if rule:
-        return AngleDecision(AngleStatus.CIRCULATION, AngleSubtype.ALIAS if alias else AngleSubtype.NONE, rule)
+        return guarded or AngleDecision(AngleStatus.CIRCULATION, AngleSubtype.ALIAS if alias else AngleSubtype.NONE, rule)
     name = 'G5 drift: centre_moves runs cover the window'
     if ledger.compare_setting(
         name, geometry.drift_fraction, Op.GE, settings, 'libration_drift_min_window_fraction', '', 'geo_drift_fraction'
     ):
+        if guarded is not None:
+            return guarded
         if _g5a(geometry, ledger):
             return AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.ARC, 'G5a')
         if _g5w(slow_swing, settings, ledger):
@@ -1276,6 +1365,33 @@ def _g4_to_g6(
     if ledger.compare(G6_RANGE, arc_range, Op.GE, math.pi, 'rad', 'geo_arc_range_rad'):
         return AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.ARC, 'G6')
     return AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.STALL, 'G6')
+
+
+def _g4w(geometry: Geometry, ledger: Ledger) -> Optional[AngleDecision]:
+    """G4w (P3, v1.1.0 2026-11-27, `analysis.residence`; fix 4 and Codex's 'a failed gate means the model is
+    unavailable'): before a circulation (G4) or a drift (G5) of a two-body angle without an episode, the residences of
+    sigma_f in the theory's moving well: the record ending in a residence (`residence.terminal_capture`, fix 5: 259636
+    1M-2, a half-swing of the loop's length with the a answering) -> insufficient_time/arc (extend); the outer barrier
+    never crossed over the window, the well valid throughout (one residence: 435092 1M-2's double well) ->
+    insufficient_time/arc; a residence whose closed cycles of psi the valid well cannot test (weak only: not adiabatic,
+    members resolved; 500732 11J-5 0-17 kyr) -> insufficient_time/few_cycles. Where the well is not valid P3 says
+    nothing and the reading of sigma stands. None without the residences or with none of these (rules
+    drift_barrier_guard, terminal_capture); the ledger holds the line that fired only."""
+    found = geometry.well_residences
+    if found is None or found.status != 'ok' or not found.residences:
+        return None
+    if geometry.terminal_capture is not None:
+        ledger.compare('G4w the record ends in a residence of the moving well', 1, Op.GE, 1, '', '')
+        return AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.ARC, RULE_G4W)
+    if found.never_crossed:
+        ledger.compare('G4w crossings of the outer barrier of the moving well', len(found.crossings_yr), Op.LE, 0, '', 'res_n_crossings')
+        geometry.rules_fired = rules_module.fire(geometry.rules_fired, rules_module.Rule.DRIFT_BARRIER_GUARD)
+        return AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.ARC, RULE_G4W)
+    if found.unresolved:
+        ledger.compare('G4w residences the moving well cannot test', len(found.unresolved), Op.GE, 1, '', '')
+        geometry.rules_fired = rules_module.fire(geometry.rules_fired, rules_module.Rule.DRIFT_BARRIER_GUARD)
+        return AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.FEW_CYCLES, RULE_G4W)
+    return None
 
 
 def _g6_ripple(geometry: Geometry, ledger: Ledger) -> AngleDecision:
@@ -1640,6 +1756,12 @@ def members_locked(angle: AngleDecision, member: Optional[Verdict]) -> float:
     return _flag(member.angle_status == AngleStatus.LIBRATION)
 
 
+def catalogue_covers(angle: AngleDecision) -> bool:
+    """The catalogue angle (as the status reads it) librates over the record, or its episodes cover it together
+    without a circulation between them (a G2u union, which the status reads as episodic: `status_basis`)."""
+    return angle.rule == RULE_UNION or status_basis(angle).angle_status == AngleStatus.LIBRATION
+
+
 def member_status(
     angle: AngleDecision, subresonances: Optional[SubresonanceResult], member: Optional[Verdict], ledger: Ledger
 ) -> Optional[StatusDecision]:
@@ -1650,8 +1772,13 @@ def member_status(
     reason subresonance_librates, origin subresonance and owner = the member; its angle_status stays its own. Both
     angles may librate at once (their difference is then bounded: apsidal corotation, Beaugé et al. 2003): when the
     catalogue angle (as the status reads it) and the member both librate over the record, the catalogue row keeps
-    its own verdict (None; the ledger entry says so). None as well without an accepted member or its verdict (a nodal
-    member has no derived row: the old leaf, `_foreign`)."""
+    its own verdict (None; the ledger entry says so). The member takes the status of the libration it carries, never
+    more: when the catalogue angle itself covers the record (a libration, or a union of episodes without a
+    circulation between them, G2u) and the member's row does not, the member is the frame of a part of the same
+    resonance and the catalogue row keeps its own reading too (`catalogue_covers`; 642537 8J-3 50 kyr: the centre of
+    the 8J-3 multiplet moves with varpi - varpi_J 45 times more slowly than the libration, 8J-3-1-4 holds it on
+    6.2-33.4 kyr only, 8J-3+0-5 librates through the record in the moving well). None as well without an accepted
+    member or its verdict (a nodal member has no derived row: the old leaf, `_foreign`)."""
     if member is None or subresonances is None or subresonances.accepted is None:
         return None
     locked = members_locked(angle, member)
@@ -1659,6 +1786,10 @@ def member_status(
         name = '1 the catalogue angle and the accepted member librate together (both keep their verdicts)'
         if ledger.compare(name, locked, Op.EQ, 1, '', 'sub_members_locked'):
             return None
+    if catalogue_covers(angle) and member.angle_status != AngleStatus.LIBRATION:
+        name = '1 the catalogue angle covers the record, its member only a part (the catalogue keeps its own reading)'
+        ledger.compare(name, 1, Op.EQ, 1, '', '')
+        return None
     detail, key = _subresonance_origin(subresonances)
     status = Status.UNCERTAIN if member.status == Status.INVALID else Status(member.status)
     return StatusDecision(status, Reason.SUBRESONANCE_LIBRATES, LibrationOrigin.SUBRESONANCE, detail, key, rule='1')
@@ -2482,11 +2613,7 @@ def decide_status(
     if scatters:  # G4c: the best 1:1 leg is a near miss of a capture, both its turns kicks (1991 VG)
         ledger.compare(G4C_SCATTER, 1.0, Op.EQ, 1, '', 'geo_leg_outcome')
         decision.rules_fired = rules_module.fire(decision.rules_fired, rules_module.Rule.COORBITAL_LEG)
-    if near_episode(angle, decision, geometry, settings, ledger) or scatters:
-        decision.flags.append(str(Flag.NEAR_EPISODE))
-        decision.caps.append(str(Cap.NEAR_EPISODE))
-        if structural_near_episode(geometry, settings):  # the near-episode is a 1:1 leg rejected over the top
-            decision.rules_fired = rules_module.fire(decision.rules_fired, rules_module.Rule.COORBITAL_NEAR_EPISODE)
+    _near_misses(angle, decision, geometry, settings, ledger, scatters)
     if owner is not None and FLAG_CATALOGUE in owner.flags:  # the search ran on catalogue lines: approximate either way
         decision.caps.append(str(Cap.CATALOGUE_LONGITUDES))
     if taken_direct_law(response) is not None:  # W28 B8: the direct averaged-force law decided L4 the tree read
@@ -2587,27 +2714,39 @@ def near_episode_floor(geometry: Geometry, settings: AnalysisSettings, run) -> f
     return period_floor(geometry, settings, run)[0] * (1.0 - settings.confidence_thin_band)
 
 
-def near_episode_tp(geometry: Geometry, settings: AnalysisSettings) -> int:
-    """TPs of the longest run that would be a librating episode but for its count: a short run (`geometry.short_runs`)
-    whose period (twice its median half-cycle: a run of two TPs has no full period) is not shorter than the angle's
-    shortest libration less the thin band (`near_episode_floor`) and whose centre does not complete a revolution inside
-    it: the criteria of `librating_episodes` but the count. A faster back-and-forth is a forced wave, not half a
-    libration (2012 XE133 1V-1: 46 yr against a 76-yr floor). 0 without one. Once per geometry and settings
-    (`Geometry.derived`)."""
+def near_episode_runs(geometry: Geometry, settings: AnalysisSettings) -> Tuple[Episode, ...]:
+    """The runs that would be a librating episode but for their count or the moving well: a short run
+    (`geometry.short_runs`) whose period (twice its median half-cycle: a run of two TPs has no full period) is not
+    shorter than the angle's shortest libration less the thin band (`near_episode_floor`) and whose centre does not
+    complete a revolution inside it: the criteria of `librating_episodes` but the count. A faster back-and-forth is a
+    forced wave, not half a libration (2012 XE133 1V-1: 46 yr against a 76-yr floor). Each run is judged on its own:
+    every one that passes is a candidate, whatever the longest (the author 2026-11-29, 755731 11J-5: three runs, the
+    longest of 3 TPs). Once per geometry and settings (`Geometry.derived`)."""
 
-    def compute() -> int:
+    def compute() -> tuple:
         scratch = Ledger.from_settings(settings)
-        counts = [
-            run.n_tp
+        return tuple(
+            run
             for run in short_runs(geometry.runs, coorbital=geometry.coorbital)
             if scratch.compare(
                 'period', 2 * float(np.median(np.diff(run.tp_times_yr))), Op.GE, near_episode_floor(geometry, settings, run), 'yr', ''
             )
             and scratch.compare('centre turn', centre_travel_in(geometry, run.t_start_yr, run.t_end_yr), Op.LT, TWO_PI, 'rad', '')
-        ]
-        return max(counts, default=0)
+        )
 
-    return geometry.derived(('near_episode_tp',), settings, compute)
+    return geometry.derived(('near_episode_runs',), settings, compute)
+
+
+def near_episode_tp(geometry: Geometry, settings: AnalysisSettings) -> int:
+    """TPs of the longest near-episode run short of turning points (`near_episode_runs` but those the moving well
+    rejected: they have the TPs of an episode, `well_crossed_tp`), 0 without one: what the near-episode cap reads."""
+    return max((run.n_tp for run in near_episode_runs(geometry, settings) if run.reject_reason != RejectReason.BARRIER_CROSSED), default=0)
+
+
+def well_crossed_tp(geometry: Geometry, settings: AnalysisSettings) -> int:
+    """TPs of the longest near-episode run the moving well rejected (`barrier_crossed`: sigma librates over it, psi =
+    sigma - c(t) crosses the well's outer barrier), 0 without one: what the well_crossed_run cap reads."""
+    return max((run.n_tp for run in near_episode_runs(geometry, settings) if run.reject_reason == RejectReason.BARRIER_CROSSED), default=0)
 
 
 def structural_near_episode(geometry: Geometry, settings: AnalysisSettings) -> bool:
@@ -2615,16 +2754,9 @@ def structural_near_episode(geometry: Geometry, settings: AnalysisSettings) -> b
     leg of one co-orbital well between passages, cards g01-5 A, g01-8 A): rule coorbital_near_episode."""
     if not geometry.coorbital:
         return False
-    scratch = Ledger.from_settings(settings)
-    count = near_episode_tp(geometry, settings)
-    return any(
-        run.reject_reason == RejectReason.OVER_THE_TOP
-        and run.n_tp == count
-        and scratch.compare(
-            'period', 2 * float(np.median(np.diff(run.tp_times_yr))), Op.GE, near_episode_floor(geometry, settings, run), 'yr', ''
-        )
-        for run in short_runs(geometry.runs, coorbital=True)
-    )
+    runs = near_episode_runs(geometry, settings)
+    count = max((run.n_tp for run in runs), default=0)
+    return any(run.reject_reason == RejectReason.OVER_THE_TOP and run.n_tp == count for run in runs)
 
 
 # --------------------------------------------------------------------------------------------- G4c: one 1:1 leg
@@ -2858,6 +2990,21 @@ def leg_scatters(angle: AngleDecision, geometry: Optional[Geometry], settings: A
     return found is not None and found[1] == LEG_SCATTER
 
 
+def _near_misses(
+    angle: AngleDecision, decision: StatusDecision, geometry: Optional[Geometry], settings: AnalysisSettings, ledger: Ledger, scatters
+) -> None:
+    """The caps of a verdict without libration next to an almost-episode: near_episode (a run short of turning points,
+    or a 1:1 leg that scatters, G4c) and well_crossed_run (sigma librates over a run the moving well rejected)."""
+    if near_episode(angle, decision, geometry, settings, ledger) or scatters:
+        decision.flags.append(str(Flag.NEAR_EPISODE))
+        decision.caps.append(str(Cap.NEAR_EPISODE))
+        if structural_near_episode(geometry, settings):  # the near-episode is a 1:1 leg rejected over the top
+            decision.rules_fired = rules_module.fire(decision.rules_fired, rules_module.Rule.COORBITAL_NEAR_EPISODE)
+    if well_crossed_run(angle, decision, geometry, settings, ledger):
+        decision.flags.append(str(Flag.WELL_CROSSED_RUN))
+        decision.caps.append(str(Cap.WELL_CROSSED_RUN))
+
+
 def near_episode_threshold(settings: AnalysisSettings) -> int:
     """TPs a short run needs to be a near-episode: libration_min_turning_points - libration_near_episode_tp_deficit."""
     return settings.libration_min_turning_points - settings.libration_near_episode_tp_deficit
@@ -2880,6 +3027,23 @@ def near_episode(
     threshold = near_episode_threshold(settings)
     entry = ledger.compare(name, count, Op.GE, threshold, '', 'geo_near_episode_n_tp', setting='libration_near_episode_tp_deficit')
     return bool(entry)
+
+
+def well_crossed_run(
+    angle: AngleDecision, decision: StatusDecision, geometry: Optional[Geometry], settings: AnalysisSettings, ledger: Ledger
+) -> bool:
+    """Flag well_crossed_run and cap at medium (the author 2026-11-29, option A): a verdict without libration while
+    sigma librates over a run with the turning points of an episode that the theory's moving well rejected (rule G2w,
+    `barrier_crossed`: psi = sigma - c(t) crosses the well's outer barrier, a forced passage). The well objects; it
+    does not erase what sigma shows, so the run stays a candidate and the angle and the well disagree. Not a near
+    miss by count: the run has the turning points of an episode."""
+    if not _claims_no_libration(angle, decision, geometry):
+        return False
+    count = well_crossed_tp(geometry, settings)
+    if not count:
+        return False
+    name = 'well-crossed run: TPs of a run sigma librates over, rejected by the moving well (barrier crossed)'
+    return bool(ledger.compare(name, count, Op.GE, settings.libration_min_turning_points, '', '', setting='libration_min_turning_points'))
 
 
 def _decide_status(

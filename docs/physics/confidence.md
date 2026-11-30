@@ -96,7 +96,7 @@ separatrix) never make a margin U. Which settings are conventions is marked "(co
 | K1 | D | (kinematic) Does the angle follow the geometry? | rate correlation ≥ `MMR_K1_FULL` = 0.97 |
 | B5 | S | Is a libration slower than the record excluded? | the center's rate is ≥ `MMR_B5_RATIO_FULL` = 2 × the slowest rate a libration in the record's range of $a$ would allow |
 | F | S | Is the required strength available? | required / theory within [1/x, x], x = `MMR_STRENGTH_CHECK_RATIO` = 10 (inverted for a kinematic verdict, below) |
-| N | cap | Was the record one turn short of an episode? | no near-episode |
+| N | cap | Was the record one turn short of an episode? | no near-episode (a run short of turning points, or a run of $\sigma$ the moving well rejected, `barrier_crossed`) |
 
 What each test measures is explained in [Is it this resonance?](response.md) and [What the angle does](geometry.md).
 
@@ -195,6 +195,7 @@ and the panel that decides between the two.
 | `action_step_provisional` | medium | one libration over the whole window: the step in amplitude is a large modulation, not two energy levels |
 | `slow_libration_not_excluded` | medium | a slower libration of $\sigma$ about a moving center |
 | `near_episode` | medium | transient: one more turning point would make a librating episode (a 1:1 leg between passages, or one whose two turns are kicks, counts: leaf G4c) |
+| `well_crossed_run` | medium | transient: $\sigma$ librates over a run that the moving well rejects ($\psi = \sigma - c$ crosses its outer barrier); the well reads a forced passage |
 | `near_separatrix_without_zone`, `l2_without_zone` | medium | a circulation, or a libration close to the separatrix |
 | `second_capture_unresolved` | medium | $\sigma$ is held by its own term as well: both resonances at once |
 | `owner_search_skipped`, `catalogue_longitudes` | medium | another resonance drives $a$ (rerun with the search on, the planets saved) |

@@ -79,6 +79,7 @@ from resonances.plotting.mmr_verdict_panel import (  # noqa: F401  (re-exported:
     format_cell,
     text_blocks,
 )
+from resonances.plotting.verdict_vocab import PLANET_INEQUALITIES
 from resonances.plotting.style import (  # noqa: F401
     AXIS_EXACT,
     AXIS_NOMINAL,
@@ -121,7 +122,15 @@ from resonances.resonance.analysis.geometry import MARK_AMPLITUDE_CHANGE, wrap_p
 from resonances.resonance.analysis.geometry import well_shift
 from resonances.resonance.analysis.mmr import response as response_module
 from resonances.resonance.analysis.mmr.decide import taken_direct_law, taken_harmonic_law
-from resonances.resonance.analysis.mmr.models import MMRAnalysis, MMRSeries, ResonanceKind, ResonanceSpec, SlowOrigin
+from resonances.resonance.analysis.mmr.models import (
+    MMRAnalysis,
+    MMRSeries,
+    ResonanceKind,
+    ResonanceSpec,
+    SlowOrigin,
+    in_plane,
+    plane_of,
+)
 from resonances.resonance.analysis.mmr.sampling import body_varpi_slow_unwrap
 from resonances.resonance.analysis.mmr.preprocess import coorbital_planet
 from resonances.resonance.analysis.mmr.owner import FLAG_CATALOGUE, wrapped_angle as owner_wrapped_angle
@@ -1043,10 +1052,12 @@ def _style_axis(ax, letter: str, ylabel: str, layout: VerdictFigureLayout):
 def wave_labels(geometry) -> Dict[int, str]:
     """episode id -> the label after '#id' of an accepted run that is no episode of the angle (`Geometry.forced_waves`):
     ' wave' for a forced wave of another argument (F6), ' forced (strength)' for a run of a 5s row (B2), ' ripple' for
-    an unconfirmed ripple (B6b)."""
+    an unconfirmed ripple (B6b), ' ripple 2J−5S' for a ripple of a planetary inequality (F6g, its argument)."""
     out = {}
     for wave in getattr(geometry, 'forced_waves', ()) or ():
-        if getattr(wave, 'ripple', False):
+        if wave.inequality:  # F6g: ' ripple 2J−5S'
+            out[wave.episode_id] = f' ripple {PLANET_INEQUALITIES[wave.inequality][1]}'
+        elif getattr(wave, 'ripple', False):
             out[wave.episode_id] = RIPPLE_LABEL
         elif getattr(wave, 'by_strength', False):
             out[wave.episode_id] = STRENGTH_WAVE_LABEL
@@ -1530,15 +1541,20 @@ def draw_wrapped_panel(ax, frame: _Frame, layout: VerdictFigureLayout):
     if frame.centre is not None and cycle_px >= CYCLE_MIN_PX:
         centre = _break_jumps(np.degrees(_wrap_window(frame.centre, low)), 180)
         _line(ax, frame.times(frame.centre_t), centre, unwrapped=frame.centre, color=CENTRE, lw=0.9, zorder=4)
+    labels = []  # the overlaid angle's name at the right, as on (j)
     for line in frame.centre_lines:  # the accepted subresonance or owner: its own angle at the cutoff, under sigma_f
         if line.angle_wrapped is None or len(line.angle_wrapped) != len(frame.t):
             continue
         colour, style = (SUBRESONANCE, '-.') if line.role == 'subresonance' else (OWNER, '--')
         smooth = _filtered_angle(frame, line.angle_wrapped)
         overlay = _break_jumps(np.degrees(_wrap_window(smooth, low)), 180)
-        _line(ax, frame.x, overlay, unwrapped=smooth, color=colour, ls=style, lw=0.8, alpha=0.5, zorder=2)  # key: (j), legend
+        _line(ax, frame.x, overlay, unwrapped=smooth, color=colour, ls=style, lw=0.8, alpha=0.5, zorder=2)
+        finite = overlay[np.isfinite(overlay)]
+        if len(finite):
+            labels.append((float(finite[-1]), line.key, colour))
     base = np.degrees(low)
     ax.set_ylim(base, base + 360)
+    _right_labels(ax, labels, layout.font_note_pt)
     _style_axis(ax, 'b', 'σ, °', layout)
     ticks = _right_angles(base, inner=True)
     edge = 360 * layout.tick_margin
@@ -2518,7 +2534,7 @@ def planar_members(spec: ResonanceSpec) -> List[ResonanceSpec]:
     """The other members of the catalog angle's multiplet that differ from it in the varpi coefficients only: the
     same lambda part and the same node coefficients, the eccentricity coefficients (body and the angle's planets) of
     one sign summing to the same total (d'Alembert holds since the nodes are kept). For a nodal angle
-    (`10E-17+0+5[N+2,NE+0]`) the members keep its nodes. None for a retrograde angle or one without eccentricity
+    (`10E-17+0+5+0+2`) the members keep its nodes. None for a retrograde angle or one without eccentricity
     terms."""
     from resonances.resonance.analysis.mmr.subresonances import member_spec
 
@@ -2542,7 +2558,9 @@ def planar_members(spec: ResonanceSpec) -> List[ResonanceSpec]:
 
 def varpi_offset(spec: ResonanceSpec, member: ResonanceSpec) -> Optional[Tuple[int, Tuple[int, ...]]]:
     """Delta_s = sigma_member - sigma0 as (coefficient of the body's varpi, of each planet's varpi); None when the
-    lambda or node parts differ (a nodal member lives in another frame and is not drawn)."""
+    lambda or node parts differ: the line is c0 + smooth(Delta_s) of the varpi only, and a member with other node
+    coefficients needs the nodes and sigma0's change of plane (`subresonances.slow_offset`), not drawn as a line
+    here (its accepted row has a figure of its own)."""
     same_lambda = member.planets == spec.planets and member.planet_coefficients == spec.planet_coefficients
     same_nodes = member.body_node_coefficient == spec.body_node_coefficient and all(
         member.planet_node_coefficient(i) == spec.planet_node_coefficient(i) for i in range(len(spec.planets))
@@ -2556,6 +2574,7 @@ def varpi_offset(spec: ResonanceSpec, member: ResonanceSpec) -> Optional[Tuple[i
 def spec_angle(spec: ResonanceSpec, series: MMRSeries) -> Optional[np.ndarray]:
     """The angle of `spec` mod 2 pi from the saved longitudes of the body and the planets; None if any is missing
     (or for a retrograde angle, whose body longitudes are in another convention)."""
+    series = in_plane(series, plane_of(spec))  # a nodal angle from the invariable plane (models.in_plane)
     planets = [series.planets.get(name) for name in spec.planets]
     if spec.retrograde or series.mean_longitude is None or any(p is None or p.mean_longitude is None for p in planets):
         return None
@@ -3590,7 +3609,7 @@ def draw_combined(
         layout = panels_layout(layout)
     elif resolved['combined']['numbers'] != NumbersMode.ALL:
         # the column is measured before the figure exists: the figure grows down when it needs (decision D8)
-        layout, prepared = prepare_column(analysis, (summary, numbers, episodes, constants), layout, settings)
+        layout, prepared = prepare_column(analysis, (summary, numbers, episodes, constants), layout, settings, series)
     fig = plt.figure(figsize=layout.size, dpi=layout.dpi)
     if not panels:
         draw_header(fig, analysis, layout, series, stamp, header_role(analysis, (summary, numbers, episodes), settings))
@@ -3622,15 +3641,15 @@ def draw_combined(
     return fig
 
 
-def prepare_column(analysis: MMRAnalysis, rows, layout: VerdictFigureLayout = LAYOUT_V1, settings=None):
+def prepare_column(analysis: MMRAnalysis, rows, layout: VerdictFigureLayout = LAYOUT_V1, settings=None, series=None):
     """The explained right column before the figure is made: (the layout to build the figure on, the
     `verdict_column_draw.Prepared` column). The layout is `layout` grown down by what the column needs, capped at
     `style.COLUMN_MAX_GROWTH_IN` (`verdict_column_draw.prepare`, decision D8); the left panels keep their geometry at
-    the top."""
+    the top. With `series`, F's well test is drawn in Evidence (`verdict_column_mmr.with_well_diagram`)."""
     from resonances.plotting.verdict_column_draw import prepare
     from resonances.plotting.verdict_column_mmr import figure_column
 
-    return prepare(figure_column(analysis, rows, settings), layout)
+    return prepare(figure_column(analysis, rows, settings, series), layout)
 
 
 def draw_right_column(fig, analysis: MMRAnalysis, rows, layout: VerdictFigureLayout, options=None, prepared=None) -> Dict[str, Any]:

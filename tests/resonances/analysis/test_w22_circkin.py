@@ -228,7 +228,7 @@ def _centre_geometry(max_pass_rev, net_rev):
     centre = SimpleNamespace(
         max_pass_rad=max_pass_rev * TWO_PI, net_rev=net_rev, turns=turns, window_yr=1000.0, range_rad=abs(net_rev) * TWO_PI
     )
-    return SimpleNamespace(centre=centre, drift_fraction=0.9, window=(0.0, 200000.0), turning_points=[])
+    return SimpleNamespace(centre=centre, drift_fraction=0.9, window=(0.0, 200000.0), turning_points=[], well_residences=None)
 
 
 SAMPLING = make_sampling(verdict=StepVerdict.RESOLVED, alias_numpy_differs=False)
@@ -279,7 +279,11 @@ def test_37908_circulation_without_a_force_law_reaches_high():
 
 @pytest.mark.benchmark
 def test_16017_kinematic_episode_reaches_high():
-    verdict = _verdict('mmr2__16017__7S-1+0-6').verdict
+    from resonances.resonance.analysis.mmr.analyse import analyse_mmr
+
+    _verdict('mmr2__16017__7S-1+0-6')  # skips without the data
+    # with P3 (v1.1.0 round 3b): the moving well is not adiabatic over these runs (eps up to 97), so they stay
+    verdict = analyse_mmr(io.load_series('mmr2__16017__7S-1+0-6'), S).verdict
     assert (str(verdict.status), str(verdict.reason), str(verdict.confidence)) == ('non_resonant', 'kinematic_libration', 'high')
     assert str(verdict.margins['L3'].margin) == 'not_applicable' and str(verdict.margins['F'].margin) == 'full'
 

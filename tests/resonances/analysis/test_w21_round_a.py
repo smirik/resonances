@@ -159,7 +159,9 @@ def test_a_step_that_folds_nothing_has_no_fold_free_step():
 # the dry-run's walk (`dry_run.fold_free_step`, cross-checked on these rows) after it
 BENCHMARK = [
     ('mmr2__2001_SS287__2J-1+0-1', 'resonant', 'medium', 'high', 2.5),
-    ('mmr2__1999_GL4__1V-5+0+4', 'transient', 'medium', 'high', 0.25),
+    # Jacobi records (2026-11-28): 1999 GL4 and 1221 left their heliocentric trajectories (4.1 and 6.4 kyr) and swapped
+    # roles: 1221 is held by the aliasing cap alone (fold-free step 0.5 yr), 1999 GL4 has the second cap (below)
+    ('mmr2__1221__3E-8+0+5', 'transient', 'medium', 'high', 0.5),
     ('mmr2__2002_XB__5V-7+0+2', 'resonant', 'medium', 'high', 0.25),
 ]
 
@@ -178,27 +180,29 @@ def test_benchmark_rows_held_by_the_cap(example, status, confidence, raw, step):
 
 @pytest.mark.benchmark
 def test_benchmark_alias_resample_keeps_its_own_step():
-    """1864 51M-50: invalid/alias resample at 0.2 yr (the alias bounds); its fold-free step 0.5 yr is reported only."""
+    """1864 51M-50: invalid/alias resample at the alias bounds' step (0.2 yr on the heliocentric record, 0.1 yr on the
+    Jacobi one, which left that trajectory at 12.7 kyr); its fold-free step 0.5 yr is reported only."""
     example = 'mmr2__1864__51M-50+0-1'
     if not io.example_path(example).exists():
         pytest.skip('benchmark data not available')
     result = analyse_mmr(io.load_series(example), S)
     v = result.verdict
-    assert (str(v.status), str(v.reason), v.action, v.resample_step_yr) == ('invalid', 'alias', Action.RESAMPLE, 0.2)
+    assert (str(v.status), str(v.reason), v.action, v.resample_step_yr) == ('invalid', 'alias', Action.RESAMPLE, 0.1)
     assert result.sampling.fold_free_step_yr == 0.5
 
 
 @pytest.mark.benchmark
 def test_benchmark_row_with_a_second_cap_keeps_the_spot_check():
-    """1221 3E-8: transient_unexplained holds the level at medium too, so the rerun would not raise it."""
-    example = 'mmr2__1221__3E-8+0+5'
+    """1999 GL4 1V-5 (1221 3E-8 until its Jacobi record, 2026-11-28, left the old trajectory): transient_unexplained
+    holds the level at medium too, so the rerun would not raise it."""
+    example = 'mmr2__1999_GL4__1V-5+0+4'
     if not io.example_path(example).exists():
         pytest.skip('benchmark data not available')
     result = tree_and_final(io.load_series(example), S)[0]  # the W28 tree's caps and action (W34)
     v = result.verdict
     assert set(v.caps) == {CAP, 'transient_unexplained'} and str(v.confidence) == 'medium'
     assert (v.action, v.resample_step_yr) == (Action.SPOT_CHECK, None)
-    assert result.sampling.fold_free_step_yr == 0.5
+    assert result.sampling.fold_free_step_yr == 0.25
 
 
 # --------------------------------------------------------------------------------------------- 5. the figure text
@@ -602,7 +606,8 @@ def test_d_va14_60kyr_measures_the_onset_of_the_group():
     assert (str(verdict.status), str(verdict.angle_status), str(verdict.reason)) == ('uncertain', 'episodic', 'origin_unknown')
     assert analysis.decisive_episode_id == 5 and episode.onset_group_ids == (4,)
     assert _gap_degrees(analysis, 4, 5) < 360.0
-    assert (episode.onset_before_t0_yr, episode.onset_before_t1_yr) == pytest.approx((36675.0, 40115.0), abs=1.0)
+    # Jacobi record (2026-11-28, same trajectory): 36687-40117 yr (36675-40115 on the heliocentric record)
+    assert (episode.onset_before_t0_yr, episode.onset_before_t1_yr) == pytest.approx((36687.0, 40117.0), abs=1.0)
     ratio = episode.a_band_std_before_au / episode.a_band_std_in_au
     assert ratio == pytest.approx(0.73, abs=0.01)  # 1.028 before W21 D; the reviews' #4+#5: 0.73, 0.725
     assert ratio >= S.mmr_o1_ratio_fail  # still a fail: the row stays uncertain, never non_resonant
@@ -613,7 +618,9 @@ def test_d_va14_60kyr_measures_the_onset_of_the_group():
     'example, earlier, expected, onset, short, ratio',
     [
         ('mmr3__17445__5J-2S-2+0+0-1', 2, ('transient', 'episodic', 'high'), False, rsp.ONSET_EPISODE, math.nan),
-        ('mmr2__1863__7J-2+0-5', 0, ('transient', 'episodic', 'medium'), False, '', 0.456),
+        # Jacobi record (2026-11-28): it left the heliocentric trajectory at 7.4 kyr, before the deciding episode
+        # (7.7-8.5 kyr); the same reading, the background ratio 0.241 (0.456 on the old trajectory)
+        ('mmr2__1863__7J-2+0-5', 0, ('transient', 'episodic', 'medium'), False, '', 0.241),
     ],
 )
 def test_d_an_earlier_episode_with_a_circulation_cuts_the_background(example, earlier, expected, onset, short, ratio):
@@ -637,8 +644,8 @@ def test_d_an_earlier_episode_with_a_circulation_cuts_the_background(example, ea
 # 285637 3M+7J-6 (2 Myr) non_resonant/high, 1999 UQ 7E+2M-9 non_resonant/certain. By hand (confidence.apply_caps):
 # raw high or certain with the cap short_period_aliased alone -> medium, without it -> the raw level. kinematic_drift
 # keeps the cap; so does a circulation whose accepted run F6 removed as a forced wave (1036 9J-2S-3 at 5 yr: one wave,
-# its identity |slope/c - 1| = 0.73 fails, and the identity reads a, which the folded lines spoil): raw certain -> medium,
-# the cap binds, so the action is resample at its fold-free step (2 yr).
+# its identity |slope/c - 1| = 0.73 fails, and the identity reads a, which the folded lines spoil): raw certain (high on
+# its Jacobi record, 2026-11-28) -> medium, the cap binds, so the action is resample at its fold-free step (2 yr).
 
 Q1D = [
     # example, (status, angle, reason, raw, confidence) with the exemption, its fold-free step
@@ -684,7 +691,8 @@ def test_q1d_a_forced_wave_circulation_keeps_the_cap():
     result = _q1d('mmr3__1036__9J-2S-3+0+0-4')
     v = result.verdict
     assert len(result.geometry.forced_waves) == 1
-    assert _word(v) == ('non_resonant', 'episodic', 'circulation', 'certain', 'medium') and list(v.caps) == [CAP]
+    # Jacobi record (2026-11-28; it left the heliocentric trajectory): raw high (certain on the old one), the cap binds
+    assert _word(v) == ('non_resonant', 'episodic', 'circulation', 'high', 'medium') and list(v.caps) == [CAP]
     assert (v.action, v.resample_step_yr) == (Action.RESAMPLE, 2.0)
 
 

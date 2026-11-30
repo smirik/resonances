@@ -154,13 +154,19 @@ SOURCE_PENDULUM, SOURCE_AVERAGED_POTENTIAL = 'pendulum', 'averaged_potential'
 
 
 def _run_of_turning_points(geometry: Geometry) -> Tuple[np.ndarray, dict]:
-    """(run index of each turning point of the window, -1 where no run holds it; {run index: accepted episode})."""
+    """(run index of each turning point of the window, -1 where no run holds it; {run index: accepted episode}).
+
+    An episode lifted from the moving well (P3, `Episode.well_residence`) is no episode of the energy: its cycles were
+    admitted by the moving well's own loop test, and pooling them into V_E would let a lift lower the level of a row
+    sigma's own episode decides (round 3c, 279600 7J-3: R0 measurable only with the lifted cycle, failing on it; Codex
+    and an independent review split, the reviewer's reading kept: a failure only the lift brings counts against the
+    lift, not against sigma's episode). Its cycles are read as diagnostic, as before the lift."""
     times = np.asarray(geometry.turning_points.times_yr, float)
     owner = np.full(len(times), -1, dtype=int)
     accepted = {}
     for number, run in enumerate(geometry.runs):
         owner[np.isin(times, np.asarray(run.tp_times_yr, float))] = number
-        accepted[number] = bool(run.accepted and not run.before_last_jump)
+        accepted[number] = bool(run.accepted and not run.before_last_jump and run.well_residence is None)
     return owner, accepted
 
 

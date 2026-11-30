@@ -83,7 +83,10 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   no status or level reads them): `level_inputs` (`PolicyResult.level_inputs`, `pol_level_inputs`: each input with
   its ceiling; the level is their lowest, tested against `level`/`_final_level` on grids; never change `level` to fit
   it), `pol_decided_by` (`decided_by`: 'tree' or the handler's `DECIDED_*`, `;not_upheld:<leaf>`), `pol_objection_check`
-  (`OBJECTION_*`, non-empty iff V is ambiguous: `_mmr_veto_reading` names what it reads). A word the policy changes
+  (`OBJECTION_*`, non-empty iff V is ambiguous: `_mmr_veto_reading` names what it reads). P2 (v1.1.0 2026-11-27,
+  `swings_outside_well`, flag `outside_well`): on an objection leaf whose tree said uncertain, a failed direct F with
+  no swing of the decisive episode in the theory's well (n_consistent 0, every half-swing < pi) keeps uncertain, the
+  episodes candidates (Codex: no veto, an untested stretch or a non-adiabatic well may still hold one; 500732 11J-5). A word the policy changes
   clears the tree's `angle_subtype` (`_write`).
   The G2a guard (`_analyse_mmr_record`) still chooses between cut and whole on the raw v2 (status, confidence).
 - `confidence` (the W28 tree's level, in `v2_verdict`; the policy overrides it): the level from margins and caps; `certain` is shown. certain needs every applicable margin full; high
@@ -135,7 +138,9 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   keep the mean centre (not measured there). A run whose centre moves is cut at a centre step or a stall of the slow centre (regime cuts).
   W28 B1, two joins (episode boundaries only, no status): rule q (`_frame_join`, `LIBRATION_FRAME_JOIN`) joins runs
   broken by a half-cycle over the top in σ that stays below π in ψ (track valid, joined run accepted; a slow
-  `_split_regular` piece holding the join is classified in ψ too); rule s (`_stall_join`, `LIBRATION_STALL_JOIN`)
+  `_split_regular` piece holding the join is classified in ψ too; P1, v1.1.0 2026-11-27: a run holding such a
+  half-swing has no band in σ, `_classify_run`'s `over_top`, so it is judged in ψ only: 511724 8J-3 resonant/low ->
+  transient/low); rule s (`_stall_join`, `LIBRATION_STALL_JOIN`)
   joins a stall cut's leftover that has a cycle of the stall's period (`_same_period`: any cycle with two leftover
   TPs, not the median, since ripple adds TPs: 385266) and is accepted with it. Both fire into
   `Geometry.rules_fired` through the `fired` collector of `_find_episodes`. W28 C16 (q-5 i), rule `regime_cut_mark`
@@ -160,7 +165,7 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   beside it moves ≥ A_max in as long as the episode while inside it keeps ≥ `SECULAR_STALL_RATE_RATIO` of that rate
   (a stall, not a capture). An arm the record cuts below `SECULAR_STALL_ARM_MIN_FRACTION` of the span is not read. Applied at every scale
   (`analyse._set_slow_waves`), edges re-read (`refresh_edges`). The "moves ≥ A_max beside" condition is what keeps the
-  pieces of one libration (F2 off) from reading as stalls. Not on ZLK (591986/162474 would be hit). The centre scale
+  pieces of one libration (F2 off) from reading as stalls. A swing near a full turn is no stall test (F4t, `SECULAR_NEAR_TURN_SWING`, added and removed 2026-11-28: a 174° pendulum swing is below its separatrix; 165548 s-g5+g6-s6 stays transient at stall rate 0.498). The centre scale
   of a secular angle tries the centre-turns window (MMR G2c second scale) after W_c (`SECULAR_CENTRE_TURNS_SCALE`).
 - MMR 1:1 only, rule `coorbital_edge_turn` (W28 C4, `_edge_raw_turns`, model `FilteredAngle.edge_turn` =
   `mmr.coorbital_geometry.CoorbitalEdgeTurn`, wired in `mmr.analyse._measure`): a reversal of the raw angle averaged
@@ -213,7 +218,12 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   2-TP half-swings of another MMR between passages with their one-harmonic law (`HalfLibration`,
   `geo_half_libration_read`; needs a finite `identity_coefficient`, so secular/ZLK never get one).
   `short_runs(runs, coorbital)` adds over_the_top 2-TP 1:1 runs whose half-swings cross at most one of 0 and pi
-  (`crosses_planet_and_l3`).
+  (`crosses_planet_and_l3`), and every run of sigma P3 rejected `barrier_crossed` (the author 2026-11-29: the well
+  objects, it never erases a sigma-level episode; a candidate counts nothing, 755731 11J-5).
+  `mmr.decide.near_episode_runs` judges each short run on its own (period floor, centre turn): every one that passes
+  is a candidate (`mmr.decide.near_episode_runs`). Two caps read them: near_episode (`near_episode_tp`, the runs short
+  of turning points) and well_crossed_run (`well_crossed_tp`, the barrier_crossed runs, which have the TPs of an episode:
+  the angle and the well disagree; 652664 1M-3, 755731 11J-5); 755731: candidates 1;2;3.
 - MMR only, W28 C14 (rule `end_arc_extend`, `MMR_RECORD_EDGE_STRETCH`): `edge_stretches` (end of `finish_geometry`)
   stores `Geometry.edge_stretches` (`EdgeStretch`, one per window edge, the start mirrored in time): the edge pass of
   σ_f from the slow centre's nearest turn, `slowdown` (≥ 1 revolution, then `duration_yr` without another, against the
@@ -222,9 +232,49 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   revolutions are found by bisection on the running maximum; an argmax per revolution was O(N × revolutions) and
   took 100–260 s on circulating high-order rows (27103 14M+27, 18118 29M+49; FIX-perf 2026-11-01).
 - Episodes without circulation between them cover the record together (`regime_change`, `covering_union`): 1:1 rule
-  G2, any other MMR G2u; every gap bounded: each σ_f sample inside a neighbour's own band c ± A_max or the band carried
+  G2, any other MMR G2u; nothing goes round over the chain: its TP and averaged-angle ranges < 2pi in sigma, or else
+  in psi = sigma - c(t) of the theory's moving well when the chain's cycle centres follow it (`span_ranges_in_well`,
+  `Geometry.well_model`, rule `union_span_in_well`, v1.1.0 2026-11-27: the range holds 2A plus the centre's travel;
+  244504 8J-3 50 kyr 416 -> 249 deg, transient -> resonant); every gap bounded: each σ_f sample inside a neighbour's own band c ± A_max or the band carried
   linearly between their facing centres (± max A_max), up to `LIBRATION_UNION_BAND_MARGIN_DEG` (`gap_band_overshoot`;
   never the low-pass centre track, which follows a slow excursion; the carried band alone splits 524522 1V-1), whatever the gap's length (A7, cancels D1b); edges reached within a period, or by a bounded continuation (`bounded_continuation`, 2026-11-21: σ_f from the outer episode's edge TP to the window's edge inside that episode's band, no turn, no observed exit, no longer than one cycle at the episode's slowest pace (twice its longest TP step: an unfinished swing, not a stall; 2003 TG2 stalls 12.6 P), trim <= 1 P; 709123 2J-1 20 kyr). Lone episodes (`covers_edges`) do not use it: the 1-kyr co-orbitals with 1.0-1.7 P edge gaps, labelled transient, were not measured.
+- P3, residences in the moving well (`residence.py`, rule `well_residence`, `MMR_WELL_RESIDENCES`; v1.1.0 2026-11-27,
+  Codex's design review; docs/physics/geometry.md#residences-in-the-moving-well): a two-body non-1:1 prograde angle
+  (`FilteredAngle.record_well` = `mmr.centre_track.WellAlongRecord`) gets the tracked minimum c(t) continued by basin
+  containment (a saddle merger ends the branch, never a silent descent) and the outer barrier = the global maximum;
+  residences between valid crossings (an invalid-well crossing is merged); cycles of psi's own TPs: holds (period law
+  `SEPARATRIX_PERIOD_TOL`, a swing within sqrt(x), eps_c/eps_w <= `MMR_WELL_ADIABATIC_EPS`, member overlap S >=
+  `MMR_WELL_MEMBER_OVERLAP_MIN`), contradicted (period or a off by more than sqrt(x)), weak (untestable, A >= 45 deg),
+  small (untestable, A < 45 deg). Spans of holding cycles not cut by an untested or contradicted one are LIFTED where
+  no accepted sigma run overlaps them and psi's centre over the run of psi holding the piece (cut by untested cycles
+  only) passes sigma's own centre test (`psi_centre_holds` -> `geometry.centre_holds`: bands overlap or modulated;
+  2026-11-30, the slow tests w18 reversed track and w9 catalogue row: cycles held while the centre ran; testing the
+  piece alone kept w9's 2-3-cycle pieces; `res_centre_moved`), or, in a residence never left (no crossing at either
+  side), whose psi centre turns back at least once (author 2026-11-30, 435092 1M-2+0+1: the outer barrier never
+  crossed in 50 kyr, the centre modulated at the ~36-kyr e-cycle, two returns where the count needs three; a centre
+  drifting one way inside the cell stays refused) (`residence.apply`, from `geometry._moving_well_residences` in `_measure`; replacing sigma's
+  episodes too moved ~70 benchmark checks of stationary records: AS27's spans split at small untested cycles); an
+  accepted sigma run a valid crossing passes, no holding span over it -> `barrier_crossed`. Fix 2 (a moving-centre run
+  tested whole in psi before the split) was removed on 2026-11-29 (`dev/rejected.md`). Lifts are LOCAL
+  (the pieces of a span outside accepted sigma runs: 150539's 0.4-14.4 kyr) and on the CATALOGUE row only (a member row
+  would hand rule C the composite libration: 642537), on the MAIN pass only (`analyse._measure(catalogue_row=...)`: not
+  at the G2c centre scale, whose coarse angle drops `record_well`, nor in inner passes), and need
+  `MMR_WELL_LIFT_SIGMA_TURNS` sigma TPs inside the piece (round 3b: 511724's psi loop over a monotonic sigma 17-22 kyr
+  was a lifted circulation); a main pass whose librating episodes are all lifts still runs G2c
+  (`analyse._lifted_only`: the author's 182223 E40, a lift must never replace a sigma or G2c reading). Round 3c: the
+  energy (V_E, R0, zone classes) reads a lifted episode's cycles as diagnostic (`zone._run_of_turning_points`): a lift
+  cannot lower a sigma-decided level (279600 low -> medium; Codex said may lower, an independent review may not). Rejection
+  (`_passes_over`) needs the model over the whole run (`_adiabatic_over`: valid at every node, eps_c/eps_w <= eps in
+  every one-period window; 755047, 16017, 500732 had eps up to 3-97) and one-way cells at sigma's TPs (a swing about
+  the barrier, 482824, or over it and back, 33128, rejects nothing); G4w ignores
+  `not_measured` loops and residences over an invalid well (29M+50, 258640 went uncertain). Their TPs are sigma's when sigma's reach the span's ends (the checks after
+  the geometry read sigma TPs: R0's kinetic c_dot^2/2), else psi's; N = the holding psi cycles (`certified_cycles`).
+  `mmr.decide._g4w` (G4w): no episode and the barrier never crossed -> insufficient_time/arc; weak-only residence ->
+  few_cycles; terminal capture (`residence.terminal_capture`, flag; its first half-swing must go through the well's
+  minimum, `_swings_through_bottom`: w9's swing about the barrier after its last crossing is none) -> arc, extend. Columns `res_*`. Traps: psi wiggles
+  of 15 deg on a stall (598244) made a weak residence until the 45-deg floor; with sigma TPs that do not reach the span
+  (462672 0-15 kyr, psi librates without sigma TPs) the episode started late; the subresonance scan's choice depends on
+  these episodes' windows (462672's nodal member).
 - The unfinished arc (`policy.unfinished_arc`, 2026-11-21): an uncertain row from `_insufficient` whose σ_f (and the averaged raw angle) spans < 2π over the whole window gets the window as a candidate span, tag `arc`; read after the end witness, it never hides a circulation and counts nothing (523683 2U-9 50 kyr).
 - After any cut (a jump of a or an action step) the record's entry is read on its first run (`Geometry.record_entry`,
   columns `record_entry_*`, flag `entry_suspected`; `Geometry.entry_suspected()` covers both).

@@ -46,7 +46,7 @@ EXPECTED_LABELS = [
         'non_resonant',
         'certain',
         'circulation',
-        'author:2026-11-02 (review w28: agrees with the run verdict non_resonant/certain/circulation; comment: clean circulation)',
+        'author:2026-11-02 (review w28: agrees with the run verdict non_resonant/certain/circulation)',
     ],
     [
         'zlk__10563__LK',
@@ -55,6 +55,10 @@ EXPECTED_LABELS = [
         'episodic',  # not given: the run's value is kept
         'author:2026-11-02 (review w28: corrects the run verdict uncertain//episodic to transient/medium/episodic)',
     ],
+]
+EXPECTED_COMMENTS = [
+    ['review w28 2026-11-02', 'example_id', 'coorbital__2002_PN__1E-1+0+0', 'comment', 'see the tadpole'],
+    ['review w28 2026-11-02', 'example_id', 'mmr3__2003_UG22__10E-17+0+7', 'comment', 'clean circulation'],
 ]
 EXPECTED_CASE = [
     'R1',
@@ -86,7 +90,8 @@ def run(files, export, *extra):
     path = files / 'verdicts.json'
     path.write_text(json.dumps(export))
     argv = [str(path), '--review', 'w28', '--review-csv', str(files / 'review-w28.csv'), '--labels', str(files / 'labels.csv')]
-    argv += ['--cases', str(files / 'cases.csv'), '--gate-cases', str(files / 'gate.csv'), '--date', '2026-11-02', *extra]
+    argv += ['--cases', str(files / 'cases.csv'), '--gate-cases', str(files / 'gate.csv'), '--date', '2026-11-02']
+    argv += ['--comments', str(files / 'comments.csv'), *extra]
     return irv.main(argv)
 
 
@@ -103,6 +108,8 @@ def test_export_gives_exactly_the_expected_rows(files, capsys):
     assert labels[2:] == EXPECTED_LABELS
     cases = rows(files / 'cases.csv')
     assert cases == [irv.CASE_COLUMNS, EXPECTED_CASE]
+    assert rows(files / 'comments.csv') == [irv.COMMENT_COLUMNS, *EXPECTED_COMMENTS]  # his words: the local file only
+    assert not any('clean circulation' in cell for row in labels for cell in row)
     out = capsys.readouterr().out
     assert '3 label rows, 1 proposed episode cases' in out
     assert '+mmr2__12218__4M-7+0+3,resonant,high,libration,' in out  # the diff
@@ -120,10 +127,12 @@ def test_dry_run_prints_the_diff_and_writes_nothing(files, capsys):
 def test_second_run_adds_nothing(files, capsys):
     assert run(files, EXPORT, '--write') == 0
     labels, cases = (files / 'labels.csv').read_text(), (files / 'cases.csv').read_text()
+    comments = (files / 'comments.csv').read_text()
     capsys.readouterr()
     assert run(files, EXPORT, '--write') == 0
     assert (files / 'labels.csv').read_text() == labels
     assert (files / 'cases.csv').read_text() == cases
+    assert (files / 'comments.csv').read_text() == comments
     out = capsys.readouterr().out
     assert '0 label rows, 0 proposed episode cases' in out
     assert 'label row already in the file' in out and 'episode case already proposed' in out

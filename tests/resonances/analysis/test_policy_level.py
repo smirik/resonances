@@ -2,7 +2,7 @@
 
 Every expected level is read off the table of the spec (§6) by hand for the defaults CONFIDENCE_MEDIUM_CYCLES = 1.5,
 CONFIDENCE_HIGH_CYCLES = 2, CONFIDENCE_CERTAIN_CYCLES = 3 and CONFIDENCE_CERTAIN_CORE_CYCLES = 3 (W31: the Codex
-review's common ladder, the author's 'даже 3-5 циклов достаточно для certain'); every N is counted by hand from the
+review's common ladder, the author: even 3-5 cycles are enough for certain); every N is counted by hand from the
 turning points and the edge gaps."""
 
 import itertools

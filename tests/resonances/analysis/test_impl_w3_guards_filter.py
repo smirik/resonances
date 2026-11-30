@@ -233,7 +233,8 @@ def test_1221_is_sensitive_and_loses_its_shape_margins():
     # P_c = 150 yr / 2 = 75 yr at the 5-yr step. Before W18: 70 TPs against 64 at 150 yr and an episode at 315-505 yr
     # only at P_c (sensitive: episodes). Without the libration's own image in the threshold (1.99 deg instead of 5.31)
     # all 92 TPs form one run that circulates (centre_moves; the author: circulation), 72 at 2 P_c: 20 > max(2, 0.1 x 92)
-    assert numbers['flt_cutoff_yr'] == 75.0 and (numbers['flt_x1_n_tp'], numbers['flt_x2_n_tp']) == (92, 72)
+    # Jacobi record (2026-11-28): it left that trajectory at 6.4 kyr; 137 TPs, 119 at 2 P_c: 18 > max(2, 0.1 x 137)
+    assert numbers['flt_cutoff_yr'] == 75.0 and (numbers['flt_x1_n_tp'], numbers['flt_x2_n_tp']) == (137, 119)
     assert numbers['flt_filter_sensitive'] is True and 'turning_points' in numbers['flt_sensitive_quantities']
     assert str(Flag.FILTER_SENSITIVE) in verdict.flags and verdict.checks['check_mmr_filter'] == CheckValue.NOT_MEASURED
     for margin_id in ('L5', 'L6'):  # were full (sol); no episode now: not there at all

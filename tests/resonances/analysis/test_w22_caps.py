@@ -201,7 +201,9 @@ def test_o1_still_applies_without_an_owner_libration():
     [
         ('mmr3__24820__3J-1S-1+0+0-1', SCALE_ONLY),  # R-F, F 1.67
         ('coorbital__2024_WJ__1E-1+0+0', ONE_CYCLE),  # R-WJ
-        ('mmr3__1997_GK3__3M+5S-3+0+0-5', None),  # R-O1-OWNER: no onset_failed
+        # 1997 GK3 3M+5S-3 (R-O1-OWNER: no onset_failed, O1 not applicable) left on 2026-11-28: its Jacobi record left
+        # the heliocentric trajectory at 16.0 kyr and drifts with no episode, so O1 is not read at all (the author's
+        # label non_resonant/medium/drift on the new record)
     ],
 )
 def test_benchmark_records_reach_the_authors_medium(example, cap):
@@ -211,10 +213,5 @@ def test_benchmark_records_reach_the_authors_medium(example, cap):
     tree, final = tree_and_final(io.load_series(example), S)
     verdict = tree.verdict
     assert str(verdict.confidence) == 'medium'  # the author's label of 2026-10-24
-    assert final.verdict.caps == [] and (cap is None or cap in final.verdict.flags)
-    if cap is not None:
-        assert cap in verdict.caps and GEOMETRY_ONLY not in verdict.caps
-    else:
-        assert str(verdict.origin_detail) == 'owner_libration'
-        assert str(conf.Cap.ONSET_FAILED) not in verdict.caps
-        assert str(verdict.margins['O1'].margin) == 'not_applicable'
+    assert final.verdict.caps == [] and cap in final.verdict.flags
+    assert cap in verdict.caps and GEOMETRY_ONLY not in verdict.caps

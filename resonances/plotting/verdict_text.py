@@ -35,6 +35,7 @@ from fractions import Fraction
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from resonances.plotting.verdict_vocab import (
+    inequality_of,
     snake_words,
     CAP_MARGINS,
     CAP_PREFIX,
@@ -2501,8 +2502,10 @@ def _forced_wave_clause(f: MMRFacts) -> str:
     count = f.row.get('geo_n_forced_wave_episodes')
     if not finite(count) or float(count) < 1:
         return ''
-    line = f.row.get('geo_forced_wave_line')
+    line, route = f.row.get('geo_forced_wave_line'), str(f.row.get('geo_forced_wave_route', ''))
     why = f'on the forced line {line} with a failed identity' if isinstance(line, str) and line else 'σ_dot against c (a − a*)'
+    if inequality_of(route):  # F6g
+        why = f'at the period of {inequality_of(route)}, its identity not confirmed'
     return f'{plural(int(count), "run")} of P {fmt(f.row.get("geo_forced_wave_period_yr"))} yr {why}: a forced wave'
 
 
@@ -2957,9 +2960,14 @@ def residence_sides(row: Mapping[str, Any]) -> Tuple[bool, bool]:
 
 def forced_wave_source(f: MMRFacts) -> str:
     """'a forced wave from driver 3N-5+0+2' when the verdict names the circulating argument that drives a (A3a's role
-    driver; card g04-5 A: 385266, never 'capture'), 'a forced wave of another argument' otherwise."""
+    driver; card g04-5 A: 385266, never 'capture'), 'an unconfirmed ripple at the period of the great inequality 2J−5S'
+    (or another strong planetary inequality: the period names a candidate driver, it proves none) for F6g's route,
+    'a forced wave of another argument' otherwise."""
     if str(f.v.cause_role) == 'driver' and f.v.owner:
         return f'a forced wave from driver {f.v.owner}'
+    inequality = inequality_of(f.row.get('geo_forced_wave_route', ''))
+    if inequality:  # F6g
+        return f'an unconfirmed ripple at the period of {inequality}'
     return 'a forced wave of another argument'
 
 
@@ -3360,45 +3368,118 @@ def _t_obs_source(text: str) -> str:
     return text or 'the decisive run'
 
 
+def _small_swing_source(f: MMRFacts) -> str:
+    """Where T0 from the observed cycles (str_T_obs) comes from, in words: 'episode #2: observed P 3.02 kyr reduced to
+    a small swing' (`response.episode_physics`: the median over the cycles of P_i / F(A_i), F the pendulum's
+    lengthening at the cycle's amplitude, cycles below a half-turn only). P is printed when the source is the row's own
+    episode (ep_period_med_yr), so the key facts' P and this T0 read as one measurement."""
+    source = _t_obs_source(_text(f.row.get('str_T_obs_source')))
+    period = small_swing_cycle_period(f.row)
+    return f'{source}: observed P {period} reduced to a small swing' if period else f'{source}, reduced to a small swing'
+
+
+def small_swing_cycle_period(row: Mapping[str, Any]) -> str:
+    """The observed period P (ep_period_med_yr, as `years` prints it) of the cycles T0 (str_T_obs) was read from, when
+    they are the row's own episode's; '' otherwise."""
+    text = _text(row.get('str_T_obs_source'))
+    if text.startswith('episode:') and _same_id(text.split(':', 1)[1], row.get('ep_episode_id')) and finite(row.get('ep_period_med_yr')):
+        return years(row.get('ep_period_med_yr'))
+    return ''
+
+
+def _outside_well_text(f: MMRFacts, n: int) -> str:
+    """The failed well test of F (`strength.direct_theory`, reason centre_outside_well) in words."""
+    amplitude = ''
+    if finite(f.row.get('ep_half_amp_med_deg')):
+        amplitude = f'; half-amplitude {fmt(f.row.get("ep_half_amp_med_deg"))}°'
+        if finite(f.row.get('ep_half_amp_max_deg')):
+            amplitude += f', max {fmt(f.row.get("ep_half_amp_max_deg"))}°'
+    return (
+        f'σ’s swing librates in the theory’s well at 0 of {plural(n, "snapshot")}; F needs at least 1 (each nearest '
+        f'half-cycle passes the top of the averaged potential or misses the well’s center{amplitude})'
+    )
+
+
+def _own_period_text(f: MMRFacts, p: '_Printer', unread: bool) -> str:
+    """The 'own period' row of `_direct_rows`: small-swing T0 from the observed cycles against T0_th, with where the
+    theory was taken and the band the check allows on T0 (or which snapshots it reads)."""
+    strength, limit = f.a.strength, f.s.mmr_strength_check_ratio
+    harmonic = str(strength.method) == 'direct_harmonic'
+    n, consistent = int(strength.n_evaluations), int(strength.n_consistent)
+    window = f'{p.time("str_snap_t0_yr")}–{p.time("str_snap_t1_yr")}' if p.has('str_snap_t0_yr', 'str_snap_t1_yr') else ''
+    well = f', {consistent} of {n} in the well' if not harmonic else ''
+    e = f', ⟨e⟩ {p.span("str_e_snap_min", "str_e_snap_max")}' if p.has('str_e_snap_min', 'str_e_snap_max') else ''
+    # one unit for the pair compared (review #105: '1.39–1.4 kyr against 960 yr'): yr when any of them is below 1 kyr
+    values = [abs(p.value('str_P_lib_theory_min_kyr')) * KYR] + ([abs(p.value('str_T_obs_yr'))] if p.has('str_T_obs_yr') else [])
+    scale, unit = (1 / KYR, 'kyr') if min(values) >= KYR else (1.0, 'yr')
+    theory = f'T0_th {p.span("str_P_lib_theory_min_kyr", "str_P_lib_theory_max_kyr", KYR * scale, unit=f" {unit}")}'
+    where = f' ({window}: {plural(n, "snapshot")}{well}{e})' if window else ''
+    # the band the check allows, on T0: μ_req/μ_th = (T0_th/T0)² within [1/x, x] is T0 within T0_th ÷ or × √x
+    root = math.sqrt(limit)
+    allowed = (
+        f'; allowed T0 {fmt(abs(p.value("str_P_lib_theory_min_kyr")) * KYR * scale / root)}–'
+        f'{fmt(abs(p.value("str_P_lib_theory_max_kyr")) * KYR * scale * root)} {unit}'
+    )
+    if 0 < consistent < n and not harmonic:  # the theory range is over every snapshot, the check reads the consistent ones
+        allowed = f'; the check reads only the {consistent} of {n} snapshots whose swing lies in the well (strength below)'
+    elif unread:
+        allowed += ', not read'
+    p.show('str_T_obs_source', 'str_n_evaluations', 'str_n_consistent')
+    if not p.has('str_T_obs_yr'):
+        return theory + where + allowed
+    # W28 E11 (g10-7): str_T_obs is T0 = P/F(A) inferred from the observed cycles, not an observed period; the author
+    # 2026-11-27 (279600 7J-3): name the observed period it comes from, so the two numbers read as one
+    text = f'small-swing T0 {p.num("str_T_obs_yr", scale)} {unit} from the observed cycles against {theory}'
+    return text + f' ({_small_swing_source(f)}){where}{allowed}'
+
+
+def _strength_text(f: MMRFacts, p: '_Printer', unread: bool) -> str:
+    """The 'strength' row of `_direct_rows`: μ_req against μ_th and the ratio the check reads (the consistent
+    snapshots' when only some are in the well), in or out of the band."""
+    strength, limit, implausible = f.a.strength, f.s.mmr_strength_check_ratio, f.s.mmr_strength_implausible_ratio
+    harmonic = str(strength.method) == 'direct_harmonic'
+    n, consistent = int(strength.n_evaluations), int(strength.n_consistent)
+    partial = 0 < consistent < n and not harmonic and p.has('str_ratio_min', 'str_ratio_max')
+    low_col, high_col = ('str_ratio_min', 'str_ratio_max') if partial else ('str_ratio_all_min', 'str_ratio_all_max')
+    low, high = p.value(low_col), p.value(high_col)
+    inside = high >= 1 / limit and low <= limit
+    theory = 'μ_th = μ_P a 2|C| (planet mass × a × twice the term’s coefficient)' if harmonic else 'μ_th'
+    text = (
+        f'μ_req {p.num("str_mu_eff_req", form=sci)} against {theory} '
+        f'{p.span("str_mu_eff_theory_all_min", "str_mu_eff_theory_all_max", form=sci)}: '
+        f'μ_req/μ_th = (T0_th/T_obs)² = {p.span(low_col, high_col, form=sci)} '
+        f'{"lies inside" if low >= 1 / limit and high <= limit else "overlaps" if inside else "lies outside"} '
+        f'the band {fmt(1 / limit)}–{fmt(limit)}'
+    )
+    if partial:
+        text += f' (on the {consistent} of {n} snapshots in the well; over all {n}: {p.span("str_ratio_all_min", "str_ratio_all_max", form=sci)})'
+    if unread:
+        text += ' over every snapshot, not read'
+    elif low >= implausible:
+        text += f'; ≥ {fmt(implausible)} × is implausible'
+    p.show('str_ratio', 'str_ratio_min', 'str_ratio_max', 'str_implausible', 'str_mu_eff_theory_min', 'str_mu_eff_theory_max')
+    return text
+
+
 def _direct_rows(f: MMRFacts) -> List[PhysicsRow]:
     """Section A of a two-body angle (direct averaging or the resonant harmonic): period, strength, width, slow part,
     legality."""
     s, strength, p = f.s, f.a.strength, _Printer(f.row)
     rows = []
     icon = _check_icon(strength.check)
-    harmonic = str(strength.method) == 'direct_harmonic'
+    # F fails because no snapshot's observed swing librates in the theory's well (`strength.direct_theory`): the
+    # period and strength numbers are then over every snapshot and F does not read them (the author 2026-11-27 on
+    # 511724 8J-3: "both fall within the required values, but there are crosses"); the implausibility test (rule 5s)
+    # still reads that ratio (`strength.implausible`), so an implausible one keeps its cross
+    outside = str(strength.not_measured_reason) == 'centre_outside_well'
+    if outside:
+        rows.append(p.take('well', icon, 'in the well', _outside_well_text(f, int(strength.n_evaluations))))
+    unread = outside and not bool(strength.implausible)
+    read = '' if unread else icon  # the rows below: not read when outside
     if p.has('str_P_lib_theory_min_kyr', 'str_P_lib_theory_max_kyr'):
-        window = f'{p.time("str_snap_t0_yr")}–{p.time("str_snap_t1_yr")}' if p.has('str_snap_t0_yr', 'str_snap_t1_yr') else ''
-        n = int(strength.n_evaluations)
-        well = f', {strength.n_consistent} of {n} in the well' if not harmonic else ''
-        e = f', ⟨e⟩ {p.span("str_e_snap_min", "str_e_snap_max")}' if p.has('str_e_snap_min', 'str_e_snap_max') else ''
-        # one unit for the pair compared (review #105: '1.39–1.4 kyr against 960 yr'): yr when any of them is below 1 kyr
-        values = [abs(p.value('str_P_lib_theory_min_kyr')) * KYR] + ([abs(p.value('str_T_obs_yr'))] if p.has('str_T_obs_yr') else [])
-        scale, unit = (1 / KYR, 'kyr') if min(values) >= KYR else (1.0, 'yr')
-        theory = f'T0_th {p.span("str_P_lib_theory_min_kyr", "str_P_lib_theory_max_kyr", KYR * scale, unit=f" {unit}")}'
-        where = f' ({window}: {plural(n, "snapshot")}{well}{e})' if window else ''
-        observed = ''
-        if p.has('str_T_obs_yr'):
-            # W28 E11 (g10-7): str_T_obs is T0 = P/F(A) inferred from the observed cycles, not an observed period
-            source = _t_obs_source(_text(f.row.get('str_T_obs_source')))
-            observed = f' against T0 {p.num("str_T_obs_yr", scale)} {unit} from the observed cycles ({source})'
-        p.show('str_T_obs_source', 'str_n_evaluations', 'str_n_consistent')
-        rows.append(p.take('period', icon, 'own period', theory + where + observed))
+        rows.append(p.take('period', read, 'own period', _own_period_text(f, p, unread)))
     if p.has('str_mu_eff_req', 'str_ratio_all_min', 'str_ratio_all_max'):
-        limit, implausible = s.mmr_strength_check_ratio, s.mmr_strength_implausible_ratio
-        low, high = p.value('str_ratio_all_min'), p.value('str_ratio_all_max')
-        inside = high >= 1 / limit and low <= limit
-        theory = 'μ_th = μ_P a 2|C| (planet mass × a × twice the term’s coefficient)' if harmonic else 'μ_th'
-        text = (
-            f'μ_req {p.num("str_mu_eff_req", form=sci)} against {theory} '
-            f'{p.span("str_mu_eff_theory_all_min", "str_mu_eff_theory_all_max", form=sci)}: '
-            f'μ_req/μ_th = (T0_th/T_obs)² = {p.span("str_ratio_all_min", "str_ratio_all_max", form=sci)} '
-            f'{"overlaps" if inside else "lies outside"} [{fmt(1 / limit)}, {fmt(limit)}]'
-        )
-        if low >= implausible:
-            text += f'; ≥ {fmt(implausible)} × is implausible'
-        p.show('str_ratio', 'str_ratio_min', 'str_ratio_max', 'str_implausible', 'str_mu_eff_theory_min', 'str_mu_eff_theory_max')
-        rows.append(p.take('strength', icon, 'strength', text))
+        rows.append(p.take('strength', read, 'strength', _strength_text(f, p, unread)))
     if p.has('str_sep_halfwidth_min_au', 'str_sep_halfwidth_max_au', 'rsp_b1_meas_au'):
         # a pendulum's a swings at most the zone's half-width; the width goes as √μ, so the strength check's band [1/x, x]
         # on μ is √x on the width: the same tolerance, no new number
@@ -3438,6 +3519,51 @@ def _direct_rows(f: MMRFacts) -> List[PhysicsRow]:
         )
     )
     return rows
+
+
+DEEP_REASON_WORDS = {
+    'needs_extended_precision': 'its well needs extended precision',
+    'close_approach_at_centre': 'the planet passes within the averaging limit',
+    'no_planet_orbit': 'no planet orbit',
+    'no_stable_centre': 'no well resolved in double precision',
+    'quadrature_not_converged': 'the average did not converge',
+    'non_finite': 'a node fell on the planet',
+}
+
+
+def theory_period_lines(f: MMRFacts) -> List[Tuple[str, str]]:
+    """The expected libration period of every row for REFERENCE PERIODS (the author 2026-11-27: "I see small
+    oscillations and cannot tell whether they come from the resonance"): the small-swing period T₀ theory = 2π / ω₀,
+    ω₀ = |k| n √(3 μ_th), of the directly averaged potential (`strength`), as (label, 'range  note'):
+    - in its own well at the decisive episode's snapshots (str_P_lib_theory_min/max_kyr; F's numbers);
+    - in the deepest well at snapshots of the record's window (str_P_deep_theory_min/max_kyr; no observed swing read,
+      so a circulating row has it too), or why it is missing;
+    - a three-body row: none (the coefficient of the term is unknown; the e^q scale is no period).
+    A libration of half-amplitude A is slower, T₀ F(A). Nothing for 1:1 (its own law) or without a strength."""
+    strength = f.a.strength
+    if strength is None:
+        return []
+    if strength.three_body:
+        return [('T₀ theory', 'none  three-body: no computed theory')]
+    p, out = _Printer(f.row), []
+
+    def span(low: str, high: str) -> str:
+        scale, unit = (1.0, 'kyr') if abs(p.value(low)) >= 1 else (KYR, 'yr')
+        return p.span(low, high, scale, unit=f' {unit}')
+
+    if p.has('str_P_lib_theory_min_kyr', 'str_P_lib_theory_max_kyr'):
+        source = _t_obs_source(_text(f.row.get('str_T_obs_source'))).replace('episode ', '')
+        # no observed swing in the theory's well (F fails): the well nearest the measured centre, not the body's own
+        well = 'nearest well' if str(strength.not_measured_reason) == 'centre_outside_well' else 'own well'
+        out.append((f'T₀ theory, {well}', f'{span("str_P_lib_theory_min_kyr", "str_P_lib_theory_max_kyr")}  {source}'))
+    if p.has('str_P_deep_theory_min_kyr', 'str_P_deep_theory_max_kyr'):
+        out.append(('T₀ theory, deepest', span('str_P_deep_theory_min_kyr', 'str_P_deep_theory_max_kyr')))
+    elif _text(f.row.get('str_deep_reason')):
+        reason = _text(f.row.get('str_deep_reason'))
+        out.append(('T₀ theory, deepest', f'not computed: {DEEP_REASON_WORDS.get(reason, snake_words(reason))}'))
+    if out:  # what T₀ is (the author asked the label to say it)
+        out.append(('', 'small-swing periods; a swing of half-amplitude A takes T₀·F(A)'))
+    return out
 
 
 def _scale_rows(f: MMRFacts) -> List[PhysicsRow]:

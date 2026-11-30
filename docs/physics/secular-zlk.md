@@ -204,6 +204,9 @@ the center track that bracket it (or the record's edges), of range $R$:
   `SECULAR_STALL_ARM_MIN_FRACTION` of the episode's span is not read) and keep inside the episode at least
   `SECULAR_STALL_RATE_RATIO` (0.5, a convention) of that rate. 348018 g−g5+s−s7: a 4° ripple on 4.4 turns, 0.73:
   `non_resonant`; the captures of 19289 and 278067 s−s6 read 0.04–0.05, 455327 s−s3 0.24.
+  A swing close to a full turn is no stall by itself: for $H = p^2/2 - \omega_0^2\cos\sigma$ a half-amplitude of
+  174° gives $H/\omega_0^2 = -\cos A = 0.995 < 1$, still below the separatrix. 165548 s−g5+g6−s6 (one 347° swing
+  at 11.0–14.1 Myr, stall rate 0.498) stays `transient`.
 
 A record-covering episode is never a wave (no motion beside it). The rule runs at every scale (a ripple filtered at
 the center scale is still one), and the exit and entry are read again on the episodes left.

@@ -160,12 +160,13 @@ def test_long_period_verdicts_against_a_secular_zlk_run():
 
 
 def test_the_package_verdicts_list_is_the_author_reading():
-    """The gated secular/ZLK verdicts: 14 records, each with its source, statuses in the package's spelling."""
+    """The gated secular/ZLK verdicts: 11 records (14 until the three fixture-free-omega records left the benchmark on
+    2026-11-28), each with its source, statuses in the package's spelling."""
     import reclassify_secular_zlk as szlk
 
     from resonances.resonance.analysis.verdict import Status
 
-    assert len(szlk.AUTHOR_VERDICTS) == 14
+    assert len(szlk.AUTHOR_VERDICTS) == 11
     assert all(kd.is_long_period(example_id) for example_id in szlk.AUTHOR_VERDICTS)
     assert all(status in {str(s) for s in Status} and source for status, source in szlk.AUTHOR_VERDICTS.values())
 
@@ -179,3 +180,21 @@ def test_without_the_secular_zlk_run_its_listed_rows_are_not_checked():
     )
     assert kd.checked_known(listed, None)['example_id'].tolist() == ['b']
     assert kd.checked_known(listed, 'secular-run')['example_id'].tolist() == ['b', 'zlk__3040__LK']
+
+
+def test_an_alternative_label_accepts_either_reading():
+    # the author accepts both readings of 16017 7S-1's angle (2026-11-27): 'episodic|circulation'
+    rows = [
+        ('h', 'non_resonant', 'circulation', 'high', 'non_resonant', 'episodic|circulation', 'high'),  # the second
+        ('i', 'non_resonant', 'episodic', 'high', 'non_resonant', 'episodic|circulation', 'high'),  # the first
+        ('j', 'non_resonant', 'libration', 'high', 'non_resonant', 'episodic|circulation', 'high'),  # neither
+    ]
+    columns = ['example_id', 'status', 'angle_status', 'confidence', 'author_status', 'author_angle_status', 'author_confidence']
+    frame = kd.disagreements(pd.DataFrame(rows, columns=columns), verdicts().iloc[0:0])
+    assert [tuple(r) for r in frame[['example_id', 'field']].itertuples(index=False)] == [('j', 'angle_status')]
+    import reclassify
+
+    agrees = reclassify._accepts(
+        pd.Series(['circulation', 'episodic', 'libration', 'high']), pd.Series(['episodic|circulation'] * 3 + ['high'])
+    )
+    assert agrees.tolist() == [True, True, False, True]

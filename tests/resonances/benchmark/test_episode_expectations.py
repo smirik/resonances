@@ -1,12 +1,14 @@
-"""The episodes the author asked for (benchmark/EPISODE_EXPECTATIONS.csv, quotes in benchmark/EPISODE_QUOTES.json),
-checked by benchmark/tools/episode_expectations.py.
+"""The episodes the author asked for (benchmark/EPISODE_EXPECTATIONS.csv; the verbatim quotes behind them,
+benchmark/EPISODE_QUOTES.json, are the maintainer's local file, not in git), checked by
+benchmark/tools/episode_expectations.py.
 
 - The gate (`make test-benchmark`) reads the session's reclassifications (`reclassified_run` and, for the secular and
-  ZLK cases, `secular_zlk_run`; conftest.py, shared with the disagreement gate). As KNOWN_DISAGREEMENTS.csv: a
+  ZLK cases, `secular_zlk_run`; tests/benchmark_runs.py, shared with the disagreement gate). As KNOWN_DISAGREEMENTS.csv: a
   tier A/B case that fails and is not `known_fail` is a failure, so is a `known_fail` case that passes (update the
   file) and a case whose record is missing; tiers C (old verdicts) and D (analogies) are printed, never gate.
-- The fast tests check the file itself (every quote verbatim at its line, every example and op known, the known
-  failures well formed) and the ops on hand-made episode tables, each with a pass and a fail built by hand.
+- The fast tests check the file itself (every case with checks and sources, every op known, the known failures well
+  formed) and the ops on hand-made episode tables, each with a pass and a fail built by hand. Where the local quotes
+  exist, the benchmark tests check them too (every quote verbatim at its line, the sources are the quotes).
 """
 
 import json
@@ -51,11 +53,15 @@ def test_the_cases_are_well_formed():
     # 2026-11-14: E119-E122 (Earth co-orbital clones 2003 YN107 c027/c032, 2024 JR16 c005/c010, the author's figure labels)
     # 2026-11-15: E123 (2022 RD2 c075, a horseshoe turning inside 1-3 r_H, the author: transient)
     # 2026-11-21: E124 (709123 2J-1 20 kyr), E125 (523683 2U-9 50 kyr), E126 (523616 5M-4), the author's FAIR stage-1 notes
-    assert len(names) == len(set(names)) == 180
+    # 2026-11-27: E127-E131 (FAIR stage-2 verdicts the author answered, tier B), E132-E134 (Claude + Codex, tier C)
+    # 2026-11-28: E57 (zlk__162474__LK, 270° over the first 0.5 Myr) removed with its record (fixture-free-omega); E56
+    # checks the same 270° episode from the start on the 1500-kyr record; E30, E31, E59, E87 retired by the author
+    # (the Jacobi records: 385266's frame reading accepted, the other three records left the cases' trajectories)
+    assert len(names) == len(set(names)) == 183
     assert {case.tier for case in CASES} <= set(ee.TIERS)
     assert {case.scope for case in CASES} <= set(ee.SCOPES)
     for case in CASES:
-        assert case.checks and case.quotes, case.case
+        assert case.checks and case.sources, case.case
         assert not case.known_fail or (case.gates and case.known_reason), case.case  # only A/B, always with a reason
     # the known failures at W23 S3 (attrib.json of the history design); E16 removed by the author 2026-10-26 (Q4); E17
     # rewritten by his W28 answer g11-4 A (two episodes allowed) and passing; E21 and E30 pass with rules q and s (B1);
@@ -76,23 +82,42 @@ def test_the_cases_are_well_formed():
     # 2026-11-14 test-first: the four clone cases fail on the unchanged classifier (YN107: a horseshoe run below the
     # period floor, not counted; JR16: the 1:1 run rejected centre_moves); the pair-loop floor and the well core cleared
     # them (qs-missed-episodes): no known failure left
+    # 2026-11-27 (v1.1.0 P3, the residences in the moving well): E78 (31935 +2+5: the slow cycles 5.2-31.4 kyr lifted as a
+    # libration in the moving well, the author reads drift) is a question to him; round 3b cleared E40 (P3 off at the
+    # centre scale) and E131 (a lift needs sigma's own half-swing); round 3c: the author accepts the lift (E78 rewritten
+    # to the two episodes): no known failure left
+    # 2026-11-28 (the benchmark on the Jacobi records): E30 (385266: the author accepts the frame's circulation), E31
+    # (1997 GK3), E59 (2002 XA) and E87 (5026: the records left the heliocentric trajectories the cases describe) retired
+    # by the author; E76 (523683) cleared the same day by P2's arc word (MMR_OUTSIDE_WELL_ARC): no known failure left
     assert [case.case for case in CASES if case.known_fail] == []
 
 
+LOCAL_QUOTE_FILES = ("tmp/", "benchmark/DECISIONS.md", "benchmark/local/")  # the maintainer's local files, not in git
+
+
+def _local_quotes():
+    if not ee.QUOTES_JSON.exists():
+        pytest.skip(f"the maintainer's local quotes are not here ({ee.QUOTES_JSON.name}, not in git)")
+
+
+@pytest.mark.benchmark
 def test_every_quote_is_verbatim_at_its_line():
-    """Files under tmp/ are not tracked: a quote there is checked where the file exists; a tracked file must hold it."""
+    """A quote in a local file (tmp/, the decision log) is checked where the file exists; a tracked file must hold it."""
+    _local_quotes()
     checked = 0
     for case in CASES:
         for quote in case.quotes:
             if not (bio.REPO / quote.file).exists():
-                assert quote.file.startswith('tmp/'), (case.case, quote.file)
+                assert quote.file.startswith(LOCAL_QUOTE_FILES), (case.case, quote.file)
                 continue
             assert ee.quote_line(quote.file, quote.text) == quote.line, (case.case, quote.file, quote.line)
             checked += 1
     assert checked > 0
 
 
+@pytest.mark.benchmark
 def test_the_sources_are_the_quotes():
+    _local_quotes()
     for case in CASES:
         assert case.sources == '; '.join(f'{q.file}:{q.line}' for q in case.quotes), case.case
     quoted = json.loads(ee.QUOTES_JSON.read_text())

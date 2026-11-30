@@ -26,6 +26,8 @@ from resonances.resonance.analysis.mmr.models import (
     PlanetSeries,
     Regime,
     ResonanceSpec,
+    in_plane,
+    plane_of,
 )
 
 TWO_PI = 2.0 * np.pi
@@ -135,14 +137,15 @@ def series_from_body(body, resonance, simulation) -> MMRSeries:
         angle_unwrapped_numpy=np.unwrap(angle_wrapped),
         name=str(body.name),
         catalogue_longitudes=_catalogue(simulation, planets, t_yr),
+        primary_mass_ratio=_primary_mass_ratio(config, body.axis, order),
     )
     series.validate()
-    return series
+    return in_plane(series, plane_of(spec))  # a nodal prograde angle: elements from the invariable plane
 
 
 def _catalogue(simulation, planets: Mapping[str, PlanetSeries], t_yr: np.ndarray) -> Dict[str, float]:
-    """`MMRSeries.catalogue_longitudes` of the catalogue planets without a saved lambda: their heliocentric lambda in the
-    solar-system cache of the run's epoch (the initial state of the planets, integration time 0; the same file in a
+    """`MMRSeries.catalogue_longitudes` of the catalogue planets without a saved lambda: their lambda (in the run's
+    ELEMENTS_FRAME) in the solar-system cache of the run's epoch (the initial state of the planets, integration time 0; the same file in a
     restore), carried to t_yr[0] with the table rates; {} when every planet is saved or the cache is not there."""
     missing = [name for name in CATALOGUE_PLANETS if name not in planets or planets[name].mean_longitude is None]
     if not missing or not len(t_yr):
@@ -152,7 +155,7 @@ def _catalogue(simulation, planets: Mapping[str, PlanetSeries], t_yr: np.ndarray
         path = simulation.integration_engine._solar_system_filename(moon=moon)
     except Exception:  # noqa: BLE001 - a configuration without a date: no epoch, no catalogue
         return {}
-    source = solar_system_longitudes(path)
+    source = solar_system_longitudes(path, simulation.config.elements_frame)
     if source is None:
         return {}
     t_ref, longitudes = source
@@ -224,3 +227,15 @@ def store_analysis(body, key: str, analysis: MMRAnalysis, order, angle_wrapped: 
 def derived_rows(analysis: MMRAnalysis) -> List[Tuple[str, MMRAnalysis]]:
     """(key, analysis) of the derived rows of a catalogue angle (accepted planar subresonances, depth 1)."""
     return [(derived.resonance.key, derived) for derived in analysis.derived]
+
+
+def _primary_mass_ratio(config, axis, order) -> float:
+    """`MMRSeries.primary_mass_ratio`: the run's ELEMENTS_FRAME, the body's a at the start of the run (item 7)."""
+    from resonances.data import const
+    from resonances.data.frames import primary_mass_ratio
+
+    if axis is None or not len(axis):
+        return 1.0
+    a0 = float(np.asarray(axis, dtype=float)[0])  # the start of the run, in the run's own time order
+    planets = {name: const.PLANETS_AXIS[name] for name in const.SOLAR_SYSTEM}
+    return primary_mass_ratio(config.elements_frame, a0, planets, const.PLANETS_MASS, config.elements_coorbital_hill_factor)

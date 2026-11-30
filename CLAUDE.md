@@ -7,7 +7,7 @@ Core modules in `resonances/` (* = own `CLAUDE.md` with detail, rules, traps):
 | Module | Purpose |
 |--------|---------|
 | `cli` | Command line interface (Click-based `resonances` command) |
-| `data` | Utility functions, constants (`const.py`) |
+| `data` | Utility functions, constants (`const.py`), the frame of the output elements (`frames.py`, `ELEMENTS_FRAME`) |
 | `clones` * | Virtual asteroids (orbit covariance → `Ensemble`); run side `simulation/ensemble_run.py` |
 | `finder` | High-level interface to resonance finders (MMR, secular, Lidov-Kozai) |
 | `lidov_kozai` | Lidov-Kozai resonance class, invariant computation |
@@ -27,14 +27,16 @@ Also `body.py` (`Body`), `config.py` (loads `.env.dist` + `.env`, exposes `Simul
 - The `CLAUDE.md` of the code you touch (* above, `benchmark/`, `tests/`): read it first.
 - `dev/` (development notes, not on the docs site): history, decisions by topic, rejected approaches (do not retry), pitfalls, physics notes, verified facts, process, status (open questions).
 - `docs/` (user docs): start at `physics/overview.md` (the physics pages hold the formulas and the status tree; `libration-analysis.md` is the rule index), `output.md`, `config.md`.
-- `benchmark/DECISIONS.md`: the author's decision log (Russian, append-only; a later entry overrides an earlier one).
-- `tmp/` is local and git-ignored (working notes, the author's verbatim answers); never cite it from code, tests or docs.
+- `dev/decisions.md`: the decisions by topic and date (a later entry overrides an earlier one). Citations such as
+  "DECISIONS 2026-10-15" in code and tests name the maintainer's dated decision log, which is kept outside git.
+- `tmp/` is local and git-ignored (working notes); never cite it from code, tests or docs.
+- `CLAUDE.local.md` (git-ignored, optional): the maintainer's local instructions; the repository works without it.
 
 ## Important notes
 
 - This is a scientific project. Methods and functions must be accurately tested and validated.
 - Statuses are strings (`analysis.verdict.Status`, with `angle_status`, `final_regime`, `confidence`, `reason`, `libration_origin`; the model: `resonance/analysis/CLAUDE.md`). `body.librations[key]` is always a `Verdict`, `body.statuses[key]` its status string; `Simulation._finalise_verdict` is their only writer. There is no integer status any more; `verdict.status_code` is a column for comparison with old runs.
-- No hook changes a status after the analysis: the secular centre scale and the free-omega gate (Lidov-Kozai) are steps of `analyse_secular`/`analyse_zlk`, decided in `analysis.secular.decide.decide_status`; the last step of every analysis is the W29 minimal policy layer (`resonance/analysis/policy.py`): it re-reads the finished W28 tree, whose own verdict stays in `v2_verdict`. After it only the 1:1 coverage audit runs (`analysis/mmr/coverage_audit.py`, prograde 1:1 MMR): it writes flags (`uncovered_bounded_run`, `floor_above_own_loop`, review reasons) and `aud_*` columns, never a status, level, cap or action. Save/plot modes (`SavePlotMode`) filter on status strings through `simulation.config.status_selected`.
+- No hook changes a status after the analysis: the secular centre scale and the free-omega gate (Lidov-Kozai) are steps of `analyse_secular`/`analyse_zlk`, decided in `analysis.secular.decide.decide_status`; the last step of every analysis is the W29 minimal policy layer (`resonance/analysis/policy.py`): it re-reads the finished W28 tree, whose own verdict stays in `v2_verdict`. After it only two steps run: G1w (`MMR_FORCED_WAVE_SCALE`, `mmr/analyse._forced_wave_scale`: a row the policy vetoed as the background's forced wave is analysed again, whole, at the theory's libration scale, and that analysis replaces it only when resonant or transient with F passing; a scale choice that sits after the policy, open in `dev/status.md`) and the 1:1 coverage audit (`analysis/mmr/coverage_audit.py`, prograde 1:1 MMR): the audit writes flags (`uncovered_bounded_run`, `floor_above_own_loop`, review reasons) and `aud_*` columns, never a status, level, cap or action. Save/plot modes (`SavePlotMode`) filter on status strings through `simulation.config.status_selected`.
 - `Simulation.identify_librations()` is the only hook that runs on every path (single run, batch workers, `SimulationSerializer.restore(recompute_librations=True)`). It must update BOTH `body.librations[key]` and `body.statuses[key]` (through `_finalise_verdict`) — summary.csv reads the former (`Verdict.to_flat_dict()`), save/plot filters read the latter. Arrays of a row that will not be plotted are dropped right after its verdict (`_release_unplotted`; `drop_arrays` freezes the CSV rows first).
 - The Lidov-Kozai status takes the free-omega gate's outcome in `decide_status`: confirmed (resonant), kinematic (non_resonant, kinematic_libration, code -2) or without a verdict (uncertain, gate_unavailable, code -9); a drift or short record changes only on a kinematic outcome or on an unfitted co-orbital (`coorbital_unfitted_forcing`: -9 for any bounded omega, W28 g09-6); an episodic (transient) row also changes there, and without a gate verdict it stays transient only when its deciding episode's own e-i coupling is zlk (`decide.episodic_without_verdict`, W28 tree only, D10, the author's q-1 E), else -9. The gate, F and the e-i coupling read the deciding librating episode's period (`decide.decisive_period_yr`), not the pooled P_cyc. -2 and -9 must never be merged in a statistic: -2 is a measurement, -9 is the absence of one. Under the minimal policy a gate without a verdict keeps the geometry's status (code 2/1, flag `gate_unavailable`, <= medium), -2 is exactly `veto` zlk_kinematic/zlk_free_e (check `fail`) or zlk_integral (the gate's check kept) and -9 only uncertain: split every ZLK statistic by `check_zlk_free_omega` (pass / not_measured / fail) and `veto`.
 - The record's e-i coupling changes no status; `confirmed_ei` is `zlk_ei_coupling == zlk`, measured at the row's decisive period for every ZLK row. The one exception (author 2026-10-31, q-1 E, cancelling the 2026-10-13 rule for this case): an episodic row without a gate verdict reads the coupling measured inside its deciding episode (`zlk_ei_episode_coupling`, `analysis/zlk/episode_ei.py`), never the record's (why: `secular/CLAUDE.md`).
@@ -48,14 +50,13 @@ Also `body.py` (`Body`), `config.py` (loads `.env.dist` + `.env`, exposes `Simul
 
 ## Before changing the classifier
 
-- Read the latest `benchmark/DECISIONS.md` entry on the topic, `dev/rejected.md` and `dev/pitfalls.md`.
+- Read the latest `dev/decisions.md` entry on the topic, `dev/rejected.md` and `dev/pitfalls.md`.
 - Every threshold is a setting: an `AnalysisSettings` field, an `.env.dist` key with a comment (say when it is a convention) and a `docs/config.md` line. Physical criteria, not counts.
 - Run `make test-benchmark`; explain every changed verdict row against the previous run.
 
-## Working with the author
+## Working on the package
 
-- His labels are tentative: argue on the merits, disagree openly; agreement with him is not evidence. Specifications from outside are measured before they are implemented; report which claims survived.
-- Questions go on one cheap-to-answer page (`dev/process.md`). No new iteration while disagreements are undiscussed; start on his explicit go.
+- Labels are evidence to argue with, not to agree with: argue on the merits. Specifications from outside are measured before they are implemented; report which claims survived.
 - Heavy runs: `nice -n 10`, at most 4 workers, no heavy suites in parallel agents; durable scratch in `tmp/<programme>/`.
 - Watch memory and CPU: before a heavy step and every 10–15 min while one runs (and whenever a command takes longer
   than expected), check `memory_pressure | tail -1` and `ps -A -o %cpu,rss,command | sort -rn | head`. Stop what is
@@ -124,8 +125,8 @@ For tests:
 ## Classification benchmark
 
 - The benchmark lives in `benchmark/` (tracked; `benchmark/CLAUDE.md`); series, figures and runs (`benchmark/data/`) stay outside git.
-- Whenever a session meets an object worth keeping as an example (a new regime, an edge case, a classifier error the author points out), propose adding it: name, resonance, integration settings, the author's verdict, why it is distinct. Add it only after the author's explicit confirmation, with `label_source=author:<date>`.
-- The author's visual verdict overrides old labels and algorithmic statuses. Labels produced by Claude or by an LLM judge are marked as such and never count as the author's.
+- An object worth keeping as an example (a new regime, an edge case, a classifier error) is added with its name, resonance, integration settings, the maintainer's verdict and why it is distinct, with `label_source=author:<date>` once the maintainer confirms the label.
+- The maintainer's visual verdict overrides old labels and algorithmic statuses. Labels produced by Claude or by an LLM judge are marked as such and never count as the maintainer's.
 - The category and reason in `KNOWN_DISAGREEMENTS.csv` and `known_fail`/`known_reason` in `EPISODE_EXPECTATIONS.csv` are Claude's reading, not labels; a change that makes an episode case pass or fail updates its flag with a reason.
 
 ## Code style

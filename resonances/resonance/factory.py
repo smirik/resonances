@@ -8,7 +8,7 @@ from resonances.mmr.three_body import ThreeBody
 from resonances.mmr.two_body import TwoBody
 from resonances.mmr.retrograde_two_body import RetrogradeTwoBody
 from resonances.lidov_kozai.lidov_kozai_resonance import LidovKozaiResonance
-from resonances.resonance.planets_mappings import planet_name_from_letter
+from resonances.resonance.mmr_notation import parse_mmr
 
 RETROGRADE_LOOKALIKE = re.compile(r'^\d+[A-Za-z][-+]\d+[rR]\d*$')
 
@@ -21,10 +21,14 @@ def create_mmr(coeff, planets_names=None):  # noqa: C901
     Args:
         coeff: Input that defines the resonance(s). Can be:
             - An MMR instance (returned as-is)
-            - A string in format "2J-1" (two-body) or "4M-2J-1" (three-body) for MMR
+            - A string in format "2J-1" (two-body) or "4M-2J-1" (three-body) for MMR, with the slow coefficients
+              positionally ("3J-1+0-2", nodal "3J-1+0+0+0-2") or after markers ("3J-1p0-2", "3J-1n0-2";
+              `resonances.resonance.mmr_notation`)
             - A string "1J-3r0" for the 1/-3 retrograde resonance with Jupiter, k = 0
               (RetrogradeTwoBody; a list of numbers always means a prograde MMR)
-            - A list of coefficients: 4 elements for two-body or 6 elements for three-body resonance
+            - A list of coefficients: 4 elements for two-body or 6 elements for three-body resonance; a nodal
+              two-body angle has 6 (k_P, k, p_P, p, v_P, v) and needs `planets_names` of one planet, a nodal
+              three-body angle has 9
             - A list of strings, each in format "2J-1", "4M-2J-1"
             - A list of MMR objects (returned as-is)
         planets_names (list, optional): List of planet names when using coefficient list format.
@@ -55,6 +59,11 @@ def create_mmr(coeff, planets_names=None):  # noqa: C901
         if isinstance(coeff[0], str):
             return [create_mmr(c) for c in coeff]
         size = len(coeff)
+        n_planets = len(planets_names) if planets_names is not None else None
+        if size == 6 and n_planets == 1:  # a nodal two-body angle [k_P, k, p_P, p, v_P, v]
+            return TwoBody(list(coeff[:4]), planets_names, node_coeff=list(coeff[4:]))
+        if size == 9:  # a nodal three-body angle [k_1, k_2, k, p_1, p_2, p, v_1, v_2, v]
+            return ThreeBody(list(coeff[:6]), planets_names, node_coeff=list(coeff[6:]))
         if 6 == size:
             return ThreeBody(coeff, planets_names)
         elif 4 == size:
@@ -62,35 +71,24 @@ def create_mmr(coeff, planets_names=None):  # noqa: C901
         else:
             raise Exception(
                 'Cannot create a resonance because the number of coefficients is wrong. '
-                'It should be equal to 2 or 3. Given {}.'.format(len(coeff))
+                'It should be 4 or 6 (two-body), 6 or 9 (three-body). Given {}.'.format(len(coeff))
             )
 
     if isinstance(coeff, str):
         # Parse as MMR string
         coeff = coeff.replace(" ", "")
-        # Before the split: '1J-3r0' would go to TwoBody and fail on int('3r0'). A lowercase
-        # r appears in no other MMR notation, so '1J-3r', '1J+3r0' or '1J-3R0' is a malformed retrograde
-        # one, and RetrogradeTwoBody raises its notation message for it.
+        # Before the parser: '1J-3r0' is a retrograde resonance. A lowercase r appears in no other MMR notation, so
+        # '1J-3r', '1J+3r0' or '1J-3R0' is a malformed retrograde one, and RetrogradeTwoBody raises its notation
+        # message for it.
         if RETROGRADE_LOOKALIKE.match(coeff):
             return RetrogradeTwoBody(coeff)
-        tmp = re.split('-|\\+', coeff)
-        size = len(tmp)
-        if 3 == size:
-            return ThreeBody(coeff)
-        elif 2 == size:
-            return TwoBody(coeff)
-        else:
-            tokens = re.findall(r"[A-Za-z]+|[+-]?\d+", coeff)
-            letters = [t for t in tokens if t.isalpha()]
-            numbers = [int(t) for t in tokens if re.match(r"[+-]?\d+$", t)]
-            if len(letters) >= 1 and len(numbers) >= 4:
-                if len(letters) == 1 and len(numbers) == 4:
-                    return TwoBody(numbers, [planet_name_from_letter(letters[0])])
-                if len(letters) >= 2 and len(numbers) >= 6:
-                    planets = [planet_name_from_letter(letters[0]), planet_name_from_letter(letters[1])]
-                    return ThreeBody(numbers[:6], planets)
-            raise Exception("""Cannot create a resonance because the notation is wrong.
-                 It should have either two or three bodies (i.e. 2J-1 or 4M-2J-1) for MMR. Given {}.""".format(coeff))
+        try:
+            parsed = parse_mmr(coeff)
+        except ValueError as exc:
+            raise Exception(f"""Cannot create a resonance because the notation is wrong.
+                 It should have either two or three bodies (i.e. 2J-1 or 4M-2J-1) for MMR. Given {coeff}. {exc}""") from exc
+        cls = TwoBody if len(parsed.planets) == 1 else ThreeBody
+        return cls(list(parsed.planar_coefficients), list(parsed.planets), node_coeff=list(parsed.node_coefficients))
 
     raise Exception(
         'The argument should be either a string if you use the short notation (i.e. 2J-1) or a list containing 2 or 3 elements.'

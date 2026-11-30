@@ -100,17 +100,19 @@ def test_tx9_without_the_rule_keeps_the_fine_episode(example, fine):
 @pytest.mark.benchmark
 @pytest.mark.parametrize('settings, n_tp, confidence', [(S, 9, 'high'), (OFF, 11, 'medium')])
 def test_523653_without_the_one_degree_loops(settings, n_tp, confidence):
-    """12N-19 at W_c 3597 yr: two 1-deg loops were two more cycles and made L5 fail as support (medium)."""
+    """12N-19 at W_c 3603 yr (3597 yr on the heliocentric record; Jacobi record 2026-11-28, same trajectory): two 1-deg
+    loops were two more cycles and made L5 fail as support (medium)."""
     analysis = _analysis('mmr2__523653__12N-19+0+7', settings)
     ((start, end, n),) = _accepted(analysis)
     assert (round(start, 2), round(end, 2), n) == (4.83, 94.82, n_tp)
-    assert analysis.extra_columns['geo_centre_scale_cutoff_yr'] == pytest.approx(3597.0)
+    assert analysis.extra_columns['geo_centre_scale_cutoff_yr'] == pytest.approx(3603.0)
     verdict = analysis.verdict
     assert (str(verdict.status), str(verdict.angle_status), str(verdict.confidence)) == ('resonant', 'libration', confidence)
 
 
 @pytest.mark.benchmark
-@pytest.mark.parametrize('settings, episode, cutoff', [(S, (29.35, 292.17, 9), 4608.0), (OFF, (68.12, 264.79, 7), 32216.0)])
+# Jacobi record (2026-11-28, same trajectory); heliocentric: (29.35, 292.17, 9) at 4608 yr, (68.12, 264.79, 7) at 32216 yr
+@pytest.mark.parametrize('settings, episode, cutoff', [(S, (29.33, 292.16, 9), 4237.5), (OFF, (68.12, 264.79, 7), 32225.5)])
 def test_385458_first_centre_scale_suffices(settings, episode, cutoff):
     """9N-17 300 kyr: the first centre scale (3 P_cyc) succeeds without sub-p_c loops; the coarse retry is not needed."""
     analysis = _analysis('mmr2__385458__9N-17+0+8__300kyr', settings)

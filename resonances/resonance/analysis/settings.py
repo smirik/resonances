@@ -80,7 +80,8 @@ class AnalysisSettings:
         "P_c >= this x the body's own orbital period 2 pi / n(<a>) (0 = off): heliocentric elements are osculating about "
         'GM_sun alone, while a body moves about the Sun and the planets inside its orbit, so its a and lambda carry a '
         'wave at its own P_orb (half-amplitude in a ~ 2 e a sum m_inside / M_sun); it binds only beyond a planet\'s 1:2, '
-        'where P_orb > P_syn (TNOs: 15874 5N-23, 523683 2U-9 at 379 yr); barycentric elements are a separate study',
+        'where P_orb > P_syn (TNOs: 15874 5N-23, 523683 2U-9 at 379 yr); the Jacobi frame (ELEMENTS_FRAME=jacobi, the '
+        'default since 1.1.0) has no such wave, the bound is kept',
         convention=True,
     )
     mmr_libration_period_min_yr: float = _setting(
@@ -685,8 +686,36 @@ class AnalysisSettings:
         unit='deg',
         convention=True,
     )
+    libration_union_gap_in_well: bool = _setting(
+        True,
+        'LIBRATION_UNION_GAP_IN_WELL',
+        'bool',
+        "MMR (rule union_gap_in_well, v1.1.0 2026-11-28): a gap between two librating episodes that leaves their band in "
+        "sigma is read again in the theory's moving well: it is bounded when sigma_f crosses no outer barrier of the well "
+        'there (the residences of P3) and nothing goes round in psi = sigma - c(t) (315180 11J-5: the centre moves ~330 '
+        'deg under a wide swing, no crossing)',
+    )
     libration_episode_gap_factor: float = _setting(
         3.0, 'LIBRATION_EPISODE_GAP_FACTOR', 'float', 'a gap between turning points above this x the median half-period splits a run'
+    )
+    libration_edge_step_cut: bool = _setting(
+        True,
+        'LIBRATION_EDGE_STEP_CUT',
+        'bool',
+        "v1.1.0 (the author 2026-11-28 on 1865 5E+4M-8): an MMR run rejected for centre_moves whose centre moves only"
+        " in a short tail at an end (fewer TPs than a measured centre needs) is cut there when the tail's first TP "
+        "lies outside the core's band and the core is accepted; the tail is a rejected edge piece (rule "
+        "edge_step_cut)",
+    )
+    libration_edge_step_swing_ratio: float = _setting(
+        2.0,
+        'LIBRATION_EDGE_STEP_SWING_RATIO',
+        'float',
+        "LIBRATION_EDGE_STEP_CUT where the theory's moving well cannot be read at the junction (three-body and other "
+        "angles without P3, a well invalid or not adiabatic there): geometric segmentation, the half-swing into the tail "
+        "at least this times the core's largest (1865 5E+4M-8: 3.1). Two-body angles with P3 are cut only when sigma "
+        "passes the well's outer barrier into the tail and stays out (no ratio)",
+        convention=True,
     )
     libration_regular_period_ratio: float = _setting(
         2.0,
@@ -1511,6 +1540,28 @@ class AnalysisSettings:
         'forced_wave unconfirmed_ripple): G5a/G6 read the slow center (insufficient_time, extend). Never a record-'
         'covering episode nor a 1:1 angle; a real small libration keeps its passing identity (2004 YG1 9M-10J-4)',
     )
+    mmr_planet_inequality_ripple: bool = _setting(
+        True,
+        'MMR_PLANET_INEQUALITY_RIPPLE',
+        'bool',
+        "F6g (v1.1.0, the author 2026-11-28 on 1036 3M-8J-4, 2026-11-29 every inequality): an accepted episode at the "
+        "period of a near-commensurability of two planets strong enough to force one (MMR_PLANET_INEQUALITY_MIN_ARCSEC: the "
+        "Jupiter-Saturn great inequality, Uranus-Neptune 1:2; within MMR_KIN_PERIOD_TOL) with half-amplitude below "
+        "MMR_A_RESPONSE_MIN_AMP_DEG whose identity does not pass (fails or not measured) is a forced ripple of that "
+        "inequality, no episode of the angle (episodes.csv forced_wave = the inequality's key). Never a record-covering "
+        "episode nor a 1:1 angle",
+    )
+    mmr_planet_inequality_min_arcsec: float = _setting(
+        30.0,
+        'MMR_PLANET_INEQUALITY_MIN_ARCSEC',
+        'float',
+        "F6g reads a planetary inequality as a known forcing only when the wave it makes in its planets' mean longitudes "
+        "(const.PLANET_INEQUALITY_DLAMBDA_ARCSEC, measured on the package's planets over 1 Myr) is at least this "
+        "half-amplitude: the great inequality (2808\") and Uranus-Neptune 1:2 (301\"); Saturn-Uranus 1:3, Jupiter-Uranus "
+        "1:7, Venus-Earth 8:13 (1.5-4.5\") are 100-1000 times weaker and match a ripple's period only by chance. A "
+        "convention inside the empty gap 4.5-137\"",
+        convention=True,
+    )
     mmr_slow_swing_in_well: bool = _setting(
         True,
         'MMR_SLOW_SWING_IN_WELL',
@@ -1562,6 +1613,63 @@ class AnalysisSettings:
     )
     mmr_kin_corr_min: float = _setting(
         0.9, 'MMR_KIN_CORR_MIN', 'float', 'kinematic: slow sigma follows p varpi with correlation >= this', convention=True
+    )
+    mmr_well_residences: bool = _setting(
+        True,
+        'MMR_WELL_RESIDENCES',
+        'bool',
+        'two-body MMR (P3, rule G2w; analysis.residence): the stretches of sigma_f between crossings of the outer barrier of '
+        "the theory's moving well (its global maximum) that hold a closed cycle of psi = sigma - c(t) passing the tests "
+        'below are the episodes; an accepted run of sigma that such a crossing passes is rejected (barrier_crossed) and stays '
+        'a candidate (geometry.short_runs: drawn faint, counts nothing)',
+    )
+    mmr_outside_well_arc: bool = _setting(
+        True,
+        'MMR_OUTSIDE_WELL_ARC',
+        'bool',
+        "P2 (flag outside_well, v1.1.0 2026-11-28): when no counted swing librates in this resonance's well and sigma_f "
+        'makes no revolution over the whole window while that slow swing is one in its own well (G5w), the word is '
+        "insufficient_time and the window the candidate arc (523683 2U-9 100 kyr); the status stays uncertain",
+    )
+    mmr_well_lift_sigma_turns: int = _setting(
+        2,
+        'MMR_WELL_LIFT_SIGMA_TURNS',
+        'int',
+        "P3: a residence of the moving well is read as an episode of THIS angle only where sigma itself turns at least "
+        "this many times inside it (two: one half-swing of sigma between two turning points). A definition, not a bound "
+        "of trapping: a closed psi loop in a valid, adiabatic well is trapping whatever sigma does (in a well moving "
+        "faster than the libration speed sigma is monotonic; Codex 2026-11-29), but then the libration is not seen in "
+        "this angle and the row gives it no episode (its res_* columns keep the loop). Not fitted: 511724 8J-3 17-22 kyr "
+        "(the author 2026-11-27: no episode) has no prominent sigma turn there, 462672 8J-3's lifted pieces two each",
+        convention=True,
+    )
+    mmr_well_adiabatic_eps: float = _setting(
+        0.1,
+        'MMR_WELL_ADIABATIC_EPS',
+        'float',
+        "P3: a cycle of psi is read in the frozen moving well only when eps_c = |c''|/w0^2 and eps_w = |w0'|/w0^2 over the "
+        'cycle stay at most this (c the tracked minimum, w0 its small-oscillation frequency): about 0.1 rad of inertial '
+        'displacement of the equilibrium and 10 % change of the frequency per inverse frequency (Codex P3 review); above it '
+        'the model is unavailable there, not evidence of circulation',
+        convention=True,
+    )
+    mmr_well_member_overlap_min: float = _setting(
+        1.0,
+        'MMR_WELL_MEMBER_OVERLAP_MIN',
+        'float',
+        'P3: the composite moving well applies to a cycle when the two strongest planar members of the multiplet overlap, '
+        'S = (w_p + w_q) / |a_p - a_q| >= this (separatrix half-widths over the distance of the members in a, Morbidelli '
+        '2002 ch. 9); below it one member stands alone and the composite well is not the orbit\'s',
+        convention=True,
+    )
+    mmr_stall_smoothing_rev: float = _setting(
+        0.25,
+        'MMR_STALL_SMOOTHING_REV',
+        'float',
+        'the stall of a circulating angle (columns stl_*, the figure only; mmr.stall): sigma, p varpi and a are '
+        'low-passed at this x the mean revolution period of sigma before the longest stretch slower than the mean '
+        'circulation is read; a fraction so that one revolution keeps its own slowing and the faster forced waves go',
+        convention=True,
     )
     mmr_kin_slow_r2_max: float = _setting(
         0.2, 'MMR_KIN_SLOW_R2_MAX', 'float', 'kinematic: slow a_dot answers sin sigma_slow with R^2 <= this', convention=True
@@ -1638,6 +1746,15 @@ class AnalysisSettings:
         'members with node coefficients are enumerated when the median inclination to the invariable plane reaches '
         'this (their factor against the planar one of the same degree is (sin(i/2) / e)^2)',
         unit='deg',
+    )
+    mmr_subresonance_nodal_accept: bool = _setting(
+        True,
+        'MMR_SUBRESONANCE_NODAL_ACCEPT',
+        'bool',
+        'a nodal member (node coefficients, its angle from the invariable plane) that wins the multiplet scan is accepted '
+        'like a planar one: a derived row of its own and, by rule C, the catalogue row\'s status and resonant argument '
+        '(the author 2026-11-27, 462672 8J-3 via 8J-3-1+0+0-4; three-body too: 2003 UG22 8M-4S-7); off: listed only '
+        '(nodal_subresonance_candidate)',
     )
     mmr_subresonance_range_ratio: float = _setting(
         0.5, 'MMR_SUBRESONANCE_RANGE_RATIO', 'float', 'candidate: its center range <= this x the range of the catalog angle center'

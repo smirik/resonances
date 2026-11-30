@@ -14,7 +14,8 @@ reproduce the example's saved angle: the NEA production run saved none), else pr
 
 A planet still without a saved lambda gets a catalogue longitude (`MMRSeries.catalogue_longitudes`, the owner search
 alone): its lambda at the first row of the run's planets file (any grid), else from the solar-system cache of the
-run's epoch (provenance.solar_system_cache, else the run's run.json).
+run's epoch (provenance.solar_system_cache, else the run's run.json; when the recorded file is not there, the copy
+of the same name distributed with the benchmark data, <data>/cache/<name>).
 """
 
 from __future__ import annotations
@@ -29,7 +30,16 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 
 from resonances.resonance.analysis.mmr.context import CATALOGUE_PLANETS, catalogue_longitudes
-from resonances.resonance.analysis.mmr.models import PLANET_NAMES_ORDER, SAME_GRID_TOLERANCE, MMRSeries, PlanetSeries, Regime, ResonanceSpec
+from resonances.resonance.analysis.mmr.models import (
+    PLANET_NAMES_ORDER,
+    SAME_GRID_TOLERANCE,
+    MMRSeries,
+    PlanetSeries,
+    Regime,
+    ResonanceSpec,
+    in_plane,
+    plane_of,
+)
 
 DATA_ENV = 'RESONANCES_BENCHMARK_DATA'
 PLANET_FIELDS = ('a', 'e', 'inc', 'Omega', 'varpi', 'mean_longitude')
@@ -39,7 +49,7 @@ CHUNK_ROWS = 300_000  # rows pandas parses at a time when numpy cannot (empty fi
 
 
 def benchmark_root() -> Path:
-    """The tracked benchmark/ folder of the repository (labels.csv, DECISIONS.md, tools/)."""
+    """The tracked benchmark/ folder of the repository (labels.csv, tools/)."""
     return Path(__file__).resolve().parents[4] / 'benchmark'
 
 
@@ -172,25 +182,35 @@ def _run_planets(meta: Dict[str, Any], t_yr: np.ndarray, missing) -> Dict[str, P
     return _planets(folder, list(missing), order, len(t_raw), frame)
 
 
-def solar_system_longitudes(path: str | Path) -> Optional[Tuple[float, Dict[str, float]]]:
-    """(t [yr], heliocentric lambda_j [rad] of every planet) of a solar-system cache (a REBOUND binary written by
-    `IntegrationEngine.create_solar_system` at the run's epoch, particles hashed by name: the convention of the saved
-    planets); None when the file is missing or unreadable."""
+def solar_system_longitudes(path: str | Path, frame: str = 'heliocentric') -> Optional[Tuple[float, Dict[str, float]]]:
+    """(t [yr], lambda_j [rad] of every planet) of a solar-system cache (a REBOUND binary written by
+    `IntegrationEngine.create_solar_system` at the run's epoch, particles hashed by name), in the elements frame of the
+    saved planets (`data.frames`: 'heliocentric' or 'jacobi'); None when the file is missing or unreadable."""
     path = Path(path)
     if not path.exists():
         return None
-    return _read_solar_system(str(path), path.stat().st_mtime)
+    return _read_solar_system(str(path), path.stat().st_mtime, frame)
+
+
+def _solar_cache_file(path: str | Path) -> Path:
+    """A benchmark example's solar-system cache: the recorded path (relative to the working directory, or absolute),
+    else the copy of the same name distributed with the benchmark data (<data>/cache/<name>)."""
+    path = Path(path)
+    return path if path.exists() else data_root() / 'cache' / path.name
 
 
 @functools.lru_cache(maxsize=4)
-def _read_solar_system(path: str, mtime: float) -> Optional[Tuple[float, Dict[str, float]]]:
+def _read_solar_system(path: str, mtime: float, frame: str = 'heliocentric') -> Optional[Tuple[float, Dict[str, float]]]:
     """`solar_system_longitudes` of one file version (read once per process: every MMR of a run asks for it)."""
     import rebound
 
+    from resonances.data.frames import ElementsFrame
+
     try:
         sim = rebound.Simulation(path)
-        sun = sim.particles[0]
-        longitudes = {name: float(sim.particles[name].orbit(primary=sun).l) for name in PLANET_NAMES_ORDER}
+        orbits = ElementsFrame(sim, sim.N, frame=frame).orbits()
+        index = {sim.particles[i].hash.value: i for i in range(1, sim.N)}
+        longitudes = {name: float(orbits[index[sim.particles[name].hash.value] - 1].l) for name in PLANET_NAMES_ORDER}
     except Exception:  # noqa: BLE001 - another REBOUND version or a cache without these hashes: no catalogue
         return None
     return float(sim.t / TWO_PI), longitudes
@@ -231,7 +251,9 @@ def _catalogue(meta: Dict[str, Any], t_start_yr: float, planets: Dict[str, Plane
         return {}
     source = _run_file_longitudes(meta, missing)
     if source is None and _cache_path(meta):
-        source = solar_system_longitudes(_cache_path(meta))
+        source = solar_system_longitudes(
+            _solar_cache_file(_cache_path(meta)), (meta.get('regime') or {}).get('elements_frame', 'heliocentric')
+        )
     if source is None:
         return {}
     t_ref, longitudes = source
@@ -294,6 +316,23 @@ def load_series(example: str | Path, with_planets: bool = True) -> MMRSeries:
         angle_unwrapped_numpy=angle_raw,
         name=str(meta.get('name', folder.name)),
         catalogue_longitudes=_catalogue(meta, float(t[0]), planets) if with_planets else {},
+        primary_mass_ratio=_primary_mass_ratio(meta, frame['a'], t_raw),
     )
     series.validate()
-    return series
+    return in_plane(series, plane_of(spec))  # a nodal prograde angle: elements from the invariable plane
+
+
+def _primary_mass_ratio(meta: Dict[str, Any], a_raw: np.ndarray, t_raw: np.ndarray) -> float:
+    """`MMRSeries.primary_mass_ratio` of an example (item 7): the frame of its meta (no key: heliocentric, every
+    record before 2026-11-27) and the body's a at the start of the run (the row nearest t = 0)."""
+    from resonances.data import const
+    from resonances.data.frames import primary_mass_ratio
+
+    regime = meta.get('regime') or {}
+    frame = str(regime.get('elements_frame') or 'heliocentric')
+    if frame == 'heliocentric' or not len(a_raw):
+        return 1.0
+    a0 = float(np.asarray(a_raw, dtype=float)[int(np.argmin(np.abs(np.asarray(t_raw, dtype=float))))])
+    hill = float(regime.get('elements_coorbital_hill_factor', 3.0))
+    planets = {name: const.PLANETS_AXIS[name] for name in const.SOLAR_SYSTEM}
+    return primary_mass_ratio(frame, a0, planets, const.PLANETS_MASS, hill)

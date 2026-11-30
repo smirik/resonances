@@ -232,6 +232,10 @@ passes), but its turns read out/in 0.61 and 1.59: two kicks by Earth approaches,
 
 *Question.* Does $\sigma$ move in a fixed potential well, with the period that well predicts?
 
+The cycles read are those of $\sigma$'s own episodes; an episode lifted from the moving well (P3,
+[residences](geometry.md#residences-in-the-moving-well)) has passed its own loop test and is read as diagnostic here, so a
+lift can neither raise nor lower this check (round 3c, 279600 7J−3: the pooled fit failed only with the lifted cycle).
+
 *Measurement.* Within each cycle the energy is constant, so a potential $V_E$ (up to `SEPARATRIX_HARMONICS_MAX` = 2
 harmonics) is fitted from
 
@@ -566,9 +570,15 @@ $\Delta_s = m(\varpi_P - \varpi)$ plus node terms, including the members $\sigma
 through which an inclined orbit's center moves with $\omega$ (Gallardo 2006, §3). If member $s$ librates about a fixed
 center $c_s$, the catalog angle's center drifts as $c_s - \Delta_s(t)$. Nodal members join when the inclination to
 the invariable plane is at least `MMR_SUBRESONANCE_NODAL_INC_MIN_DEG` = 10°. Nodal members are evaluated in the
-invariable-plane frame and **listed for diagnosis only**: a nodal winner is never accepted. The check is then
-`not_measured`, with the flag and cap `nodal_subresonance_candidate` (confidence at most `medium`), and nothing is
-passed to the catalog row. What follows applies to accepted planar members.
+invariable-plane frame (every longitude, perihelion and node of the body and the angle's planets measured from that
+plane). Since 2026-11-27 a nodal winner of a two- or three-body scan is accepted like a planar one (`MMR_SUBRESONANCE_NODAL_ACCEPT`, the author on
+462672 8J−3: its catalogue angle circulates while $8\lambda_J - 3\lambda - \varpi_J - 4\Omega$, key `8J-3-1+0+0-4`,
+librates over the whole 50 kyr): it gets a row of its own and, by rule C, gives the catalog row its status and
+`resonant_argument`. Test E reads the planar multiplet's strength, which holds no node terms: it rejects planar members
+only, and the nodal row checks its strength by direct averaging, which holds them. A three-body nodal winner is accepted too
+(the author on 2003 UG22 8M−4S−7: $8\lambda_M - 4\lambda_S - 7\lambda + \varpi_S + \Omega_S + \Omega$, key
+`8M-4S-7+0+1+0+0+1+1`, librates near 200–220° for about 20 kyr: resonant/certain). With the setting off a nodal winner
+is listed only (check `not_measured`, flag and cap `nodal_subresonance_candidate`). What follows applies to both.
 
 A member that stands still is not enough: in a libration about a moving well every member's frame looks steady. A
 member is accepted when its center range is at most `MMR_SUBRESONANCE_RANGE_RATIO` = 0.5 of the catalog angle's and

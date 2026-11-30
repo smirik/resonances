@@ -9,6 +9,7 @@ planets) from the saved files, which is all the classifier and the plotters read
 from __future__ import annotations
 
 import contextlib
+import csv
 import datetime
 import gzip
 import hashlib
@@ -33,6 +34,35 @@ DATA = Path(os.environ.get('RESONANCES_BENCHMARK_DATA') or BENCH / 'data').expan
 EXAMPLES = DATA / 'examples'
 RUNS = DATA / 'runs'
 REVIEW = DATA / 'review'
+INPUTS = DATA / 'inputs'  # inputs of the tools, distributed with the benchmark data (inputs/README.md there)
+# The author's free-text comments stay out of git: the label importers append them here (git-ignored), no loader reads it
+COMMENTS_CSV = BENCH / 'local' / 'label_comments.csv'
+COMMENT_COLUMNS = ['file', 'key_column', 'key', 'column', 'text']
+
+
+def new_comments(rows, path: Path = COMMENTS_CSV) -> list:
+    """The comment rows (dicts with COMMENT_COLUMNS) not yet in the local comment file."""
+    if not Path(path).exists():
+        return list(rows)
+    with open(path, newline='') as f:
+        have = {tuple(r.get(c, '') for c in COMMENT_COLUMNS) for r in csv.DictReader(f)}
+    return [r for r in rows if tuple(r[c] for c in COMMENT_COLUMNS) not in have]
+
+
+def append_comments(rows, path: Path = COMMENTS_CSV) -> int:
+    """Append the comment rows not yet in the local comment file (a header first when it is new); how many."""
+    new = new_comments(rows, path)
+    if not new:
+        return 0
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'a', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=COMMENT_COLUMNS, lineterminator='\n')
+        if f.tell() == 0:
+            writer.writeheader()
+        writer.writerows(new)
+    return len(new)
+
+
 LABELS = BENCH / 'labels.csv'
 
 SCHEMA_VERSION = 1

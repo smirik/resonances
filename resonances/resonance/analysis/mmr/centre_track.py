@@ -46,9 +46,11 @@ import numpy as np
 from resonances.resonance.analysis import geometry as geometry_module
 from resonances.resonance.analysis.geometry import MovingWell
 from resonances.resonance.analysis.mmr import averaged_potential as averaging
+from resonances.resonance.analysis.mmr import multiplet
 from resonances.resonance.analysis.mmr import strength as strength_module
-from resonances.resonance.analysis.mmr.coorbital import GM_SUN
+from resonances.resonance.analysis.mmr.context import gm_primary as context_gm
 from resonances.resonance.analysis.mmr.models import Context, MMRSeries, ResonanceKind
+from resonances.resonance.analysis.residence import LoopTheory, RecordWell
 from resonances.resonance.analysis.settings import AnalysisSettings
 
 NAN = float('nan')
@@ -183,11 +185,154 @@ class WellAlongRecord:
         order = sorted(centres)
         return MovingWell(WELL_OK, self.nodes[order], np.array([centres[k] for k in order]))
 
+    # --- the whole record: residences in the moving well (P3, `analysis.residence`) -------------------------------
+
+    def profile(self, time_yr: float):
+        """(sigma grid [rad], V = scale <D> with L and with L / 2 nodes per turn [rad^2/yr^2], closest approach [Hill
+        radii]) at `time_yr`: the coarse grid of mmr_strength_sigma_grid points over one turn, one attempt at
+        mmr_strength_nodes_per_turn (the track needs the shape of the well, the twin says where it is not converged);
+        cached per time."""
+        key = ('profile', float(time_yr))
+        if key not in self._elements:
+            nodes = int(self.rule.nodes_per_turn)
+            line = self.line(float(time_yr), nodes)
+            coarse = np.unique(np.round(np.arange(self.rule.sigma_grid) * nodes / self.rule.sigma_grid).astype(np.int64))
+            full, half, closest = line.evaluate(coarse)
+            body, planet, _ = self.elements(float(time_yr))
+            scale = self.scale(body)
+            self._elements[key] = (line.sigma(coarse), scale * full, scale * half, float(np.min(closest)) / self.hill_au(planet))
+        return self._elements[key]
+
+    def record_track(self, t0_yr: float, t1_yr: float, t_yr: np.ndarray, angle_f: np.ndarray):
+        """The moving well over [t0, t1] (`residence.RecordWell`): at every node of the record from the one before t0 to
+        the one after t1 the profile's minima and maxima (`_extrema`); the tracked minimum starts at the minimum nearest
+        sigma_f at the first node and continues node by node into the minimum whose basin (between its neighbouring
+        maxima) holds the previous centre; when none does, or the number of minima changes and the old basin is gone
+        (a minimum merged with a saddle), the branch ends there: the node is invalid and the track restarts at the
+        minimum nearest sigma_f (Codex P3: never descend silently into another well). The outer barrier is the global
+        maximum placed in (c, c + 2 pi). A node is valid with a well, the curvature at its minimum from L and L / 2
+        agreeing within mmr_strength_quadrature_tol and the body farther than mmr_strength_min_distance_hill Hill radii
+        from the planet along the average. None without a well model or nodes."""
+        if not self.available:
+            return None
+        first = max(0, int(np.searchsorted(self.nodes, t0_yr, 'right')) - 1)
+        last = min(len(self.nodes) - 1, int(np.searchsorted(self.nodes, t1_yr, 'left')))
+        if last - first < 1:
+            return None
+        t, sigma_f = np.asarray(t_yr, dtype=float), np.asarray(angle_f, dtype=float)
+        finite = np.isfinite(sigma_f)
+        if np.count_nonzero(finite) < 2:
+            return None
+        times, centres, barriers, omegas, valid, minima = [], [], [], [], [], []
+        previous = NAN
+        observed_at = np.interp(self.nodes[first : last + 1], t[finite], sigma_f[finite])  # sigma_f at the nodes
+        for node in range(first, last + 1):
+            time = float(self.nodes[node])
+            sigma, full, half, closest = self.profile(time)
+            observed = float(observed_at[node - first])
+            lows, highs = _extrema(sigma, full), _extrema(sigma, -full)
+            ok = len(lows) > 0 and len(highs) > 0 and np.all(np.isfinite(full)) and closest >= self.settings.mmr_strength_min_distance_hill
+            if not ok:
+                for column, value in ((times, time), (centres, NAN), (barriers, NAN), (omegas, NAN), (valid, False), (minima, len(lows))):
+                    column.append(value)
+                previous = NAN
+                continue
+            chosen = _basin_of(lows, highs, previous) if np.isfinite(previous) else None
+            restart = chosen is None  # no basin holds the previous centre: the branch ends (a minimum met a saddle)
+            if chosen is None:
+                chosen = min(lows, key=lambda x: abs(float(geometry_module.wrap_pi(x[0] - observed))))
+                reference = observed
+            else:
+                reference = previous
+            centre = reference + float(geometry_module.wrap_pi(chosen[0] - reference))
+            twin = _curvature_at(sigma, half, chosen[0])
+            converged = np.isfinite(twin) and abs(twin - chosen[2]) <= self.rule.tolerance * abs(chosen[2])
+            top = max(highs, key=lambda x: -x[1])  # the global maximum of V (the extrema of -V: the lowest -V)
+            times.append(time)
+            centres.append(centre)
+            barriers.append(centre + float(np.mod(top[0] - centre, TWO_PI)))
+            omegas.append(float(np.sqrt(chosen[2])) if chosen[2] > 0 else NAN)
+            valid.append(bool(converged and chosen[2] > 0 and not (restart and np.isfinite(previous))))
+            minima.append(len(lows))
+            previous = centre
+        centres_a, barriers_a = np.asarray(centres, dtype=float), np.asarray(barriers, dtype=float)
+        good = np.isfinite(centres_a)
+        if np.count_nonzero(good) < 2:
+            return None
+        times_a = np.asarray(times, dtype=float)
+        # an invalid node keeps the neighbours' interpolation (it is marked invalid; the crossings there are merged)
+        centres_a = np.interp(times_a, times_a[good], centres_a[good])
+        barriers_a = np.interp(times_a, times_a[good], barriers_a[good])
+        omega = np.asarray(omegas, dtype=float)
+        return RecordWell(times_a, centres_a, barriers_a, omega, np.asarray(valid, dtype=bool), np.asarray(minima, dtype=int))
+
+    def loop(self, t0_yr: float, t1_yr: float, starts_rad):
+        """`residence.LoopTheory` of a cycle over [t0, t1]: at its middle time the orbits through `starts_rad` (at rest,
+        psi's turning points moved onto the well) in V = scale <D> (`averaged_potential.orbit_in_profile` on the tiled
+        coarse profile, its twin from L / 2 within mmr_strength_quadrature_tol), the period their mean and the largest
+        |sigma_dot| on the loop sqrt(2 (E - min V)) between its turning points (the profile of the node nearest the middle:
+        nodes are at most one element window apart); nan where not measured or within
+        mmr_strength_min_distance_hill Hill radii. The overlap S of the two strongest planar members (`member_overlap`)."""
+        if not self.available:
+            return LoopTheory()
+        middle = (float(t0_yr) + float(t1_yr)) / 2
+        node = float(self.nodes[int(np.argmin(np.abs(self.nodes - middle)))])  # the node nearest the middle (its profile)
+        sigma, full, half, closest = self.profile(node)
+        overlap = self.member_overlap(t0_yr, t1_yr)
+        if not (np.all(np.isfinite(full)) and np.all(np.isfinite(half))) or closest < self.settings.mmr_strength_min_distance_hill:
+            return LoopTheory(overlap=overlap)
+        grid = np.concatenate([sigma - TWO_PI, sigma, sigma + TWO_PI])
+        values, twins = np.tile(full, 3), np.tile(half, 3)
+        periods, rates = [], []
+        for start in starts_rad:
+            inside = float(sigma[0] + np.mod(float(start) - sigma[0], TWO_PI))
+            period, lower, upper = averaging.orbit_in_profile(grid, values, inside)
+            twin, _, _ = averaging.orbit_in_profile(grid, twins, inside)
+            if not (np.isfinite(period) and np.isfinite(twin) and abs(period - twin) <= self.rule.tolerance * period):
+                return LoopTheory(overlap=overlap)
+            fine = np.linspace(lower, upper, 64)
+            energy = float(np.interp(inside, grid, values))
+            bottom = float(np.min(np.interp(fine, grid, values)))
+            periods.append(period)
+            rates.append(float(np.sqrt(max(2 * (energy - bottom), 0.0))))
+        return LoopTheory(float(np.mean(periods)), float(np.max(rates)), overlap)
+
+    def member_overlap(self, t0_yr: float, t1_yr: float) -> float:
+        """S = (w_p + w_q) / (|j_p - j_q| x delta a) of the two strongest planar members of the multiplet over [t0, t1]
+        (`multiplet.cached_coefficients` at the elements of its middle, half-widths a sqrt(16 mu_eff / 3), the spacing
+        `multiplet.member_spacing_au` from the mean rates of varpi and varpi_P there; Morbidelli 2002 ch. 9; Codex P3
+        review: S = 2 (w0_p + w0_q) / (|p - q| |beta_dot|) for cosine pendula); nan for one member, no theory or no rate."""
+        spec = self.spec
+        if spec.kind != ResonanceKind.TWO_BODY:
+            return NAN
+        js = multiplet.planar_members(spec.planet_coefficients[0], spec.body_coefficient)
+        if len(js) < 2:
+            return NAN
+        middle = (float(t0_yr) + float(t1_yr)) / 2
+        body, planet, _ = self.elements(middle)
+        try:
+            coefficients, _ = multiplet.cached_coefficients(
+                spec.key, spec.planet_coefficients[0], spec.body_coefficient, body.a, planet.a, body.orbit.e, planet.orbit.e, self.mu, js
+            )
+        except (ValueError, FloatingPointError):
+            return NAN
+        span = (self.t >= t0_yr) & (self.t <= t1_yr)
+        saved = self.series.planets.get(self.name)
+        if np.count_nonzero(span) < 3 or saved is None:
+            return NAN
+        rate = float(np.polyfit(self.t[span], np.unwrap(np.asarray(self.series.varpi, dtype=float)[span]), 1)[0])
+        planet_rate = float(np.polyfit(self.t[span], np.unwrap(np.asarray(saved.varpi, dtype=float)[span]), 1)[0])
+        spacing = multiplet.member_spacing_au(body.a, rate, planet_rate, spec.body_coefficient)
+        order = np.argsort(-np.abs(coefficients))[:2]
+        widths = body.a * np.sqrt(16 * multiplet.mu_eff(np.abs(coefficients[order]), body.a) / 3)
+        separation = abs(int(js[order[0]]) - int(js[order[1]])) * spacing
+        return float(np.sum(widths) / separation) if separation > 0 else NAN
+
     # --- the period in the full well ---------------------------------------------------------------------------
 
     def scale(self, body: averaging.Ellipse) -> float:
         """3 k^2 mu_P n^2 a [rad^2/yr^2 per au^-1]: V = scale x <D> is the potential of sigma_ddot = -dV/dsigma."""
-        mean_motion_sq = GM_SUN / body.a**3
+        mean_motion_sq = context_gm() / body.a**3
         return float(3 * self.spec.body_coefficient**2 * self.mu * mean_motion_sq * body.a)
 
     def periods(self, time_yr: float, starts_rad: Sequence[float], kinetic: Optional[Sequence[float]] = None) -> np.ndarray:
@@ -207,6 +352,46 @@ class WellAlongRecord:
         if result.closest_au / self.hill_au(planet) < self.settings.mmr_strength_min_distance_hill:
             return blank
         return result.periods
+
+
+def _extrema(sigma: np.ndarray, values: np.ndarray) -> List[Tuple[float, float, float]]:
+    """The local minima of `values` on the circular grid `sigma` (one turn, uniform): (position [rad], value,
+    curvature) of the parabola through each discrete minimum and its two neighbours (pass -V for the maxima)."""
+    n = len(values)
+    if n < 3:
+        return []
+    step = TWO_PI / n
+    left, right = np.roll(values, 1), np.roll(values, -1)
+    out = []
+    for i in np.flatnonzero((values < left) & (values <= right)):
+        a, b, c = float(values[(i - 1) % n]), float(values[i]), float(values[(i + 1) % n])
+        bend = a - 2 * b + c
+        shift = 0.5 * (a - c) / bend if bend != 0 else 0.0
+        out.append((float(sigma[i] + shift * step), b - 0.25 * (a - c) * shift, bend / step**2))
+    return out
+
+
+def _curvature_at(sigma: np.ndarray, values: np.ndarray, position: float) -> float:
+    """The parabola curvature of `values` at the grid point nearest `position` (circular), nan for a short grid."""
+    n = len(values)
+    if n < 3:
+        return NAN
+    step = TWO_PI / n
+    i = int(np.argmin(np.abs(geometry_module.wrap_pi(sigma - position))))
+    return float((values[(i - 1) % n] - 2 * values[i] + values[(i + 1) % n]) / step**2)
+
+
+def _basin_of(lows, highs, previous: float):
+    """The minimum of `lows` whose basin, between its neighbouring maxima of `highs`, holds `previous`; None."""
+    tops = sorted(float(np.mod(h[0], TWO_PI)) for h in highs)
+    for low in lows:
+        position = float(np.mod(low[0], TWO_PI))
+        right = min(((top - position) % TWO_PI for top in tops), default=np.pi)
+        left = min(((position - top) % TWO_PI for top in tops), default=np.pi)
+        offset = float(geometry_module.wrap_pi(previous - low[0]))
+        if -left < offset < right:
+            return low
+    return None
 
 
 def turning_point_energy(well: WellAlongRecord, time_yr: float, value_rad: float, middle_rad: float) -> Tuple[float, float, float]:

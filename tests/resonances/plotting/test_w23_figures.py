@@ -150,7 +150,8 @@ def test_an_s_term_figure_draws_the_inclination_response():
 
 @pytest.mark.benchmark
 def test_591986_zlk_labels_of_the_bottom_row_do_not_collide():
-    """591986 ZLK: the y label of (i) ('e_free sin ω_free') was printed over the color bar's 't, kyr'."""
+    """591986 ZLK (the 4-Myr record since 2026-11-28; the 500-kyr fixture record left the benchmark): the y label of
+    (i) ('e_free sin ω_free') was printed over the color bar's 't, kyr'."""
     import sys
     from pathlib import Path
 
@@ -158,14 +159,14 @@ def test_591986_zlk_labels_of_the_bottom_row_do_not_collide():
     sys.path.insert(0, str(tools))
     import bench_io as bio
 
-    if not (bio.EXAMPLES / 'zlk__591986__LK').exists():
+    if not (bio.EXAMPLES / 'zlk__591986__LK__4myr').exists():
         pytest.skip('benchmark data not available')
     import reclassify_secular_zlk as rsz
     from resonances.plotting.secular_plots import draw_long_period_combined
 
-    sim, body, resonance = rsz.build_simulation(bio.load_example('zlk__591986__LK', with_planets=False))
+    sim, body, resonance = rsz.build_simulation(bio.load_example('zlk__591986__LK__4myr', with_planets=False))
     sim.identify_librations()
-    row = rsz._extra_columns(rsz.summary_row('zlk__591986__LK', body, resonance))
+    row = rsz._extra_columns(rsz.summary_row('zlk__591986__LK__4myr', body, resonance))
     fig = draw_long_period_combined(sim.long_period_analysis(body, resonance), row=row, free_elements=body.free_elements)
     fig.canvas.draw()
     bar = next(ax for ax in fig.axes if ax.get_title(loc='left').startswith('t, '))

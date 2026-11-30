@@ -25,7 +25,7 @@ import bisect
 import math
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Callable, Dict, List, Optional, Protocol, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple
 
 import numpy as np
 from scipy import signal
@@ -211,6 +211,8 @@ class RejectReason(StrEnum):
     OVER_THE_TOP = 'over_the_top'  # too few TPs because the angle went over the top next to the run
     EDGE = 'edge'  # the slow edge half-cycle trimmed off a run whose centre moves (`_trim_slow_edges`)
     NO_CLOSED_CYCLE = 'no_closed_cycle'  # no full cycle of the run returns about its centre (`closure_ratios`)
+    # MMR two-body (P3, `residence.apply`): sigma_f passes the outer barrier of the theory's moving well inside the run
+    BARRIER_CROSSED = 'barrier_crossed'
     NONE = ''
     # why an ACCEPTED run is no librating episode of the angle (episodes.csv `ineligible_reason`, W28 C11,
     # `episode_eligibility`); never a `reject_reason`: the run stays accepted, the status does not count it
@@ -616,6 +618,9 @@ class Episode:
     # run continues beyond them through cycles that hold none without crossing a separatrix (`_accept_well_core`);
     # () when every cycle of the run holds one (or for any other run). The core, not the run, gives `core_cycles`
     held_core: Tuple[float, float] = ()
+    # MMR two-body (P3, `residence`): the residence in the theory's moving well this episode is (None: a run of sigma)
+    well_residence: Optional[Any] = None
+    well_span: Tuple[float, float] = ()  # its span of that residence [yr] (`residence.held_spans`)
 
     @property
     def core_t0_yr(self) -> float:
@@ -1017,6 +1022,9 @@ class Geometry:
     # of `covering_union` (`gap_band_overshoot`); None otherwise, dropped with the averaged angle
     angle_f: Optional[np.ndarray] = None
     angle_f_t_yr: Optional[np.ndarray] = None
+    # MMR: the caller's track of the moving well (`FilteredAngle.well_model`, `mmr.centre_track`), for the span of
+    # `covering_union` read in psi (`span_ranges_in_well`); None otherwise, dropped with the averaged angle
+    well_model: Optional[WellModel] = field(default=None, repr=False, compare=False)
     # MMR: accepted runs judged forced waves of another argument (`mmr.models.ForcedWave`, set by the MMR analysis
     # after their response is measured, `mmr.decide.forced_wave_episodes`); they stay in `runs` (episodes.csv) but are
     # no episodes of the angle. Empty for secular/ZLK
@@ -1035,6 +1043,9 @@ class Geometry:
     # MMR 1:1 (rule coorbital_edge_turn): every reversal of the averaged raw angle read in the edge trims, with its
     # outcome; those added are turning points of `turning_points` (`EdgeTurn.added`)
     edge_turns: List[EdgeTurn] = field(default_factory=list)
+    # MMR two-body (P3): the residences in the theory's moving well (`residence.WellResidences`; None: not measured)
+    well_residences: Optional[Any] = None
+    terminal_capture: Optional[Any] = None  # P3 fix 5 (`residence.TerminalCapture`)
     # MMR 1:1 (rule coorbital_leg, W28 C6): the legs of the averaged angle outside every accepted run, with their turns
     # and local law (`coorbital_single_legs`); the decision's leaf G4c reads them (`mmr.decide`). Small data: kept when
     # the arrays are dropped
@@ -1212,6 +1223,10 @@ class Geometry:
             }
         )
         columns.update(_action_step_columns(self.action_steps))
+        if self.well_residences is not None:
+            columns.update(self.well_residences.to_columns())
+        if self.terminal_capture is not None:
+            columns.update(self.terminal_capture.columns)
         return columns
 
     def entry_suspected(self) -> bool:
@@ -1886,7 +1901,7 @@ def half_turn_cut(tp: TurningPoints, settings: AnalysisSettings) -> bool:
     return len(split_runs(tp, settings)) > len(split_runs(replace(tp, break_half_amplitude_rad=np.pi), settings))
 
 
-def _turn_count(series: np.ndarray, prominence: float) -> int:
+def turn_count(series: np.ndarray, prominence: float) -> int:
     if len(series) < 3:
         return 0
     maxima, _ = signal.find_peaks(series, prominence=prominence)
@@ -1901,6 +1916,24 @@ def centre_bands_overlap(cycle_mids: np.ndarray, cycle_amps: np.ndarray) -> bool
     if not len(mids):
         return False
     return bool(np.max(mids - amps) < np.min(mids + amps))
+
+
+def centre_modulated(cycle_mids: np.ndarray, prominence_rad: float, settings: AnalysisSettings) -> bool:
+    """The full-cycle centres turn back at least libration_centre_returns_modulated times (prominence p_c,
+    `centre_prominence`) within a range below libration_modulated_range_max_rad: a modulated centre, not a drift
+    (`_classify_run`). False for no cycle."""
+    mids = np.asarray(cycle_mids, dtype=float)
+    if not len(mids):
+        return False
+    returns = turn_count(mids, prominence_rad)
+    return bool(returns >= settings.libration_centre_returns_modulated and float(np.ptp(mids)) < settings.libration_modulated_range_max_rad)
+
+
+def centre_holds(cycle_mids: np.ndarray, cycle_amps: np.ndarray, prominence_rad: float, settings: AnalysisSettings) -> bool:
+    """The centre test of an episode, the opposite of `RejectReason.CENTRE_MOVES` in one frame: the cycle bands share
+    a point (`centre_bands_overlap`) or the centre is modulated (`centre_modulated`). `residence.apply` reads it in psi
+    for a lifted span."""
+    return centre_bands_overlap(cycle_mids, cycle_amps) or centre_modulated(cycle_mids, prominence_rad, settings)
 
 
 def band_margin(cycle_mids: np.ndarray, cycle_amps: np.ndarray) -> float:
@@ -1978,6 +2011,7 @@ def _classify_run(
     settings: AnalysisSettings,
     window: Optional[Tuple[float, float]] = None,
     well_model: Optional[WellModel] = None,
+    frame_joined: bool = False,
 ) -> Episode:
     """Accept a run as an episode (>= libration_min_turning_points TPs, a stationary or modulated
     centre and at least one closed full cycle, `closure_ratios`) or reject it with `too_few_tp`, `centre_moves`,
@@ -2011,16 +2045,20 @@ def _classify_run(
     cycle_times, cycle_mids, cycle_amps = cycle_centres(times, values)
     if len(cycle_mids):
         shift = float(cycle_mids[-1] - cycle_mids[0])
-        overlap = centre_bands_overlap(cycle_mids, cycle_amps)
+        # a run joined by rule q in psi (`frame_joined`) holds a half-swing over the top in sigma, which has no band
+        # there: its bands overlap whatever the angle does (511724 8J-3: a 648-deg half-swing, bands of +-324 deg), so
+        # such a run is judged in the frame that joined it, psi (P1, v1.1.0 2026-11-27). Not the 1:1 joins in wells
+        # (`_join_in_wells`): a horseshoe's swing about its compound well is a band of its own (439908)
+        over_top = frame_joined and bool(np.any(amps >= tp.break_half_amplitude_rad))
+        overlap = centre_bands_overlap(cycle_mids, cycle_amps) and not over_top
         mean_amp = float(np.mean(amps))
         shift_over_amp = abs(shift) / mean_amp if mean_amp > 0 else NAN
-        returns = _turn_count(cycle_mids, centre_prominence(tp.run_prominence(run), settings))
-        centre_range = float(np.ptp(cycle_mids))
+        returns = turn_count(cycle_mids, centre_prominence(tp.run_prominence(run), settings))
         centre_mod = float(np.mean(mids) % TWO_PI)
     else:
-        shift, overlap, shift_over_amp, returns, centre_range = NAN, False, NAN, 0, NAN
+        shift, overlap, shift_over_amp, returns = NAN, False, NAN, 0
         centre_mod = float(values[0] % TWO_PI) if len(values) else NAN
-    modulated = returns >= settings.libration_centre_returns_modulated and centre_range < settings.libration_modulated_range_max_rad
+    modulated = centre_modulated(cycle_mids, centre_prominence(tp.run_prominence(run), settings), settings)
     moving = MovingFrame()
     if not (overlap or modulated) and len(run) >= settings.libration_min_turning_points and len(cycle_mids):
         moving = _moving_frame(times, values, cycle_times, cycle_mids, well_model)
@@ -2354,6 +2392,108 @@ def _trim_slow_edges(
         return None
     lo, hi = max(passing, key=lambda cut: (cut[1] - cut[0], times[cut[1]] - times[cut[0]], -times[cut[0]]))
     return [piece for piece in (run[:lo], run[lo : hi + 1], run[hi + 1 :]) if len(piece)]
+
+
+def _cut_edge_step(
+    tp: TurningPoints,
+    run: np.ndarray,
+    record: Tuple[float, float],
+    window: Tuple[float, float],
+    settings: AnalysisSettings,
+    well_model: Optional[WellModel] = None,
+    barrier: Optional[Any] = None,
+) -> Optional[List[np.ndarray]]:
+    """The pieces [entry, core, exit] (empty ones dropped) of a run whose centre moves only in a short tail at an end
+    (rule edge_step_cut, LIBRATION_EDGE_STEP_CUT, v1.1.0 2026-11-28; the author on 1865 5E+4M-8: "marking the episodes
+    is geometry, physics judges them after"): the core keeps a measured centre (>= max(libration_min_turning_points,
+    2 libration_centre_min_estimates + 1) TPs) and is accepted by `_classify_run`; the tail beyond it has fewer TPs
+    than that (no regime of its own, so `split_at_regime_changes` cannot cut there) and its first TP lies outside the
+    core's band (farther from the mean of the core's cycle centres than its largest cycle half-amplitude). Whether the
+    tail is another regime is read, where it can be, in the theory's moving well (`barrier`, `residence.EdgeBarrier`,
+    two-body angles with P3; 2026-11-29, Codex): sigma_f passes the outer barrier between the core's boundary TP and
+    the tail's first and keeps away from it over the tail; no such passage, no cut, however wide the swing (no
+    evidence of an escape, which is not a proof of one libration). Where the well cannot be read (no theory,
+    three-body, the well invalid or not adiabatic at the junction or on the tail, a one-TP tail) the cut is geometric
+    segmentation: the half-cycle into the tail swings at least
+    LIBRATION_EDGE_STEP_SWING_RATIO times wider than any half-cycle of the core (a convention). The core is the
+    longest such; the tails are rejected `edge` pieces. 1865 5E+4M-8 (three-body, NEA, 20 kyr, Jacobi record): 6 TPs
+    at 18.15-18.94 kyr about one centre (half-swings 17-32 deg, P 310 yr), then a half-cycle of 197 deg (3.1 times)
+    and 3 TPs 160 deg away, the run rejected whole for centre_moves. None when no such cut gives an accepted core."""
+    if not settings.libration_edge_step_cut:
+        return None
+    times = np.asarray(tp.times_yr, dtype=float)[run]
+    values = np.asarray(tp.values_rad, dtype=float)[run]
+    n = len(run)
+    side = max(settings.libration_min_turning_points, 2 * settings.libration_centre_min_estimates + 1)
+    halves = np.abs(np.diff(values)) / 2  # half-cycle h joins TPs h and h + 1
+    ratio = settings.libration_edge_step_swing_ratio
+    best = None
+    for lo in range(0, side):
+        for hi in range(n - 1, n - 1 - side, -1):
+            if hi - lo + 1 < side or (lo == 0 and hi == n - 1) or (best is not None and hi - lo <= best[1] - best[0]):
+                continue
+            _, mids, amps = cycle_centres(times[lo : hi + 1], values[lo : hi + 1])
+            if not len(mids):
+                continue
+            centre, reach = float(np.mean(mids)), float(np.max(amps))
+            swing = float(np.max(halves[lo:hi]))  # the core's largest half-swing
+            period = 2 * float(np.median(np.diff(times[lo : hi + 1])))
+            # (the tail's first TP, the half-cycle into it, the core's boundary TP, the tail's TPs from the junction on)
+            ends = ((lo - 1, lo - 1, lo, times[lo - 1 :: -1]),) if lo else ()
+            ends += ((hi + 1, hi, hi, times[hi + 1 :]),) if hi < n - 1 else ()
+            leaves = []
+            for i, h, inner, tail in ends:
+                passage = barrier.passage(times[inner], times[i], tail, period, settings) if barrier is not None else None
+                another = halves[h] >= ratio * swing if passage is None else passage
+                leaves.append(abs(values[i] - centre) > reach and another)
+            if all(leaves) and _classify_run(0, tp, run[lo : hi + 1], record, settings, window, well_model).accepted:
+                best = (lo, hi)
+    if best is None:
+        return None
+    lo, hi = best
+    return [piece for piece in (run[:lo], run[lo : hi + 1], run[hi + 1 :]) if len(piece)]
+
+
+def _cut_pieces(
+    first: int,
+    tp: TurningPoints,
+    run: np.ndarray,
+    record: Tuple[float, float],
+    window: Tuple[float, float],
+    settings: AnalysisSettings,
+    well_model: Optional[WellModel],
+    fired: Optional[set],
+    barrier: Optional[Any] = None,
+) -> Optional[List[Episode]]:
+    """The last cuts of a run whose centre moves (MMR): its regime changes (`split_at_regime_changes`), else a short
+    tail leaving the core's band (`_edge_step_pieces`, `barrier`: `_cut_edge_step`); None when neither applies."""
+    cut = split_at_regime_changes(tp, run, settings)
+    split = _regime_pieces(tp, cut, first, record, window, settings, well_model, fired) if cut else None
+    return split if split is not None else _edge_step_pieces(first, tp, run, record, window, settings, well_model, fired, barrier)
+
+
+def _edge_step_pieces(
+    first: int,
+    tp: TurningPoints,
+    run: np.ndarray,
+    record: Tuple[float, float],
+    window: Tuple[float, float],
+    settings: AnalysisSettings,
+    well_model: Optional[WellModel],
+    fired: Optional[set],
+    barrier: Optional[Any] = None,
+) -> Optional[List[Episode]]:
+    """The episodes of `_cut_edge_step`'s pieces: the core as `_classify_run` reads it, the tails rejected `edge` (the
+    swing out of the core's well is no regime, whatever a lone cycle of it reads); None without the cut."""
+    stepped = _cut_edge_step(tp, run, record, window, settings, well_model, barrier)
+    if stepped is None:
+        return None
+    if fired is not None:
+        fired.add(rules.Rule.EDGE_STEP_CUT)
+    core = max(range(len(stepped)), key=lambda i: len(stepped[i]))
+    split = [_classify_run(first + i, tp, piece, record, settings, window, well_model) for i, piece in enumerate(stepped)]
+    edge = dict(accepted=False, reject_reason=RejectReason.EDGE)
+    return [piece if i == core and piece.accepted else replace(piece, **edge) for i, piece in enumerate(split)]
 
 
 def _trim_outside_well(
@@ -2715,7 +2855,7 @@ def split_at_regime_changes(tp: TurningPoints, run: np.ndarray, settings: Analys
        the median full period of the run, which the stall's own must match within libration_regular_period_ratio); it
        is cut out as a piece of its own (385266 16N-27: the slow centre stops at
        55-100 kyr between descents of 7-11 deg/kyr). The criterion is relative to the swing, so a steady drift of the
-       centre has no stall and is not cut ("произвольно резать нельзя", D report 2026-10-19).
+       centre has no stall and is not cut (no arbitrary cuts, D report 2026-10-19).
 
     Only for the MMR (`FilteredAngle.split_regimes`). The caller keeps the cut only when the regimes it claims are
     accepted: a fragment left over by a cut is no reason to cut (1627 3V-4M-7: a stall of 55 TPs that is no episode,
@@ -3912,6 +4052,7 @@ def _find_episodes(
     angle: Optional['FilteredAngle'] = None,
     return_bounds: Optional[Tuple[float, float]] = None,
     fired: Optional[set] = None,
+    barrier: Optional[Any] = None,
 ) -> List[Episode]:
     """Every run classified. A run of a secular or ZLK angle (`FilteredAngle.turning_centre`) rejected with
     `centre_moves` is first accepted whole when it stays within a turn and its centre turns back
@@ -3954,7 +4095,7 @@ def _find_episodes(
     runs, joined = _frame_join(tp, split_runs(tp, settings), record, window, settings, well_model, fired)
     for run in runs:
         first = first_id + len(episodes)
-        episode = _classify_run(first, tp, run, record, settings, window)
+        episode = _classify_run(first, tp, run, record, settings, window, frame_joined=_holds(run, joined))
         if returns and len(run) == 2 and episode.reject_reason in (RejectReason.TOO_FEW_TP, RejectReason.OVER_THE_TOP):
             cycle = phase_return(angle, tp, run, settings, return_bounds)
             episode = _returned(episode, cycle, record, window) if cycle is not None else episode
@@ -3962,7 +4103,7 @@ def _find_episodes(
         if episode.reject_reason != RejectReason.CENTRE_MOVES:
             episodes.append(episode)
             continue
-        pieces = _moving_centre_pieces(first, tp, run, episode, record, window, settings, well_model, joined, cuts, fired)
+        pieces = _moving_centre_pieces(first, tp, run, episode, record, window, settings, well_model, joined, cuts, fired, barrier)
         if not any(piece.accepted for piece in pieces):
             cored = _accept_well_core(first, tp, run, episode, record, window, settings, angle)
             if cored is not None:
@@ -3985,16 +4126,19 @@ def _moving_centre_pieces(
     joined: frozenset,
     cuts: bool,
     fired: Optional[set],
+    barrier: Optional[Any] = None,
 ) -> List[Episode]:
     """The pieces of a run the band test rejects with `centre_moves` (`episode`, its whole-run classification), as
     `_find_episodes` describes them: its regular stretch, its slow edges trimmed, the frame of a moving well, its
-    regime cuts; [episode] when none applies."""
+    regime cuts, a short tail at an end that leaves the core's band (`_cut_edge_step`, MMR only); [episode] when none
+    applies."""
     pieces = _split_regular(tp, run, settings)
     if len(pieces) > 1:
         regular = int(_regular_stretch(tp, run, settings)[0] > 0)  # the index of the regular piece
         frames = [well_model if i == regular or _holds(piece, joined) else None for i, piece in enumerate(pieces)]
         split = [
-            _classify_run(first + i, tp, piece, record, settings, window, frame) for i, (piece, frame) in enumerate(zip(pieces, frames))
+            _classify_run(first + i, tp, piece, record, settings, window, frame, frame_joined=_holds(piece, joined))
+            for i, (piece, frame) in enumerate(zip(pieces, frames))
         ]
         if any(piece.accepted for piece in split):
             return split
@@ -4007,8 +4151,7 @@ def _moving_centre_pieces(
         if trimmed is None:
             trimmed = _trim_slow_edges(tp, run, record, window, settings, well_model)
     if trimmed is None:
-        cut = split_at_regime_changes(tp, run, settings) if cuts else None
-        split = _regime_pieces(tp, cut, first, record, window, settings, well_model, fired) if cut else None
+        split = _cut_pieces(first, tp, run, record, window, settings, well_model, fired, barrier) if cuts else None
         return split if split is not None else [episode]
     split = [_classify_run(first + i, tp, piece, record, settings, window, well_model) for i, piece in enumerate(trimmed)]
     return [piece if piece.accepted else replace(piece, reject_reason=RejectReason.EDGE) for piece in split]
@@ -4141,6 +4284,10 @@ def short_runs(runs: Sequence[Episode], coorbital: bool = False) -> List[Episode
     next to them) with at least one half-cycle, every one below pi. The candidates of a near-episode (2016 CA138
     1E-1: 2 TPs at 169-356 yr, half-amplitude 175 deg: a capture that turned back once).
 
+    A run of sigma rejected by the moving well alone (barrier_crossed, P3) is one too: sigma's own swing stays visible
+    as a candidate, and the well's objection is its reject reason; it never counts (the author, 2026-11-29: a new
+    mechanism never erases a sigma-level episode; 755731 11J-5: the 3-TP loop at 22.9-26.3 kyr).
+
     A 1:1 angle (`coorbital`, the structural near-episode, W28 C6, cards g01-5 A, g01-8 A) also takes a run rejected
     over_the_top whose every half-swing is a leg of one co-orbital well: below pi and crossing at most one of the
     planet (sigma = 0) and L3 (pi) (`crosses_planet_and_l3`): one horseshoe or quasi-satellite leg between two
@@ -4150,7 +4297,7 @@ def short_runs(runs: Sequence[Episode], coorbital: bool = False) -> List[Episode
         bounded = np.isfinite(run.half_amp_max_rad) and run.half_amp_max_rad < np.pi
         if not bounded:
             continue
-        if run.reject_reason == RejectReason.TOO_FEW_TP:
+        if run.reject_reason in (RejectReason.TOO_FEW_TP, RejectReason.BARRIER_CROSSED):
             found.append(run)
         elif coorbital and run.reject_reason == RejectReason.OVER_THE_TOP and run.n_tp >= 2:
             values = np.asarray(run.tp_values_rad, dtype=float)
@@ -4286,11 +4433,16 @@ def covering_union(geometry: 'Geometry', episodes: Sequence[Episode], settings: 
     orbit-averaged raw angle there (`Geometry.gap_raw_range`) both below 2pi, and is bounded: sigma_f never leaves
     the libration band of its neighbours there (`gap_band_overshoot` <= libration_union_band_margin_deg; A7, W28
     g06-5, which replaced the gap length
-    of LIBRATION_UNION_GAP_PERIODS, D1b of 24.10: the length of a gap says nothing about an exit). A chain of >= 2
+    of LIBRATION_UNION_GAP_PERIODS, D1b of 24.10: the length of a gap says nothing about an exit); a gap that fails
+    this in sigma is read again in the moving well (`gap_in_well`, rule union_gap_in_well). A chain of >= 2
     counts when nothing goes round over its whole span either (a slowly circulating centre under a ripple of small
     episodes is no libration: 138537 13N-25 at 100 kyr, 48 episodes of ~1 deg whose centre goes round several times),
     and both outer episodes reach their record edge (`covers_edges`, or `_union_edge` within
-    libration_coverage_periods). Without the orbit-averaged raw angle or sigma_f (nan) nothing shows the angle stayed:
+    libration_coverage_periods). Going round means passing the top of the well, and the well moves (rule q's argument):
+    a span whose ranges reach 2pi in sigma is read again in psi = sigma - c(t) of the theory's moving well
+    (`span_ranges_in_well`; rule union_span_in_well, 244504 8J-3 50 kyr: 416 deg in sigma, 249 deg in psi, the centre
+    of the 8J-3 multiplet moving 228 deg with varpi - varpi_J; the TP range holds 2A plus the centre's travel).
+    Without the orbit-averaged raw angle or sigma_f (nan) nothing shows the angle stayed:
     no join. The first such chain is returned (`UnionCover`; empty when none); a chain whose gaps are joined fires
     `Rule.BOUNDED_GAP_MERGE` on the geometry."""
     ordered = sorted(episodes, key=lambda episode: episode.t_start_yr)
@@ -4298,33 +4450,116 @@ def covering_union(geometry: 'Geometry', episodes: Sequence[Episode], settings: 
         return UnionCover()
     margin = math.radians(settings.libration_union_band_margin_deg)
     chains: List[List[Episode]] = [[ordered[0]]]
+    gaps_in_well: set = set()  # the chains with a gap joined in the moving well (`gap_in_well`)
     worst: List[Tuple[float, float, float, float]] = [(0.0, 0.0, 0.0, -math.inf)]
     for left, right in zip(ordered, ordered[1:]):
         tp_range = break_range(geometry, left, right)
         raw_range = geometry.gap_raw_range(left, right)
         overshoot = gap_band_overshoot(geometry, left, right)
         gap_p = (right.t_start_yr - left.t_end_yr) / (left.period_med_yr + right.period_med_yr)
-        if tp_range < TWO_PI and raw_range < TWO_PI and overshoot <= margin:
+        joined = _gap_joins(geometry, left, right, (tp_range, raw_range, overshoot), margin, settings)
+        if joined:
+            if joined == 'well':
+                gaps_in_well.add(len(chains) - 1)
             chains[-1].append(right)
             w = worst[-1]
             worst[-1] = (max(w[0], tp_range), max(w[1], raw_range), max(w[2], gap_p), max(w[3], overshoot))
         else:
             chains.append([right])
             worst.append((0.0, 0.0, 0.0, -math.inf))
-    for chain, (tp_range, raw_range, gap_p, overshoot) in zip(chains, worst):
+    for k, (chain, (tp_range, raw_range, gap_p, overshoot)) in enumerate(zip(chains, worst)):
         if len(chain) < 2:
             continue
-        span = (chain[0].t_start_yr, chain[-1].t_end_yr)
-        span_tp, span_raw = tp_range_in(geometry, *span), raw_range_in(geometry, *span)
-        if not (span_tp < TWO_PI and span_raw < TWO_PI):
+        ranges = _chain_ranges(geometry, chain[0].t_start_yr, chain[-1].t_end_yr)
+        if ranges is None:
             continue
+        span_tp, span_raw, in_well = ranges
         start = None if covers_edges(chain[0], settings)[0] else _union_edge(geometry, chain[0], 'start', settings)
         end = None if covers_edges(chain[-1], settings)[1] else _union_edge(geometry, chain[-1], 'end', settings)
         if all(short is None or short <= settings.libration_coverage_periods for short in (start, end)):
             shortfalls = [NAN if short is None else short for short in (start, end)]
-            geometry.rules_fired = rules.fire(geometry.rules_fired, rules.Rule.BOUNDED_GAP_MERGE)
+            fired = (rules.Rule.BOUNDED_GAP_MERGE, rules.Rule.UNION_SPAN_IN_WELL, rules.Rule.UNION_GAP_IN_WELL)
+            geometry.rules_fired = rules.fire(geometry.rules_fired, *(r for r, on in zip(fired, (True, in_well, k in gaps_in_well)) if on))
             return UnionCover(tuple(chain), tp_range, raw_range, span_tp, span_raw, gap_p, *shortfalls, overshoot)
     return UnionCover()
+
+
+def _chain_ranges(geometry: 'Geometry', start_yr: float, end_yr: float) -> Optional[Tuple[float, float, bool]]:
+    """(TP range, raw range, read in the well) of a chain's span when nothing goes round over it: in sigma, else in the
+    moving well (`span_ranges_in_well`, rule union_span_in_well); None when it goes round in both."""
+    span_tp, span_raw = tp_range_in(geometry, start_yr, end_yr), raw_range_in(geometry, start_yr, end_yr)
+    if span_tp < TWO_PI and span_raw < TWO_PI:
+        return span_tp, span_raw, False
+    psi_ranges = span_ranges_in_well(geometry, start_yr, end_yr)
+    if psi_ranges is None or not (psi_ranges[0] < TWO_PI and psi_ranges[1] < TWO_PI):
+        return None
+    return psi_ranges[0], psi_ranges[1], True
+
+
+def _gap_joins(geometry: 'Geometry', left: Episode, right: Episode, measured, margin: float, settings: AnalysisSettings) -> str:
+    """'sigma' when the gap between `left` and `right` is bounded in sigma (`measured` = its TP range, raw range and
+    band overshoot [rad]: both ranges below 2 pi, the overshoot within `margin`), else 'well' when it is in the moving
+    well (`gap_in_well`, LIBRATION_UNION_GAP_IN_WELL), else ''."""
+    tp_range, raw_range, overshoot = measured
+    if tp_range < TWO_PI and raw_range < TWO_PI and overshoot <= margin:
+        return 'sigma'
+    return 'well' if settings.libration_union_gap_in_well and gap_in_well(geometry, left, right) else ''
+
+
+def gap_in_well(geometry: 'Geometry', left: Episode, right: Episode) -> bool:
+    """The gap between `left` and `right` (later) read in the theory's moving well (rule union_gap_in_well,
+    LIBRATION_UNION_GAP_IN_WELL; rule q's argument, as `span_ranges_in_well` for a chain's span): leaving a libration
+    means passing the outer barrier of the well, and the well moves. The gap is bounded when the record's residences
+    in the well (P3, `Geometry.well_residences`) show sigma_f crossing no barrier from the end of `left` to the start of
+    `right` (no crossing, valid or merged, and the well valid at every node there) and nothing goes round there in
+    psi = sigma - c(t): the ranges of sigma_f's turning points from the last one of `left` to the first one of `right`
+    and of the orbit-averaged raw angle stay below 2 pi (`span_ranges_in_well`). The sigma test fails on such a gap
+    only because the centre moves under a wide swing (315180 11J-5 6.05-10.09 kyr: 422 deg in sigma, 256 deg in psi,
+    the centre of the multiplet moving ~330 deg; sigma_f never nearer than 38 deg to the barrier). No threshold of its
+    own; False without residences."""
+    found = geometry.well_residences
+    if found is None or found.status != 'ok' or found.track is None or not len(left.tp_times_yr) or not len(right.tp_times_yr):
+        return False
+    lo, hi = float(left.tp_times_yr[-1]), float(right.tp_times_yr[0])
+    track = found.track
+    if not (hi > lo and track.t_yr[0] <= lo and hi <= track.t_yr[-1]):
+        return False
+    if any(lo <= crossing <= hi for crossing in (*found.crossings_yr, *found.merged_yr)):
+        return False
+    nodes = (track.t_yr >= lo) & (track.t_yr <= hi)
+    if not (np.all(track.valid[nodes]) and np.all(track.valid_at(np.array([lo, hi])))):
+        return False
+    ranges = span_ranges_in_well(geometry, lo, hi)
+    return ranges is not None and ranges[0] < TWO_PI and ranges[1] < TWO_PI
+
+
+def span_ranges_in_well(geometry: 'Geometry', start_yr: float, end_yr: float) -> Optional[Tuple[float, float]]:
+    """(range of sigma_f's turning points, range of the orbit-averaged raw angle) inside [start_yr, end_yr] in
+    psi = sigma - c(t) [rad], c the caller's track of the moving well over those turning points (`Geometry.well_model`,
+    MMR: the minimum of the directly averaged disturbing function, all members of the multiplet in it); None without a
+    model, a track or the averaged angle, or when the cycle centres of the span do not follow the track
+    (`well_track_valid`: psi of a track the centres do not follow says nothing). No threshold of its own."""
+    model = geometry.well_model
+    if model is None or geometry.averaged_raw is None or geometry.averaged_raw_t_yr is None:
+        return None
+    times = np.asarray(geometry.turning_points.times_yr, dtype=float)
+    values = np.asarray(geometry.turning_points.values_rad, dtype=float)
+    inside = (times >= start_yr) & (times <= end_yr)
+    times, values = times[inside], values[inside]
+    if len(times) < 3:
+        return None
+    well = model(times, values)
+    if not well.available:
+        return None
+    cycle_times, cycle_mids, _ = cycle_centres(times, values)
+    if not well_track_valid(*well_track_rms(cycle_times, cycle_mids, well)):
+        return None
+    t = geometry.averaged_raw_t_yr
+    part = (t >= start_yr) & (t <= end_yr)
+    if not np.any(part):
+        return None
+    psi_raw = geometry.averaged_raw[part] - well.at(t[part])
+    return float(np.ptp(values - well.at(times))), float(np.ptp(psi_raw))
 
 
 def tp_range_in(geometry: 'Geometry', start_yr: float, end_yr: float) -> float:
@@ -5586,6 +5821,9 @@ class FilteredAngle:
     # the caller's track of the well a run librates in (`WellModel`; MMR: `mmr.centre_track`): a run whose centre moves
     # is tested again in psi = sigma - c(t) (`_classify_run`). None: sigma only (the scale of the centre, secular, ZLK)
     well_model: Optional[WellModel] = None
+    # the caller's moving well along the whole record (`residence.RecordWellModel`; MMR two-body: `mmr.centre_track`):
+    # the residences of sigma_f between crossings of its outer barrier become the episodes (P3, `residence`). None: off
+    record_well: Optional[Any] = None
     # Rules set only by the MMR preprocessing (`mmr.preprocess.filtered_angle`); secular and ZLK keep them off, so their
     # geometry does not depend on them. `orbit_period_yr`: the body's orbital period, over which the raw angle is
     # averaged for the edge rule (`orbit_averaged`)
@@ -5683,8 +5921,13 @@ def _measure(
         tp = turning_points_with_local(t, angle_f, prominence_rad, window, settings, local_prominence)
     tp = with_run_break(tp, angle)
     fired: set = set()  # the rules `_find_episodes` applied (FRAME_JOIN, STALL_JOIN)
-    runs = _find_episodes(tp, record, window, settings, first_id, angle.well_model, angle, fired=fired)
+    found = _well_residences(angle, t, prominence_rad, window, settings)  # P3 reads no episode: measured first
+    barrier = _edge_barrier(found, t, angle_f)
+    runs = _find_episodes(tp, record, window, settings, first_id, angle.well_model, angle, fired=fired, barrier=barrier)
     tp, runs, edge_turns = _edge_raw_turns(angle, tp, runs, record, window, settings, first_id, fired)
+    runs, well_residences, capture = _moving_well_residences(
+        angle, found, t, tp, runs, record, window, prominence_rad, settings, first_id, fired
+    )
     accepted = [run for run in runs if run.accepted]
     periods = _pooled_periods(accepted)
     if len(periods) == 0:
@@ -5738,6 +5981,10 @@ def _measure(
         cycle_travel=bool(angle.cycle_travel),
     )
     geometry.edge_turns = edge_turns
+    geometry.well_residences, geometry.terminal_capture = well_residences, capture
+    if capture is not None:
+        geometry.flags.append(str(Flag.TERMINAL_CAPTURE))
+        geometry.rules_fired = rules.fire(geometry.rules_fired, rules.Rule.TERMINAL_CAPTURE)
     if any(turn.added for turn in edge_turns):
         geometry.rules_fired = rules.fire(geometry.rules_fired, rules.Rule.COORBITAL_EDGE_TURN)
     if half_turn_cut(tp, settings):
@@ -5749,7 +5996,44 @@ def _measure(
     if averaged is not None:  # the union of episodes (`covering_union`) and the onset groups read it (`gap_raw_range`)
         geometry.averaged_raw, geometry.averaged_raw_t_yr = averaged, t
         geometry.angle_f, geometry.angle_f_t_yr = angle_f, t  # the bounded gap of the union (`gap_band_overshoot`)
+        geometry.well_model = angle.well_model  # the union's span in the moving well (`span_ranges_in_well`)
     return geometry
+
+
+def _well_residences(angle: FilteredAngle, t, prominence_rad, window, settings):
+    """P3's residences of sigma_f in the theory's moving well (`residence.measure`); None without the caller's record
+    well (`FilteredAngle.record_well`)."""
+    if angle.record_well is None:
+        return None
+    from resonances.resonance.analysis import residence as residence_module
+
+    return residence_module.measure(
+        angle.record_well, t, angle.angle_f, angle.slow_f, angle.identity_coefficient, prominence_rad, window, settings
+    )
+
+
+def _edge_barrier(found, t, angle_f):
+    """The outer barrier the edge-step cut reads (`residence.EdgeBarrier`), None without a measured track."""
+    if found is None or found.status != 'ok' or found.track is None:
+        return None
+    from resonances.resonance.analysis import residence as residence_module
+
+    return residence_module.EdgeBarrier(found, np.asarray(t, dtype=float), np.asarray(angle_f, dtype=float))
+
+
+def _moving_well_residences(angle: FilteredAngle, found, t, tp, runs, record, window, prominence_rad, settings, first_id, fired):
+    """P3 (`residence`): (runs with the residences `found` (`_well_residences`) read in, the residences, the terminal
+    capture); the runs unchanged and (None, None) without the caller's record well (`FilteredAngle.record_well`)."""
+    if angle.record_well is None:
+        return runs, None, None
+    from resonances.resonance.analysis import residence as residence_module
+
+    angle_f = np.asarray(angle.angle_f, dtype=float)
+    runs = residence_module.apply(found, runs, t, angle_f, record, window, prominence_rad, settings, first_id, tp)
+    if found is not None and (found.lifted or found.rejected):
+        fired.add(rules.Rule.WELL_RESIDENCE)
+    capture = residence_module.terminal_capture(found, angle.record_well, t, angle_f, angle.slow_f, angle.identity_coefficient, settings)
+    return runs, found, capture
 
 
 def _mark_edges(

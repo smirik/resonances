@@ -66,7 +66,12 @@ gray. The action is one chip in the header: gray `no action needed`, amber `glan
 numbers`, blue `extend to …` or `resample to …`. A column that does not fit makes the figure taller, by at most
 `style.COLUMN_MAX_GROWTH_IN` (6 in); the left panels keep their place at the top. Beyond that the column trims (the
 Numbers groups first), and `verdict_column.column_text` gives the complete text of the column. Every time color bar
-uses the same map (viridis without its palest yellow). Wrapped angles are labeled in [0°, 360°). Time is in yr, kyr or Myr, whichever suits the span
+uses the same map (viridis without its palest yellow). An MMR column's REFERENCE PERIODS start with the expected
+libration period, the small-swing `T₀ theory` of the averaged potential in the occupied well and in the deepest well
+(columns `str_P_lib_theory_*`, `str_P_deep_theory_*`), so that an oscillation seen on σ can be compared with it on
+every row, circulating ones included. When the strength check F finds some snapshot whose observed swing is not a
+libration in the theory's well, Evidence draws that well test, one small panel per snapshot (`well_snapshots`, rebuilt
+from the record and kept only when its count equals F's; not drawn for a scanned planet phase: text only). Wrapped angles are labeled in [0°, 360°). Time is in yr, kyr or Myr, whichever suits the span
 (the `evolution` figure keeps years).
 
 `plot_options={'combined': {'numbers': 'all'}}` prints every number of the decision in the right column of the

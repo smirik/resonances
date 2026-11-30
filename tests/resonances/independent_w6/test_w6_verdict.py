@@ -313,8 +313,11 @@ def test_g1e_libration_then_jump_of_a_into_circulation():
     # the episode librates about pi, outside the well of the directly averaged potential (centre_outside_well): with
     # L4 and R0 not measured a failed strength check is a measured objection (rule 5o, W18)
     assert _tree(v) == (Status.UNCERTAIN, Reason.ORIGIN_UNKNOWN)
-    # W34: the minimal policy gives an objection the geometry's status back at low (flag measured_objection)
-    assert (v.status, str(v.confidence)) == (Status.TRANSIENT, 'low') and 'measured_objection' in v.flags
+    # W34: the minimal policy gives an objection the geometry's status back at low (flag measured_objection); P2
+    # (v1.1.0 2026-11-27, docs/physics/status-tree.md): when that objection is that no swing lies in the well (every
+    # 0.3-rad half-swing about pi misses the averaged potential's stable centre), the tree's uncertain stays, the episode
+    # a candidate, flag outside_well. The G1e locator above is what this test is about and is unchanged.
+    assert v.status == Status.UNCERTAIN and 'measured_objection' in v.flags and 'outside_well' in v.flags
 
 
 def test_final_regime_columns_round_trip_and_order():

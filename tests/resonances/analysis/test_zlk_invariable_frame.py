@@ -213,10 +213,12 @@ def test_the_ei_coupling_is_not_rotated_twice():
 
 TOOLS = Path(__file__).resolve().parents[3] / 'benchmark' / 'tools'
 
-# the e-i numbers of the run before W28 (benchmark/data/test-benchmark-secular-zlk/summary.csv), ecliptic frame
+# the e-i numbers in the ecliptic frame; until 2026-11-28 those of the run before W28 on the heliocentric records
+# (1981: 26190.0, 180.018310, -0.998158, 0.111522, 4.424674). Jacobi record (2026-11-28): the same trajectory
+# (|d lambda| < 1e-11 rad), its Jacobi elements give 26260 yr, as the invariable route does. zlk__3040__LK, the
+# fixture-free-omega record, left the benchmark on 2026-11-28 and has no other record.
 EI_BEFORE = {
-    'zlk__3040__LK': (40350.0, 179.672404, -0.996177, 0.124509, 3.010938),
-    'zlk__1981__LK': (26190.0, 180.018310, -0.998158, 0.111522, 4.424674),
+    'zlk__1981__LK': (26260.0, 179.628730, -0.998153, 0.108197, 4.289437),
 }
 
 
@@ -250,7 +252,7 @@ def test_555527_circulates_from_the_invariable_plane(example_id):
 
 @pytest.mark.benchmark
 @pytest.mark.parametrize('example_id', sorted(EI_BEFORE))
-def test_the_ei_numbers_of_3040_and_1981_are_unchanged(example_id):
+def test_the_ei_numbers_of_1981_are_unchanged(example_id):
     period, phase, band_r, amp_e, amp_i = EI_BEFORE[example_id]
     _, _, ecliptic, _ = _classified(example_id, FRAME_ECLIPTIC)
     ei = ecliptic.zlk.ei

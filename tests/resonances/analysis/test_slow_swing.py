@@ -179,3 +179,19 @@ def test_unmeasured_cases_change_nothing():
     assert no_theory.reason == 'not_two_body' and not slow_swing.holds(no_theory, S)
     for swing in (None, no_theory):
         assert decide_angle(geometry, swing)[0].rule == 'G5'
+
+
+def test_an_unfinished_slow_swing_is_not_read_again_at_the_centre_scale():
+    """G5w before G2c (v1.1.0, 2026-11-28): the centre scale reads the same slow centre, whose two turns would be its
+    only turning points there (385458 9N-17 at 100 kyr on its Jacobi record: one half-swing read as 1.78 cycles,
+    resonant/low). The fine pass's G5w closes G2c; a drift (G5) leaves it open."""
+    geometry, t, a, _ = record(drift_fraction=1.0)
+    swing = measured(geometry, t, a)
+    decision, _ = decide_angle(geometry, swing)
+    ledger = Ledger.from_settings(S)
+    assert decision.rule == 'G5w' and decide.slow_swing_decided(decision, ledger)
+    assert [entry.name for entry in ledger] == [decide.G2C_AFTER_G5W]
+    drift, _ = decide_angle(geometry, None)
+    ledger = Ledger.from_settings(S)
+    assert drift.rule == 'G5' and not decide.slow_swing_decided(drift, ledger)
+    assert not list(ledger)

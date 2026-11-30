@@ -643,7 +643,7 @@ def cand(key, j, *, rng=1.68, coh=0.94, mean_deg=0.1, coef=1.0, nodal=False, spe
 
 def nodal_6m():
     base = ResonanceSpec.from_key('6M-11+0+5')
-    return dataclasses.replace(base, key='6M-11+0+5[N+1,NM-1]', body_node_coefficient=1, planet_node_coefficients=(-1,))
+    return dataclasses.replace(base, key='6M-11+0+5-1+1', body_node_coefficient=1, planet_node_coefficients=(-1,))
 
 
 E65366 = 0.143
@@ -709,9 +709,14 @@ def test_decide_nodal_twin_tie_goes_to_lower_order(settings):
     acc, tie_by_order, undetermined = sr.decide([node, planar], 0.32, E65366, INC_LOW, settings)
     assert acc is not None and acc.spec.key == '6M-11+1+4'
     assert tie_by_order and not undetermined
-    # a nodal member that wins outright is not accepted
+    # a nodal member that wins outright: accepted by default (the author 2026-11-27, MMR_SUBRESONANCE_NODAL_ACCEPT),
+    # only listed with the setting off
     node_only = cand('', 0, rng=0.5, coh=0.95, nodal=True, spec=nodal_6m())
-    acc, _, _ = sr.decide([node_only, cand('6M-11+1+4', 1, rng=1.68)], 0.32, E65366, INC_LOW, settings)
+    pair = [node_only, cand('6M-11+1+4', 1, rng=1.68)]
+    acc, _, _ = sr.decide(pair, 0.32, E65366, INC_LOW, settings)
+    assert acc is node_only
+    off = dataclasses.replace(settings, mmr_subresonance_nodal_accept=False)
+    acc, _, _ = sr.decide(pair, 0.32, E65366, INC_LOW, off)
     assert acc is None
 
 

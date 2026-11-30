@@ -13,7 +13,7 @@ turning points may be those of the mode phases (5026 g+g2-g4-g6: half-amplitude 
 decision is `analysis.secular.decide.phase_check`; a mode whose longitude is measured in the integration
 (`SECULAR_PLANET_PHASES=measured`) contributes nothing.
 
-range_j(T) is measured on the package's own model (experiments/2026-10-planetary-frequencies/phase_uncertainty.py):
+range_j(T) is measured on the package's own model (dev/measurements/planetary-frequencies/phase_uncertainty.py):
 phi_j from 5 Myr sliding fits of planet j's own vector, the maximum over sliding windows of every run, written to
 `resonances/data/mode_phase_uncertainty.json` with its provenance. The fit window (5 Myr) smooths phi_j: below it,
 range_j(T) is the drift of the phase (the error of g_j), not its faster wobble.

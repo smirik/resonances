@@ -33,6 +33,7 @@ PAGES = (
     'quick-start.md',
     'core.md',
     'examples.md',
+    'experiments.md',
     'physics/overview.md',
     'physics/pendulum.md',
     'physics/signal.md',

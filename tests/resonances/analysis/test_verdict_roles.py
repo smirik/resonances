@@ -318,10 +318,10 @@ def _analysed(example):
 
 # (example, status, owner, neighbour key and position, resonant_argument, cause_role, cause_term): the author's
 # answers of 2026-10-31 (g04-1 SF8, g06-3 GL4, g06-1 31935, g06-2 12218, g04-5 385266, g05-3 285637, g04-4 1862)
+# 2026-11-28: SF8 8M-9 and 1862 2M-6J left: their Jacobi records left the heliocentric trajectories (12.8 and 0.6 kyr)
+# the author's answers were about, and name no neighbour (1862 circulates, the author's label on the new record)
 ROLE_ROWS = [
-    ('mmr2__2000_SF8__8M-9+0+1', 'transient', '', ('17E-36+0+19', ('before', 'after')), '', 'neighbour', '17E-36+0+19'),
     ('mmr2__1999_GL4__1V-5+0+4', 'transient', '', ('4J-1+0-3', ('after',)), '', 'neighbour', '4J-1+0-3'),
-    ('mmr3__1862__2M-6J-1+0+0+5', 'transient', '', ('6E-11+0+5', ('after',)), '', 'neighbour', '6E-11+0+5'),
     ('mmr2__31935__9M-16+0+7', 'transient', '', None, '9M-16+2+5', '', ''),
     ('mmr2__12218__4M-7+0+3', 'transient', '', None, '4M-7+1+2', '', ''),
     ('mmr2__385266__16N-27+0+11', 'non_resonant', '3N-5+0+2', None, '', 'driver', '3N-5+0+2'),

@@ -8,11 +8,11 @@
 Batches (rows of candidates.csv with needs_integration yes/partial; see INVENTORY.md and RUN.md):
   A  main belt, TNOs, Jupiter Trojans: SABA(10,6,4) dt 1, 100 kyr, AstDyS osculating elements at the catalog epoch,
      output step 0.5 yr (P < 4.2 yr) or 1 yr, planets saved (FAIR). NEAs found among them (q < 1.3 au) go to B.
-  B  NEAs (MPC neam00 at the NEA survey epoch, as experiments/nea-mmrs/sim.py), the 88710 clones of
+  B  NEAs (MPC neam00 at the NEA survey epoch, <benchmark data>/inputs/nea_sample_20260915.parquet), the 88710 clones of
      benchmark/clones.json (epoch MJD 58800) and three asteroid-pair bodies (AstDyS): ias15, 100 kyr
      (501710: 500 kyr), step from the orbital period, planets saved.
   C  terrestrial co-orbitals: ias15 + Moon, 20 kyr, step 0.1 yr, MPC/JPL elements of
-     experiments/nea-mmrs/coorbitals/data/sample_coorbitals.parquet (JD 2461319.5), as coorbitals/run_20kyr.sh.
+     <benchmark data>/inputs/coorbital_sample_jd2461319.5.parquet (JD 2461319.5).
   D  Lidov-Kozai: 500 kyr, step 10 yr; SABA dt 0.5 for q >= 1.3 au, ias15 for planet-crossers; plus the free-omega
      gate re-checks of the NEA survey (2023 RS2, 2010 HY22, 2020 PP1; MPC elements; their 1:1 Earth angle too).
 
@@ -64,9 +64,11 @@ CANDIDATES = BENCH / 'candidates.csv'
 RUNS_ROOT = BENCH / 'runs'
 DRY_ROOT = BENCH / 'dryrun'
 CLONES = REPO / 'benchmark/clones.json'
-NEA_SAMPLE = REPO / 'experiments/nea-mmrs/data/sample.parquet'  # MPC neam00 2026-09-15, epoch JD 2461297.5
-COORB_SAMPLE = REPO / 'experiments/nea-mmrs/coorbitals/data/sample_coorbitals.parquet'  # epoch JD 2461319.5
-JPL_COMPARE = REPO / 'experiments/nea-mmrs/coorbitals/research/input_check/jpl_compare.csv'
+# Inputs of batches B and C, in the benchmark data (`inputs/README.md` there): the NEA survey's sample and the co-orbital
+# follow-up's sample with its JPL comparison
+NEA_SAMPLE = io.INPUTS / 'nea_sample_20260915.parquet'  # MPC neam00 2026-09-15, epoch JD 2461297.5
+COORB_SAMPLE = io.INPUTS / 'coorbital_sample_jd2461319.5.parquet'  # epoch JD 2461319.5
+JPL_COMPARE = io.INPUTS / 'coorbital_jpl_compare.csv'
 
 SCRIPT = 'benchmark/tools/integrate.py'
 
@@ -78,7 +80,7 @@ NEA_Q = io.NEA_Q
 FAIR_FRACTION = 4.2  # output step <= P / 4.2 (FAIR warns above P/4)
 STEPS = (1.0, 0.5, 0.25, 0.2, 0.1, 0.05)
 
-# Bodies of batch B by name (INVENTORY.md "Что надо интегрировать"); NEAs found among batch A rows join them.
+# Bodies of batch B by name (INVENTORY.md, the section on what to integrate); NEAs found among batch A rows join them.
 B_NEA = {'88710', '1980', '1995 HM', '2000 SF8', '1992 SZ', '2002 BG', '2003 TG2', '2004 YG1'}
 B_PAIRS = {'21436', '26420', '501710'}
 PAIR_REGIME = {'501710': {'span_yr': 500_000, 'step_yr': 2.0}}  # author: "extend time"; 200 kyr already extracted
@@ -749,6 +751,7 @@ def run_task(task: dict, opts: dict) -> dict:  # noqa: C901 - one linear driver
                     'elements_source': spec.elements_source,
                     'planets': [p for p in sim.integration_engine.massive_bodies if p != 'Sun'],
                     'moon': bool(first.moon),
+                    'elements_frame': sim.config.elements_frame,  # data/frames.py
                     'source_Nout': nout,
                     'secular_phases': None,
                     'decimation': None,

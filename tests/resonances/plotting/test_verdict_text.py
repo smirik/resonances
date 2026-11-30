@@ -1012,7 +1012,8 @@ def test_137295_pendulum_numbers_say_their_source():
     assert 'T0 theory' not in drawn and '(theory)' not in drawn
     assert re.search(r'small-swing period T0 \(from observed cycles\) 2\d\.\d+–2\d\.\d+ kyr', drawn)
     # the right column prints the theory period in symbols (2026-11-04 redesign: 'T₀ theory', never the ASCII T0_th)
-    assert re.search(r'T₀ theory 18(\.0)?–18\.2 kyr .*?against T₀ 20\.8 kyr from the observed cycles', drawn)
+    # 2026-11-27 (the author on 279600): T₀ from the cycles first, named as their small-swing period
+    assert re.search(r'small-swing T₀ 20\.8 kyr from the observed cycles against T₀ theory 18(\.0)?–18\.2 kyr', drawn)
 
 
 # --------------------------------------------------------------------------------------------- W28 E8 the explanation's records

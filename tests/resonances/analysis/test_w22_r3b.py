@@ -221,7 +221,8 @@ def test_empty_identity_columns_without_the_route():
 
 # the R-3B impact run's identity log: (c / r - 1, residual, phi cover, phi strength ratio)
 IMPACT_433 = {
-    'mmr3__433__1R-5V+7+0+0-3': (-6.8946e-4, 0.010517, 0.99834, 1.35483),
+    # Jacobi record (2026-11-28, same trajectory); heliocentric: (-6.8946e-4, 0.010517, 0.99834, 1.35483)
+    'mmr3__433__1R-5V+7+0+0-3': (-6.7916e-4, 0.010424, 0.99834, 1.35589),
     'mmr3__433__1R-5V+7+0+0-3__step0.5yr': (-5.1544e-4, 0.0093330, 0.99900, 1.36080),
 }
 

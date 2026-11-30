@@ -38,6 +38,7 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from resonances.resonance.analysis.residence import certified_cycles
 from resonances.resonance.analysis.geometry import (
     LEG_EDGE_END,
     LEG_EDGE_START,
@@ -48,7 +49,6 @@ from resonances.resonance.analysis.geometry import (
     last_reversal_yr,
     raw_range_in,
     run_of,
-    short_runs,
 )
 from resonances.resonance.analysis.ledger import Ledger, LedgerEntry, Margin, Op
 from resonances.resonance.analysis import orbit_type as orbit_type_module
@@ -59,6 +59,7 @@ from resonances.resonance.analysis.pendulum import has_zone_cycle
 from resonances.resonance.analysis.secular import decide as secular_decide
 from resonances.resonance.analysis.secular import extend as secular_extend
 from resonances.resonance.analysis.settings import AnalysisSettings
+from resonances.resonance.analysis.rules import Rule, fire as fire_rule
 from resonances.resonance.analysis.verdict import (
     CONFIDENCE_ORDER,
     POLICY_MINIMAL,
@@ -157,6 +158,7 @@ LEAVES = {
     'G4c': LEG,
     'G4h': HALF,
     'G6': INSUFFICIENT,
+    mmr_decide.RULE_G4W: INSUFFICIENT,  # P3: the moving well holds the angle, no circulation or drift (insufficient_time)
     '3b5': INSUFFICIENT,
 }
 # the leaves on which the single 1:1 legs are read (`_legs`): G4c decides by them, rule C keeps a scattering one as a
@@ -531,6 +533,8 @@ def episode_cycles(episode: Episode, settings: AnalysisSettings, entry_seen: boo
     periods of each covered edge (gap <= LIBRATION_COVERAGE_PERIODS and no observed entry/exit on that side: the
     libration runs on beyond the turning points the filter's trim hides)."""
     n = 1.0 if episode.n_tp == 2 and episode.closed_by_return else (episode.n_tp - 1) / 2.0
+    if episode.well_residence is not None:  # P3: the cycles of psi its residence certifies, no edge gaps added
+        return certified_cycles(episode)
     cover = settings.libration_coverage_periods
     for gap, seen in (
         (episode.coverage_start_gap_p, entry_seen or episode.entry_observed),
@@ -737,8 +741,8 @@ def _certain_clause(confidence: Confidence, clause: str) -> str:
 def _action(
     status: Status, confidence: Confidence, clause: str, resample: Optional[float], v2_action: Action, veto_beyond: bool = False
 ) -> Action:
-    """Action order (spec §5): invalid keeps the tree's; certain none (the author, 2026-11-05: "если мы уверены, то просто
-    certain, no action required"; `_certain_clause` drops its clause); extend; a needed check R-ALIAS-A withdrew with a
+    """Action order (spec §5): invalid keeps the tree's; certain none (the author, 2026-11-05: when we are sure, simply
+    certain, no action required; `_certain_clause` drops its clause); extend; a needed check R-ALIAS-A withdrew with a
     fold-free step -> resample; uncertain, or a needed veto no next check measures (`veto_beyond_budget`) -> review;
     else by level (high none, medium spot_check, low review)."""
     if status == Status.INVALID:
@@ -803,15 +807,6 @@ def _end_witness(geometry: Geometry, t_yr, angle_f, candidate_spans: Sequence[Tu
         t_run = last_reversal_yr(geometry.turning_points, t_yr, angle_f, t_run, geometry.window)
     spans = [min(float(t1), hi) for t0, t1 in candidate_spans if t0 <= hi and t1 >= lo]
     return float(max([t_run] + spans))
-
-
-def _near_runs(geometry: Geometry, analysis, settings: AnalysisSettings) -> List[Episode]:
-    """The near-episode run(s) (`mmr.decide.near_episode_tp` > 0): the short runs with that many turning points."""
-    count = analysis.extra_columns.get('geo_near_episode_n_tp')
-    count = int(count) if count is not None and np.isfinite(count) else 0
-    if count <= 0:
-        return []
-    return [run for run in short_runs(geometry.runs, coorbital=geometry.coorbital) if run.n_tp == count]
 
 
 def _legs(geometry: Geometry, settings: AnalysisSettings):
@@ -1031,7 +1026,7 @@ def _on_veto(row: _Row) -> _Outcome:
     outcome = _keep(v, veto=name, veto_thin=thin, second_capture=second, candidates=ids if stable else frozenset(), upheld=True)
     if name == VETO_STRENGTH and not stable:
         # the strength veto says no run is this angle's libration and none is drawn: the angle's word is what is left,
-        # a circulation or a drift (the author, W30: 138537, 182259, 2897 'тут нет эпизодов')
+        # a circulation or a drift (the author, W30: 138537, 182259, 2897 have no episodes)
         outcome.angle_status = _moving_word(row.analysis.geometry)
     return outcome
 
@@ -1046,7 +1041,73 @@ def _on_objection(row: _Row) -> _Outcome:
     if row.word == AngleStatus.NEAR_SEPARATRIX and row.rule in NEAR_SEPARATRIX_KEPT:
         return _keep(row.v, level=Confidence.MEDIUM)
     objections = _leaf_objections(row.analysis, row.rule)
+    if row.v.status == Status.UNCERTAIN and OBJECTION_STRENGTH in objections and swings_outside_well(row.analysis):
+        # P2 (v1.1.0 2026-11-27, Codex + Claude, the author's 500732 11J-5): no counted swing librates in this
+        # resonance's well, so the geometry's word is not this resonance's libration; the tree's uncertain stays (the
+        # episodes are candidates, not counted): an untested bounded stretch or a moving, non-adiabatic well can
+        # still hold one, so this is no veto (non_resonant would need every candidate excluded)
+        flags = [str(Flag.MEASURED_OBJECTION), str(Flag.OUTSIDE_WELL)]
+        if row.settings.mmr_outside_well_arc and unfinished_arc(row.analysis.geometry) is not None and _slow_swing_in_well(row):
+            return _outside_well_arc(row, flags, objections)
+        return _keep(row.v, flags=flags, veto_state=V_AMBIGUOUS, candidates=row.ids, decided_by=DECIDED_OBJECTION, objections=objections)
     return _bounded(row.v, row.word, row.end, row.ids, [Flag.MEASURED_OBJECTION], V_AMBIGUOUS, DECIDED_OBJECTION, objections)
+
+
+def _outside_well_arc(row: _Row, flags: List[str], objections: List[str]) -> _Outcome:
+    """P2 on a window that is one unfinished arc (MMR_OUTSIDE_WELL_ARC, flag outside_well; v1.1.0 2026-11-28): no
+    counted swing librates in this resonance's well, so the geometry's episodes are not its libration, and sigma_f
+    makes no revolution over the whole window (`unfinished_arc`), and that bounded, unfinished slow swing is itself
+    one in this resonance's own well (`_slow_swing_in_well`, G5w): it is the candidate libration left, which only a
+    longer record can show, so the word is insufficient_time and the window the candidate arc, as on a record without
+    the episodes (the author 2026-11-21 on 523683 2U-9 over 50 kyr; the strength veto likewise gives the word of what
+    is left, W30). Without G5w a longer record decides nothing (a libration about the top of the potential stays
+    one): P2's word stays. The status stays uncertain (an untested stretch can still hold a libration, as in P2), the
+    episodes stay candidates.
+    523683 2U-9 over 100 kyr (Jacobi record): a 3-deg, 3.7-kyr ripple at the top of one slow swing of 206 deg; its
+    three snapshots miss the well's stable centre by 100-107 deg, and as this angle's libration it would need 455-479
+    times Uranus' mass; the slow swing 11.9-67.7 kyr is one in 2U-9's own well (G5w: identity 1.00, a 1.08, period 111.7
+    kyr against the well's 111.0), so the extension reads that swing (400 kyr, as the author's g07-5)."""
+    _slow_swing_baseline(row.analysis)
+    outcome = _insufficient(row.v, row.end, row.analysis.geometry)
+    outcome.flags += flags
+    outcome.veto_state, outcome.candidates = V_AMBIGUOUS, row.ids
+    outcome.decided_by, outcome.objections = DECIDED_OBJECTION, list(objections)
+    return outcome
+
+
+def _slow_swing_in_well(row: _Row) -> bool:
+    """The record's slow swing is one in the resonance's own well: the tree measured G5w on it and read the record as
+    that arc (`MMRAnalysis.slow_swing_arc_baseline`)."""
+    return row.analysis.slow_swing_arc_baseline is not None
+
+
+def _slow_swing_baseline(analysis) -> None:
+    """The angle's word is now its unfinished slow swing in its own well (`_outside_well_arc`): the baseline is the
+    tree's reading of that arc (G5w's slow cycles, `MMRAnalysis.slow_swing_arc_baseline`), not the one it measured on
+    the candidate episodes' period; G5w's rule fires."""
+    analysis.baseline = analysis.slow_swing_arc_baseline
+    analysis.geometry.rules_fired = fire_rule(analysis.geometry.rules_fired, Rule.SLOW_SWING_IN_WELL)
+    analysis.verdict.rules_fired = fire_rule(analysis.verdict.rules_fired, Rule.SLOW_SWING_IN_WELL)
+
+
+def swings_outside_well(analysis) -> bool:
+    """The strength check F by direct averaging failed because no observed swing of the decisive episode librates in
+    the theory's well: at none of its evaluations does a half-cycle hold the stable centre of the directly averaged
+    potential without passing its top (`averaged_potential.swing_in_well`, reason centre_outside_well), and every
+    half-cycle of that episode is a genuine swing, below the run break (pi) in sigma (a half-swing over the top,
+    which only a rule-q join holds, contains every centre and tests nothing). Never when a residence in the theory's
+    moving well holds a cycle (P3, fix 6, `analysis.residence`): a libration is then in the well, elsewhere in the
+    record (755047 10J-3)."""
+    residences = analysis.geometry.well_residences if analysis.geometry is not None else None
+    if residences is not None and residences.held:
+        return False
+    strength = analysis.strength
+    if strength is None or strength.method not in DIRECT_METHODS or strength.check != CheckValue.FAIL:
+        return False
+    if not (strength.n_evaluations > 0 and strength.n_consistent == 0):
+        return False
+    run = run_of(analysis.geometry, analysis.decisive_episode_id)
+    return run is not None and bool(np.isfinite(run.half_amp_max_rad) and run.half_amp_max_rad < np.pi)
 
 
 def _leaf_objections(analysis, rule: str) -> List[str]:
@@ -1360,7 +1421,7 @@ def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdic
     # on resonant/certain rows (W29 integration: 624, 121514, 2016 NZ55)
     legs = _legs(geometry, settings) if rule in LEG_RULES else ([], None, False, False)
     held = _held_halves(geometry, settings)
-    near = _near_runs(geometry, analysis, settings) if geometry is not None else []
+    near = mmr_decide.near_episode_runs(geometry, settings) if geometry is not None else ()
     # the end of the record: the last turning point of any run or candidate span (`_end_witness`), sigma_f's travel after it
     end = EndReading()
     if geometry is not None:

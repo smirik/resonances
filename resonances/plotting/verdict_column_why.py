@@ -24,8 +24,9 @@ The last line comes only from what the code computed: the policy's extend clause
 with `extend_to_years`, the veto a longer record measures (`pol_veto_need_yr`), the baseline (`base_required_kyr`,
 `base_period_yr`, MMR_EXTEND_SLOW_CYCLES), an unresolved 'both resonances at once', the free node's separation time;
 '' when nothing is computed. Its heads: 'Needed: …' (uncertain, invalid), 'Would change the verdict: …' (only what
-would), 'Next check: …' (an extension that tests, without a promise), and 'A longer record cannot make it resonant: …'
-for a transient row with a circulation between its episodes (or before its first one).
+would), 'Next check: …' (an extension that tests, without a promise), and 'This record stays transient whatever follows
+it: …' for a transient row with a circulation between its episodes (or after or before them), followed by 'No longer
+record is needed.' when nothing else asks for one (a later capture would be a new episode, not a change of this verdict).
 
 The panel letters are those of docs/reading-figures.md: MMR (a) angle, (b) mod 360°, (c) rate, (d) a, (e) response of
 a, (h) energy per cycle, (i) center, (j) related centers, (k)/(l) portraits, (m) FAIR; secular/ZLK (a) angle, (b) mod
@@ -51,7 +52,8 @@ MAX_SENTENCES = 5
 WOULD_CHANGE = 'Would change the verdict: '
 NEEDED = 'Needed: '
 NEXT_CHECK = 'Next check: '
-NO_CHANGE = 'A longer record cannot make it resonant: '
+NO_CHANGE = 'This record stays transient whatever follows it: '
+NO_EXTENSION = 'No longer record is needed.'  # after NO_CHANGE when nothing else is asked of a longer record
 NOTHING_LIMITS = 'Nothing limits the confidence.'
 OPTIONAL = '\x00'  # the mark of a sentence dropped first when a row has more than MAX_SENTENCES (`_fit`)
 
@@ -278,6 +280,8 @@ def _last_line(status: str, no_change: str = '', change: Sequence[str] = (), che
     checks = [item.strip().rstrip('.') for item in checks if item and item.strip()]
     parts = [NO_CHANGE + no_change.rstrip('.') + '.' if no_change else '', _would(status, change)]
     parts.append(NEXT_CHECK + '; '.join(checks) + '.' if checks else '')
+    if no_change and not checks and not any(change):  # the author 2026-11-28 (1036): a later capture is possible, so say
+        parts.append(NO_EXTENSION)  # what the record does not need, not what the body cannot do
     return ' '.join(part for part in parts if part)
 
 
@@ -444,9 +448,23 @@ def _seen_insufficient(m: _Mmr) -> str:
         return f'σ never closes a libration: its slow center turns back once, part of one slow swing {_panels(M_ANGLE, M_CENTRE)}.'
     if str(m.v.angle_subtype) == 'stall':
         return f'σ stalls without closing a cycle {_panels(M_ANGLE, M_RATE)}.'
+    if rule == 'G4w':
+        return _g4w_seen(m)
     n_tp = row.get('geo_n_tp')
     many = f'only {vt.fmt(n_tp)} turning points' if vt.finite(n_tp) else 'too few turning points'
     return f'σ has {many}, too few to close one cycle {_panels(M_ANGLE, M_MOD)}.'
+
+
+def _g4w_seen(m: _Mmr) -> str:
+    """G4w (`mmr.decide._g4w`): the residences of sigma_f in the moving well decide, not the count of turning points."""
+    if str(m.v.angle_subtype) == 'few_cycles':
+        return f'σ stays in its moving well, but the well cannot test its cycles there {_panels(M_ANGLE, M_CENTRE)}.'
+    if vt.finite(m.row.get('res_n_crossings')) and float(m.row['res_n_crossings']) > 0:
+        return f'σ crosses into its moving well and the record ends there, before a libration closes {_panels(M_ANGLE, M_CENTRE)}.'
+    moved = (
+        ' and its center about the well moves' if vt.finite(m.row.get('res_centre_moved')) and float(m.row['res_centre_moved']) > 0 else ''
+    )
+    return f'σ never crosses the outer barrier of its moving well{moved}, but no stretch is a libration about the well {_panels(M_ANGLE, M_CENTRE)}.'
 
 
 SEEN_MMR = {
@@ -557,9 +575,11 @@ def _strength_sentence(m: _Mmr) -> str:
         low, high, limit = p.value('str_ratio_all_min'), p.value('str_ratio_all_max'), s.mmr_strength_check_ratio
         where = 'inside' if low >= 1 / limit and high <= limit else 'overlapping'
         ratio = p.span('str_ratio_all_min', 'str_ratio_all_max', form=vt.sci)
+        period = vt.small_swing_cycle_period(m.row)
+        cycles = f'the observed {period} cycles' if period else 'the observed cycles'
         return (
-            f'Its averaged potential predicts a small-swing period of {theory}, against {observed} derived from the '
-            f'observed cycles, so these cycles need {ratio} times its theoretical strength, {where} the accepted band '
+            f'Its averaged potential predicts a small-swing period of {theory}, against {observed} for {cycles} '
+            f'reduced to a small swing, so these cycles need {ratio} times its theoretical strength, {where} the accepted band '
             f'{vt.fmt(1 / limit)}–{vt.fmt(limit)}: {m.comm} is strong enough to make them.'
         )
     ratio = f'; these cycles need {vt.sci(m.row.get("str_ratio"))} times it' if vt.finite(m.row.get('str_ratio')) else ''
@@ -827,7 +847,42 @@ def _t_circulation(m: _Mmr) -> List[str]:
         return out
     if vt._forced_wave_word(f):
         return [f'Its short loops are {vt.forced_wave_source(f)}; a body whose σ circulates is not in {m.comm}.']
+    stall = _stall_words(m)
+    if stall:
+        return stall
     return [f'A body whose σ circulates is not in {m.comm}; no other test is needed.']
+
+
+def _stall_words(m: _Mmr) -> List[str]:
+    """Why the longest stall of a circulating σ is no episode, in plain physical words (columns `stl_*`, `mmr.stall`;
+    the author 2026-11-27 on 476403 and 598244 11J-5: the flat stretch on the figure needs its cause, said so that a
+    reader without the package's terms follows it): what σ does there, why it slows, what a does, and why that is no
+    libration."""
+    row = m.row
+    names = ('stl_t0_yr', 'stl_t1_yr', 'stl_mean_rate_deg_kyr', 'stl_varpi_rate_lo_deg_kyr', 'stl_lambda_rate_lo_deg_kyr')
+    if not all(vt.finite(row.get(name)) for name in names):
+        return []
+    kyr = lambda name: vt.fmt(vt._float(row.get(name)) / 1000.0)  # noqa: E731
+    deg = lambda name: vt.fmt(vt._float(row.get(name)))  # noqa: E731
+    out = [
+        f'Between {kyr("stl_t0_yr")} and {kyr("stl_t1_yr")} kyr σ slows almost to a stop (a median of '
+        f'{deg("stl_rate_median_deg_kyr")} °/kyr against {deg("stl_mean_rate_deg_kyr")} °/kyr on average) and then '
+        f'goes round again {_panels(M_ANGLE, M_RATE)}: there the turning of the perihelion '
+        f'({deg("stl_varpi_rate_lo_deg_kyr")} to {deg("stl_varpi_rate_hi_deg_kyr")} °/kyr) cancels the part of its '
+        f'rate set by the orbital periods ({deg("stl_lambda_rate_lo_deg_kyr")} to {deg("stl_lambda_rate_hi_deg_kyr")} °/kyr).',
+    ]
+    answer = vt._float(row.get('stl_a_answer'))
+    if math.isfinite(answer):
+        da = vt.fmt(vt._float(row.get('stl_a_range_au')))
+        out.append(
+            f'A resonance holding σ would shift the semi-major axis to keep the two in balance; here a takes up '
+            f'{vt.fmt(100 * answer)} % of the change in the perihelion’s rate and moves by {da} au {_panels(M_AXIS)}.'
+        )
+    out.append(
+        'σ never swings back and forth around a fixed center there, which is what a libration is, so the slow stretch '
+        f'is a pause in the circulation, not an episode, and the body is not in {m.comm}.'
+    )
+    return out
 
 
 def _t_no_potential(m: _Mmr) -> List[str]:
@@ -878,9 +933,16 @@ def _t_baseline(m: _Mmr) -> List[str]:
         return [
             f'The swing behaves like the well’s own: σ̇ follows a, and {period} {_panels(M_RATE, M_AXIS)}.',
             'Half of one swing still cannot tell a slow libration from a slow circulation through the resonance.',
+            *_candidates_outside_well(m),
         ]
     if rule == 'G5a':
         return ['Part of one slow swing cannot tell a drift from a slow libration.']
+    if rule == 'G4w':
+        if str(m.v.angle_subtype) == 'few_cycles':
+            return ['Cycles the well cannot test show neither a libration nor a drift in it.']
+        if vt.finite(m.row.get('res_n_crossings')) and float(m.row['res_n_crossings']) > 0:
+            return ['A record that ends in the well cannot tell a capture from a passage through it.']
+        return ['Without a crossing of the barrier the record rules out a circulation but cannot tell a libration from a slow drift.']
     return ['Too few turning points close no cycle: the record cannot tell a libration from a slow circulation.']
 
 
@@ -890,11 +952,91 @@ def _t_one_leg(m: _Mmr) -> List[str]:
 
 
 def _t_origin_unknown(m: _Mmr) -> List[str]:
+    outside = _outside_well_words(m)
+    if outside:
+        return outside
     return [f'σ librates, but no measurement shows that {m.comm} makes it.']
+
+
+def _candidates_outside_well(m: _Mmr) -> List[str]:
+    """P2 on a window that is one unfinished arc (`policy._outside_well_arc`): the episodes the geometry found are not
+    this resonance's libration, so the word is the slow swing's; one sentence on them, measured columns only."""
+    if 'outside_well' not in [str(flag) for flag in m.v.flags]:
+        return []
+    row = m.row
+    period, ratio = vt._float(row.get('str_T_obs_yr')), vt._float(row.get('str_ratio_min'))
+    offset = vt._float(row.get('str_centre_offset_max_deg'))
+    what = f'The faster cycles of {vt.fmt(period / 1000)} kyr' if math.isfinite(period) else 'The faster cycles'
+    where = f' (its minimum up to {vt.fmt(offset)}° from their center)' if math.isfinite(offset) else ''
+    force = f', and as its libration they would need {vt.fmt(ratio)} × its strength' if math.isfinite(ratio) else ''
+    return [
+        f'{what} are no libration of {m.comm}: none of their swings lies in its well{where}{force}; they are drawn as candidates, not counted.'
+    ]
+
+
+def _outside_well_words(m: _Mmr) -> List[str]:
+    """Flag outside_well (`policy.swings_outside_well`, P2 of 2026-11-27, 500732 11J-5): the swings are not in this
+    resonance's well, so they are candidates and the status stays uncertain; measured columns only."""
+    row = m.row
+    if 'outside_well' not in [str(flag) for flag in m.v.flags]:
+        return []
+    offset, period = vt._float(row.get('str_centre_offset_max_deg')), vt._float(row.get('str_T_obs_yr'))
+    lo, hi = vt._float(row.get('str_P_lib_theory_min_kyr')), vt._float(row.get('str_P_lib_theory_max_kyr'))
+    swing = vt._float(row.get('ep_half_amp_max_deg'))
+    where = f' (its minimum lies up to {vt.fmt(offset)}° from their center' + (
+        f', the swings reach ±{vt.fmt(swing)}°)' if math.isfinite(swing) else ')'
+    )
+    out = [
+        f'σ turns back, but none of its swings lies in the well of {m.comm}: no swing holds the stable center of the '
+        f'directly averaged potential{where if math.isfinite(offset) else ""}, so they are not this resonance’s libration.'
+    ]
+    if math.isfinite(period) and math.isfinite(lo) and period < 1000 * lo:
+        out.append(
+            f'Their period, {vt.fmt(period / 1000)} kyr, is also shorter than the well’s small-swing period '
+            f'{vt.fmt(lo)}–{vt.fmt(hi)} kyr, which a free libration never beats.'
+        )
+    out.append(
+        'They are drawn as candidates, not counted; the status stays uncertain, not non-resonant, because a stretch the '
+        'fixed-angle geometry does not test, or a well that moves faster than the swing, may still hold a libration.'
+    )
+    return out
 
 
 def _t_unusable(m: _Mmr) -> List[str]:
     return [f'The series cannot be read: {vt.snake_words(m.reason)}; no angle is judged.']
+
+
+def _t_undefined_phase(m: _Mmr) -> List[str]:
+    """undefined_phase (`sampling.analyse_sampling`) in plain words (the author 2026-11-27 on 548504 4N-7: "is it
+    something we did wrong or the dynamics?"): ϖ, which σ holds p times, has no direction on a nearly circular orbit,
+    while the mean-longitude part is read cleanly; measured columns only, nothing about a status it might have had."""
+    row, p = m.row, vt._Printer(m.row)
+    if not vt.finite(row.get('smp_varpi_undefined_fraction')):
+        return _t_unusable(m)
+    times = vt.fmt(abs(vt._float(row.get('ctx_p')))) if vt.finite(row.get('ctx_p')) else ''
+    holds = f'σ holds {times}ϖ, ' if times and times != '0' else 'σ holds ϖ, '
+    orbit = 'the orbit is nearly circular'
+    if p.has('ctx_e_med', 'ctx_e_min'):
+        orbit += f' (median e {p.num("ctx_e_med")}, down to {p.num("ctx_e_min")})'
+    share = vt.compare_percent(row.get('smp_varpi_undefined_fraction'), '>', m.s.mmr_varpi_undefined_max_share)
+    jumps = ''
+    if p.has('smp_unwrap_resid_full_p99_deg'):
+        jumps = f' (σ steps by {p.num("smp_unwrap_resid_full_p99_deg")}° between outputs, p99, where the model expects a smooth turn)'
+    out = [
+        f'{holds}and ϖ, the direction of the perihelion, is not defined here: {orbit}, and on {share} of the record '
+        f'the wobble of the osculating eccentricity vector faster than {vt.fmt(m.s.mmr_jitter_band_yr)} yr is more '
+        f'than {vt.fmt(m.s.mmr_jitter_max_rad)} of its length, so its direction is lost. σ therefore has no phase to '
+        f'read{jumps}, and no angle is judged.'
+    ]
+    lam = vt._float(row.get('smp_revs_lambda_predictive'))
+    if p.has('smp_unwrap_resid_p99_deg') and math.isfinite(lam):
+        out.append(
+            f'It is no fault of the integration or the output step: the mean-longitude part of σ is read cleanly '
+            f'(step residual p99 {p.num("smp_unwrap_resid_p99_deg")}°) and turns {vt.fmt(abs(lam))} times over the record; '
+            f'the wobble is in the heliocentric osculating elements σ is built from, and on so round an orbit it is comparable '
+            f'to e itself.'
+        )
+    return out
 
 
 MMR_TEMPLATES: Dict[str, Callable[[_Mmr], List[str]]] = {
@@ -919,7 +1061,7 @@ MMR_TEMPLATES: Dict[str, Callable[[_Mmr], List[str]]] = {
     Reason.ONE_HALF_LIBRATION: _t_one_leg,
     Reason.UNUSABLE_SERIES: _t_unusable,
     Reason.UNPHYSICAL: _t_unusable,
-    Reason.UNDEFINED_PHASE: _t_unusable,
+    Reason.UNDEFINED_PHASE: _t_undefined_phase,
     Reason.UNDERSAMPLED: lambda m: ['The output step is too coarse for the filter: no cutoff keeps the shortest libration.'],
     Reason.INVALID_INPUT: lambda m: ['The angle is no resonance of this body: it was refused before the analysis.'],
     Reason.GATE_UNAVAILABLE: _t_origin_unknown,
@@ -1081,7 +1223,7 @@ def _baseline_need(m: _Mmr, length: str) -> str:
 
 def would_change_mmr(m: _Mmr) -> str:
     """The last line from the computed quantities only (module docstring): a circulation between the episodes that a
-    longer record keeps ('A longer record cannot make it resonant: …'), what would change the verdict (both resonances
+    longer record keeps ('This record stays transient whatever follows it: …'), what would change the verdict (both resonances
     at once), the next check (the extend clause), or all of it under 'Needed: …'."""
     gap = _gap_words(m) if m.reason in ('dynamic_episode', 'geometric_episode') else ''
     change, checks = [], []
@@ -1231,7 +1373,7 @@ def _transient_words(m: _Long) -> List[str]:
     """'It is transient, not resonant, because ω does not librate during 825–927 kyr.' for a transient row with a gap
     between its librating episodes (a share of 91% alone reads like a resonant row: 162474)."""
     gap = _long_gap(m) if m.status == 'transient' else ''
-    return [f'It is transient, not resonant, because {m.short} does not librate {gap}; a longer record cannot change that.'] if gap else []
+    return [f'It is transient, not resonant, because {m.short} does not librate {gap}; a longer record keeps that gap.'] if gap else []
 
 
 def _gate_no_verdict_words(m: _Long) -> str:

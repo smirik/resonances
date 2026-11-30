@@ -191,6 +191,8 @@ COLUMN_LABELS = {
     'str_P_lib_theory_kyr': 'theory period (strength)',
     'str_P_lib_theory_min_kyr': 'theory period min (strength)',
     'str_P_lib_theory_max_kyr': 'theory period max (strength)',
+    'str_P_deep_theory_min_kyr': 'theory period min, deepest well (record)',
+    'str_P_deep_theory_max_kyr': 'theory period max, deepest well (record)',
     'str_omega0_theory_rad_yr': 'theory frequency ω0 (strength)',
     'str_mu_eff_theory_min': 'theory strength μ_th min',
     'str_mu_eff_theory_max': 'theory strength μ_th max',
@@ -207,6 +209,7 @@ COLUMN_LABELS = {
 RANGE_LABELS = {
     ('ep_T0_min_kyr', 'ep_T0_max_kyr'): 'small-swing period T0 (from observed cycles)',
     ('str_P_lib_theory_min_kyr', 'str_P_lib_theory_max_kyr'): 'theory period (strength)',
+    ('str_P_deep_theory_min_kyr', 'str_P_deep_theory_max_kyr'): 'theory period, deepest well (record)',
     ('str_mu_eff_theory_min', 'str_mu_eff_theory_max'): 'theory strength μ_th',
     ('sep_zone_h_lo', 'sep_zone_h_hi'): 'separatrix layer in h',
 }
