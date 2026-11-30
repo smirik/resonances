@@ -438,7 +438,7 @@ class Verdict:
     pol_last_reaches_end: Optional[bool] = None
     pol_extend_clause: str = ''
     pol_veto_need_yr: float = math.nan
-    pol_core_cycles: float = math.nan  # (n_TP - 1) / 2 of the decisive episode: the observed cycles certain needs
+    pol_core_cycles: float = math.nan  # (n_TP - 1) / 2 of the episode N counts: the observed cycles certain needs
     # the record's time inside the counted episodes [yr] and its share of the record (`policy.libration_time`)
     lib_time_yr: Optional[float] = None
     lib_share: Optional[float] = None

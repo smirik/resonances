@@ -159,9 +159,10 @@ the whole record → resonant, bounded stretches between circulation → transie
 uncertain, never bounded → non_resonant. A bounded angle becomes non_resonant **only** on a measured contradiction
 (`veto`); a check that was not measured, or is thin, is a flag (`gate_unavailable`, `measured_objection`,
 `veto_needs_length`, `one_coorbital_leg`, …), never a status. The level: `certain` needs N ≥ 3 complete cycles (3 observed inside
-the decisive episode), a clear amplitude margin, every needed objection measured and none found, and a filter-stable
+the counted episode), a clear amplitude margin, every needed objection measured and none found, and a filter-stable
 record; `high` N ≥ 2; `medium` 1.5 ≤ N < 2 or a needed objection not measured; `low` N < 1.5 or a measured objection on
-a libration (`measured_objection`); one objection keeps `uncertain` instead: no counted swing lies in the resonance's
+a libration (`measured_objection`). A transient counts its episode with most cycles, not the last one (a long capture
+followed by a one-cycle episode is not low for that cycle); one objection keeps `uncertain` instead: no counted swing lies in the resonance's
 well (`outside_well`: the episodes are candidates, the Why gives the offset and periods). An MMR libration whose own force is not shown (no force law, energy law or strength
 passes: `F=none` in `confidence_basis`) is at most `low`: the angle is bounded, the mechanism is not shown. A measured
 veto is `high`; a non_resonant row is `medium` when a candidate episode was rejected (it is plotted in review mode) or

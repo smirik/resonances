@@ -10,10 +10,14 @@ The minimal policy's level is a pure function of five pieces of evidence (`polic
 `confidence_basis`; `policy.level_inputs`, column `pol_level_inputs`, lists each input the level read with the highest
 level it allows, and the level is the lowest of them):
 
-- **N**, complete libration cycles: $(n_{TP} - 1)/2$ of the decisive episode, plus the gap of each covered edge in
-  periods (a 2-TP run closed by its phase return counts 1, one 1:1 leg 0.5); a resonant row over several episodes
-  sums them, an overlap counted once; a subresonance parent's N is its member's (`N=…(member)`: no episode of its
-  own);
+- **N**, complete libration cycles: $(n_{TP} - 1)/2$ of one episode, plus the gap of each covered edge in periods (a
+  2-TP run closed by its phase return counts 1, one 1:1 leg 0.5). A libration counts its decisive (covering) episode;
+  a resonant row over several episodes sums them, an overlap counted once; a row of separate episodes (transient)
+  counts its best-proven episode, the counted one with most cycles (then most cycles between its own turning points,
+  then the earlier), not the one the status tree names: a transient claims a capture at some time, and that claim is
+  as strong as its strongest episode (64613 8J-3, FAIR run 3: a 25-cycle capture, then a one-cycle episode that the
+  final circulation makes the deciding one, was low; now high; M, S, V and F stay what the tree measured). A subresonance parent's N is its member's
+  (`N=…(member)`: no episode of its own);
 - **M**, the amplitude margin: L2 full (1:1: the zone known and no cycle in it; long-period: the largest
   half-amplitude below $(1 -$ `CONFIDENCE_THIN_BAND`$)$ of the run break);
 - **V**, the vetoes: `clean` (the identity passes and the owner search found none, or does not apply; ZLK: the gate
@@ -32,7 +36,7 @@ level it allows, and the level is the lowest of them):
 
 | status | level |
 |---|---|
-| resonant, transient | V ambiguous or N < `CONFIDENCE_MEDIUM_CYCLES` (1.5: one closed cycle, a single 1:1 leg) → low; N ≥ `CONFIDENCE_CERTAIN_CYCLES` (3), at least `CONFIDENCE_CERTAIN_CORE_CYCLES` (3) observed cycles $(n_{TP}-1)/2$ inside the decisive episode, with M, S and V clean → certain; N ≥ `CONFIDENCE_HIGH_CYCLES` (2) with V clean or partial → high; otherwise medium; MMR with F none: at most low |
+| resonant, transient | V ambiguous or N < `CONFIDENCE_MEDIUM_CYCLES` (1.5: one closed cycle, a single 1:1 leg) → low; N ≥ `CONFIDENCE_CERTAIN_CYCLES` (3), at least `CONFIDENCE_CERTAIN_CORE_CYCLES` (3) observed cycles $(n_{TP}-1)/2$ inside the episode N counts, with M, S and V clean → certain; N ≥ `CONFIDENCE_HIGH_CYCLES` (2) with V clean or partial → high; otherwise medium; MMR with F none: at most low |
 | near_separatrix | medium (low when V is ambiguous) |
 | non_resonant by a veto | medium when the veto is thin or a second capture is unresolved; else high (a stable vetoed episode is still drawn as a candidate) |
 | non_resonant | medium with a candidate (a leg, a half-swing, a near-episode run); certain for a clear circulation (MMR: C1 and C2 full, an alias C5 and C2 full; long-period: P full and no turning point at any cutoff); else high. A secular or ZLK record too short for one cycle that the policy decides as ending in circulation with an end travel below $1 +$ `CONFIDENCE_THIN_BAND` turns is at most medium (input `end_travel`; the travel is a range of $\sigma_f$, the swing included, so 1.09 turns may still be part of a slow libration: 143662 s+g5−g8−s3) |

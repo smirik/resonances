@@ -2862,8 +2862,9 @@ class AnalysisSettings:
         3.0,
         'CONFIDENCE_CERTAIN_CORE_CYCLES',
         'float',
-        'minimal policy: certain also needs this many observed cycles (n_TP - 1) / 2 inside the decisive episode itself, '
-        'so that inferred edge coverage or a sum of short episodes alone never gives the top level',
+        'minimal policy: certain also needs this many observed cycles (n_TP - 1) / 2 inside the episode N counts (the '
+        'decisive one of a libration, the one with most cycles of separate episodes), so that inferred edge coverage or a '
+        'sum of short episodes alone never gives the top level',
         convention=True,
     )
     confidence_geometry_only_max: str = _setting(

@@ -489,8 +489,9 @@ name the panels that show it.
     - ✗: a measured objection the level reads, named by its check (`objection: σ̇ does not follow a (identity fails)`,
       column `pol_objection_check`).
 
-    N, the cycles counted, is (turning points − 1)/2 of the deciding episode plus its covered edges in periods; the core
-    pill counts the same episode without the edges. A bar says which level it opens (`high needs ≥ 2`). The former caps
+    N, the cycles counted, is (turning points − 1)/2 of one episode plus its covered edges in periods: the deciding
+    episode of a libration, the one with most cycles of a row of separate episodes (a transient); the core pill counts
+    the same episode without the edges. A bar says which level it opens (`high needs ≥ 2`). The former caps
     that the level still reads are pills too: a second capture not ruled out, a candidate episode, a
     thin veto, the filter, a gate without a verdict. An uncertain or invalid row reads `Confidence: no level —`, then
     what is missing, each item a ? pill.
@@ -607,7 +608,7 @@ points V at (a), (d) instead: its free ω and free e vector are no measurement.
 
 | input that holds the level | MMR panels | secular/ZLK panels |
 |---|---|---|
-| N (cycles), core (own cycles of the deciding episode) | (a), (l) | (a) |
+| N (cycles), core (own cycles of the counted episode) | (a), (l) | (a) |
 | M (separatrix margin) | (h) | (h) |
 | S (filter stability) | (b), (i) | (b), (h) |
 | V (objections, alternatives) | (e), (j) | (g), (j) |

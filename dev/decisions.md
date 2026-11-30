@@ -356,6 +356,22 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   caps and `certain` is shown; calibration cells are reported only (`cell_*`, `resonances/data/confidence_cells.json`).
 - **Oct 19 (author, q1).** Every cap down to medium or low names the other reading and what decides it
   (`verdict_text.CAP_ALTERNATIVES`).
+- **Nov 30 (round 9, step 6; the author's answer 6 yes, done by Claude).** The level of a row of separate episodes
+  (transient) reads its best-proven counted episode, not the one the status tree names (`policy.best_episode`: the most
+  complete cycles, then the most cycles between its own turning points, then the earlier; N and the core from that
+  one episode). The cause on 64613 8J-3 (FAIR run 3, both rows): rule G1c (the record ends in a circulation) hands the
+  last librating episode to `status_basis` as the decisive one, so N and the core were the 2-TP return-closed episode at
+  44.6-45.4 kyr (N 1, low), beside a 51-TP capture at 3.3-23.8 kyr whose force law (R^2 0.85) is the witness rule R
+  already read for F; `decide.decisive_episode` (most turning points) was not on that path. It replaces the transient
+  branch of `_counted_cycles` and of `_finish_long` (the decisive episode, else the longest); a libration keeps its
+  decisive episode, a union its sum; M, S, V and F stay the tree's (they were already the witness's or the record's);
+  the decisive episode itself is unchanged (member choice, rule R, the end reading, the extend clause). No new setting.
+  N never falls (the decisive episode is one of the candidates); the core may (797204 ZLK 500 kyr: N 5.5 -> 5.62, core
+  5.5 -> 5.0, still certain). Benchmark against v2-w38-r9base (run v2-w38-r9s6): no status moves; levels 1863 7J-2
+  low -> high (6.5 cycles at 2.2-6.6 kyr, R^2 0.93, then one cycle after one 2x2pi slip), 413228 9J-4 and 566324 9J-4
+  low -> high (2 and 2.5 cycles; their F is the direct strength only, no episode has a force-law window), 2025 BL 1:1 low -> medium; N or core on 10 more MMR rows without a level change. 1863's author label
+  transient/low (2026-11-28, the blanket acceptance of the Jacobi verdicts) now disagrees: the gate fails on that row;
+  committed locally (not pushed) as its own patch, the label waits for the author.
 
 ## Secular and ZLK
 

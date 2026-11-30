@@ -79,7 +79,11 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   run, accepted or rejected, or (MMR) candidate span in the window, one past the window's end clipped to it, trailing
   TP pairs that only stall a circulation dropped, `geometry.last_reversal_yr`: 143662 s+g5-g8-s3 stays non_resonant), the level `policy.level` from
   N/M/V/S/F (N < `CONFIDENCE_MEDIUM_CYCLES` low; W33 F: an MMR row with none of L4, R0, F passing is at most
-  `CONFIDENCE_GEOMETRY_ONLY_MAX`, the identity is no force; S = L1 full and no `filter_sensitive`; a subresonance parent's N is
+  `CONFIDENCE_GEOMETRY_ONLY_MAX`, the identity is no force; S = L1 full and no `filter_sensitive`; N and core of a
+  transient (separate episodes) are its best-proven counted episode's, `best_episode` (most cycles, then own cycles,
+  then earlier; round 9, the author's 6: G1c names the last episode before a final circulation as the tree's deciding
+  one, which made 64613 8J-3 low beside a 25-cycle capture), a libration's its decisive episode, a union's the sum
+  (core the decisive one's); M/S/V/F stay the tree's; secular/ZLK the same; a subresonance parent's N is
   `(member)`; no caps: every cap becomes a flag (record_ends_unresolved is read as what it names: the end arc a
   candidate span 'arc' and extend clause A5, `policy._end_arc`, round 9), `confidence_raw = confidence`, `cell_*` blank, `review_reasons` without
   caps), the action through one extend predicate (`extend_clause`; none at certain, `_certain_clause`; clause C, author Q5: a `veto_needs_length` row whose

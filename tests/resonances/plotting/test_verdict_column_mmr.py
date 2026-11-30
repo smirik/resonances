@@ -260,11 +260,13 @@ def test_the_cycle_pills_say_how_they_count_and_which_level_their_bar_opens():
     row = {'pol_level_inputs': 'N:1.99<2:medium;core:1.5<3:high;M:full:certain', 'confidence_basis': 'N=1.99(episode);M=full'}
     pills = {pill.key: pill for pill in common.pills(row, 'medium')}
     assert pills['N'].icon == vc.THIN
-    assert pills['N'].text == '1.99 cycles counted [[from the deciding episode’s turning points, covered edges added; high needs ≥ 2]]'
+    assert (
+        pills['N'].text
+        == '1.99 cycles counted [[from the turning points of the episode with most cycles, covered edges added; high needs ≥ 2]]'
+    )
     assert pills['core'].icon == vc.QUIET
     assert pills['core'].text == (
-        '1.5 cycles between the deciding episode’s turning points [[edges not added; certain needs ≥ 3]]'
-        ' — alone it would cap the level at high'
+        '1.5 cycles between that episode’s turning points [[edges not added; certain needs ≥ 3]]' ' — alone it would cap the level at high'
     )
     assert common.confidence(row, 'medium').because == 'not certain because 1.99 cycles counted'
 

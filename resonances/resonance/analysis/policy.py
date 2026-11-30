@@ -247,7 +247,7 @@ class Evidence:
     second_capture: bool = False
     candidate: bool = False
     circulation_clear: bool = False
-    core_cycles: float = NAN  # (n_TP - 1) / 2 observed inside the decisive episode (`core_cycles`): certain reads it
+    core_cycles: float = NAN  # (n_TP - 1) / 2 observed inside the episode N counts (`core_cycles`): certain reads it
     force: str = ''  # MMR: F_SHOWN when L4, R0 or F passes, F_NONE when none does (`mmr_force_shown`); '' not read
 
     def basis(self) -> str:
@@ -263,8 +263,8 @@ def level(status: Status | str, ev: Evidence, settings: AnalysisSettings) -> Con
     """The level of a row from its evidence (PRINCIPLES §3; pure). uncertain and invalid have no level.
 
     resonant, transient:  V ambiguous or N < CONFIDENCE_MEDIUM_CYCLES -> low; N >= CONFIDENCE_CERTAIN_CYCLES and the
-                          decisive episode's own cycles >= CONFIDENCE_CERTAIN_CORE_CYCLES, with M full, S and V clean ->
-                          certain; N >= CONFIDENCE_HIGH_CYCLES with V clean or partial -> high; otherwise medium
+                          own cycles of the episode N counts >= CONFIDENCE_CERTAIN_CORE_CYCLES, with M full, S and V
+                          clean -> certain; N >= CONFIDENCE_HIGH_CYCLES with V clean or partial -> high; otherwise medium
                           (too few cycles, or a needed veto not measured). The same counts for every resonance type.
                           An MMR row whose own force is not shown (F none) is at most CONFIDENCE_GEOMETRY_ONLY_MAX.
     near_separatrix:      medium, low when V is ambiguous
@@ -330,7 +330,7 @@ def level_inputs(
     check it against `level` and `_final_level` over a grid of evidence). uncertain and invalid: () (no level).
 
     resonant, transient   N (below CONFIDENCE_MEDIUM_CYCLES low, below _HIGH_ medium, below _CERTAIN_ high), core
-                          (the decisive episode's own cycles: below CONFIDENCE_CERTAIN_CORE_CYCLES high), M and S
+                          (the own cycles of the episode N counts: below CONFIDENCE_CERTAIN_CORE_CYCLES high), M and S
                           (high unless full), V (clean certain, partial high, not_measured medium, ambiguous low), F
                           (MMR: none -> CONFIDENCE_GEOMETRY_ONLY_MAX; not read when '')
     near_separatrix       status (medium), V (as above; only ambiguous lowers the level)
@@ -717,7 +717,9 @@ def _span_tag(outcome: _Outcome) -> str:
 
 
 def core_cycles(geometry: Optional[Geometry], decisive_id) -> float:
-    """(n_TP - 1) / 2 cycles observed inside the decisive episode's core (a 2-TP run closed by its phase return: 1),
+    """(n_TP - 1) / 2 cycles observed inside the core of the episode `decisive_id` (the one N counts: the decisive
+    episode of a libration, the best-proven of separate episodes, `best_episode`; a 2-TP run closed by its phase
+    return: 1),
     no edge coverage added; nan without one. The core of a 1:1 run continued beyond its well-holding cycles is those
     cycles (`Episode.core_n_tp`, rule coorbital_well_core)."""
     run = run_of(geometry, decisive_id) if geometry is not None else None
@@ -734,7 +736,7 @@ def _record_level(ev: Evidence, settings: AnalysisSettings, ledger: Ledger) -> N
     ledger.compare_setting('policy:N >= confidence_certain_cycles', n, Op.GE, settings, 'confidence_certain_cycles', 'cycles', 'n_cycles')
     core = ev.core_cycles if math.isfinite(ev.core_cycles) else None
     ledger.compare_setting(
-        'policy:decisive episode cycles >= confidence_certain_core_cycles',
+        'policy:counted episode own cycles >= confidence_certain_core_cycles',
         core,
         Op.GE,
         settings,
@@ -1410,17 +1412,36 @@ def _decisive_or_longest(episodes: List[Episode], decisive_id) -> Episode:
     return next((e for e in episodes if e.episode_id == decisive_id), None) or max(episodes, key=lambda e: e.n_tp)
 
 
-def _counted_cycles(episodes: List[Episode], decisive_id, status: Status, settings: AnalysisSettings) -> Tuple[float, str]:
-    """(N, basis): a covering libration -> its episode ('cover'); a resonant row over several episodes (regime change,
-    union) -> their sum ('union'); a transient -> the decisive episode ('episode', else the longest)."""
+def best_episode(episodes: Sequence[Episode], geometry: Optional[Geometry], settings: AnalysisSettings, **seen) -> Episode:
+    """The best-proven of the counted `episodes` (not empty): the most complete cycles (`episode_cycles`), then the
+    most cycles observed between its own turning points (`core_cycles`), then the earlier. The level of a row of
+    separate episodes (transient) reads it (round 9, the author's 6 yes): its claim, a capture at some time, is as
+    strong as its strongest episode, not as its last; 64613 8J-3 of FAIR run 3 was low from the one-cycle episode
+    G1c names (the last before the circulation) beside a 25-cycle capture."""
+    return min(
+        episodes, key=lambda e: (-episode_cycles(e, settings, **seen), -_finite_or_zero(core_cycles(geometry, e.episode_id)), e.t_start_yr)
+    )
+
+
+def _finite_or_zero(value: float) -> float:
+    return float(value) if math.isfinite(value) else 0.0
+
+
+def _counted_cycles(
+    episodes: List[Episode], decisive_id, status: Status, settings: AnalysisSettings, geometry: Optional[Geometry] = None
+) -> Tuple[float, str, Optional[int]]:
+    """(N, basis, the episode whose own cycles are the core): a covering libration -> its episode ('cover'); a
+    resonant row over several episodes (regime change, union) -> their sum ('union', the core the decisive episode's);
+    a row of separate episodes (transient) -> the best-proven one (`best_episode`, 'episode')."""
     if not episodes:
-        return NAN, ''
-    decisive = _decisive_or_longest(episodes, decisive_id)
+        return NAN, '', decisive_id
     if status == Status.RESONANT:
+        decisive = _decisive_or_longest(episodes, decisive_id)
         if all(covers_edges(decisive, settings)) or len(episodes) == 1:
-            return episode_cycles(decisive, settings), N_COVER
-        return _union_cycles(episodes, settings), N_UNION
-    return episode_cycles(decisive, settings), N_EPISODE
+            return episode_cycles(decisive, settings), N_COVER, decisive.episode_id
+        return _union_cycles(episodes, settings), N_UNION, decisive.episode_id
+    best = best_episode(episodes, geometry, settings)
+    return episode_cycles(best, settings), N_EPISODE, best.episode_id
 
 
 def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdict]) -> None:
@@ -1548,10 +1569,11 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
     status = Status(outcome.status)
     span = _span(analysis)
     episodes = _settle_mmr_episodes(analysis, outcome, settings, near)
+    core_id = analysis.decisive_episode_id  # the episode whose own cycles are the core (certain reads it)
     if outcome.n_cycles is not None:
         n, basis = outcome.n_cycles, outcome.n_basis
     elif status in LIBRATING_STATUSES and not outcome.veto:
-        n, basis = _counted_cycles(episodes, analysis.decisive_episode_id, status, settings)
+        n, basis, core_id = _counted_cycles(episodes, analysis.decisive_episode_id, status, settings, geometry)
     else:
         n, basis = NAN, ''
     end = _mmr_end(analysis, outcome, episodes, end, settings, ledger)
@@ -1576,7 +1598,7 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
         margin=_mmr_margin(analysis),
         veto_state=veto_state,
         stable=_mmr_stable(v),
-        core_cycles=core_cycles(geometry, analysis.decisive_episode_id),
+        core_cycles=core_cycles(geometry, core_id),
         veto=outcome.veto,
         veto_thin=outcome.veto_thin,
         second_capture=outcome.second_capture,
@@ -2022,11 +2044,14 @@ def _finish_long(analysis, outcome: _Outcome, settings: AnalysisSettings, ledger
     exit_seen = geometry is not None and str(Flag.EXIT_SUSPECTED) in geometry.flags
     entry_seen = geometry is not None and str(Flag.ENTRY_SUSPECTED) in geometry.flags
     seen = {'entry_seen': entry_seen, 'exit_seen': exit_seen}
-    n, basis = NAN, ''
+    n, basis, core_id = NAN, '', analysis.decisive_episode_id
     if episodes:
-        decisive = _decisive_or_longest(episodes, analysis.decisive_episode_id)
-        n = episode_cycles(decisive, settings, **seen)
-        basis = N_COVER if v.angle_status == AngleStatus.LIBRATION else N_EPISODE
+        # a libration: the covering (decisive) episode; separate episodes: the best-proven one, as for an MMR
+        covering = v.angle_status == AngleStatus.LIBRATION
+        counted = (
+            _decisive_or_longest(episodes, analysis.decisive_episode_id) if covering else best_episode(episodes, geometry, settings, **seen)
+        )
+        n, basis, core_id = episode_cycles(counted, settings, **seen), N_COVER if covering else N_EPISODE, counted.episode_id
     period = outcome.period_dec_yr if outcome.period_dec_yr is not None else float(analysis.decisive_period_yr)
     last = max(episodes, key=lambda e: e.t_end_yr, default=None)
     reaches = bool(
@@ -2080,7 +2105,7 @@ def _finish_long(analysis, outcome: _Outcome, settings: AnalysisSettings, ledger
         margin=_long_margin(analysis, settings),
         veto_state=_long_veto_state(analysis, outcome),
         stable=_margin_full(v.margins.get('F')) and str(Flag.FILTER_TOO_SLOW) not in v.flags,
-        core_cycles=core_cycles(geometry, analysis.decisive_episode_id),
+        core_cycles=core_cycles(geometry, core_id),
         veto=outcome.veto,
         veto_thin=outcome.veto_thin,
         # a vetoed long-period row draws its episodes without a stability test (spec §4), so they do not lower the
