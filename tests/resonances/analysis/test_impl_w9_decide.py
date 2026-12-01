@@ -361,16 +361,11 @@ def test_slow_libration_is_excluded_by_a_centre_turning_round_during_the_episode
 
 
 @pytest.mark.benchmark
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        'W20 CS7: the 168-yr forced wave (line 2J-1, identity -0.35 c) is no episode now: non_resonant/circulation/'
-        'medium (test_w20_cs7). The 5.7-kyr kinematic loops are no episodes at the 75-yr cutoff: the 168-yr '
-        'turning points fill the record; above the line (cutoff 505 yr) they are two episodes of P 5.73 kyr whose '
-        'force law passes thin (R2 0.58/0.61). Reason kinematic_libration and the word episodic: open (author)'
-    ),
-)
 def test_37087_is_a_kinematic_libration_at_the_secular_cycle():
+    """37087 3J+8S-3 at 100 kyr: the 168-yr wave on the line 2J-1 is a forced wave, no episode (W20 CS7); the slow
+    swing of the centre is the e cycle 2 pi / |g - g5| = 5.7 kyr seen through -8 varpi, which a does not follow (K3s:
+    the slow libration check fails): a kinematic libration at the secular cycle, non_resonant with the geometry kept
+    episodic, the author's label (non_resonant/medium/episodic; the reason accepted 2026-12-01, xfail cleared)."""
     verdict = _analysed('mmr3__37087__3J+8S-3+0+0-8').verdict
     assert (verdict.status, verdict.reason, verdict.libration_origin, verdict.origin_detail) == (
         Status.NON_RESONANT,
@@ -379,7 +374,8 @@ def test_37087_is_a_kinematic_libration_at_the_secular_cycle():
         'secular_cycle',
     )
     assert verdict.angle_status == AngleStatus.EPISODIC  # the geometry of the angle stays
-    assert verdict.checks['check_mmr_kinematic'] == CheckValue.FAIL and verdict.checks['check_mmr_slow_libration'] == CheckValue.PASS
+    assert verdict.checks['check_mmr_kinematic'] == CheckValue.FAIL and verdict.checks['check_mmr_slow_libration'] == CheckValue.FAIL
+    assert 'secular_cycle_kinematic' in verdict.rules_fired and str(verdict.confidence) == 'medium'
 
 
 @pytest.mark.benchmark

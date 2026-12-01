@@ -897,3 +897,9 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   `MMR_COORBITAL_TURN_ZONE_MAX` is a convention (four 1:1 rows get a thin G4c margin, nothing else moves). A5 reads
   the arc's own travel. `best_episode` ranks by the level N and core allow. The own-angle plaque only where the own
   reading ran. Benchmark against v2-w38-r9s4a: no status, level, reason, action or episode change.
+- **Dec 1 (the author on the strict xfails).** The four Jacobi-frame xfails re-pinned to the Jacobi reading (138537,
+  385533, 182223; 145480's edge rule on a synthetic record). 37087 3J+8S-3: kinematic_libration at the secular cycle
+  accepted (K3s; the slow libration check fails, a does not follow the slow swing). W16: the independent tests read
+  the outcome (episode, verdict), not the jump locator's jumps (the locator joins reversals 250 yr apart; the verdicts
+  are right). 2003 TX9: resonant over the whole record (or two episodes), the p_c fragility deferred unless simple
+  (dev/status.md).

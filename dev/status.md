@@ -299,8 +299,9 @@ disagreement page (`tmp/.../w30/disagreements/`).
   read 315180 11J-5 as one libration (`union_gap_in_well`) and 523683 2U-9 as insufficient_time/extend 400 kyr
   (`MMR_OUTSIDE_WELL_ARC`): no known disagreement, no known_fail. The per-record tests whose claim the frame removed
   were re-pinned to the Jacobi reading on 2026-12-01 (the author's go; 138537, 385533's scale ladder, 182223's centre
-  scale; 145480's edge rule moved to a synthetic record in `test_w20_cs7.py`); the strict xfails left are TX9's centre
-  scale at p_c 7/16 deg, 37087's kinematic loops and W16's jump locator.
+  scale; 145480's edge rule moved to a synthetic record in `test_w20_cs7.py`). The same day 37087's test pins the K3s
+  route (the reason accepted) and W16's jump-locator tests read the outcome, not the jumps; the one strict xfail left
+  is TX9's centre scale at p_c 7/16 deg (below).
   Three more same-trajectory changes were re-pinned, not xfailed (no author label reads them): 101703 41J-14 (a
   19.9-kyr run that is no forced wave: induced_libration by rule 2, not circulation by C; the single phase 5s),
   385266's well diagram (1 of 3 snapshots in the well, not 0 of 3), 129772 4N-7's subtype (few_cycles, not arc).
@@ -335,6 +336,12 @@ disagreement page (`tmp/.../w30/disagreements/`).
   only in the W28 tree (`v2_verdict`, leaf 5u/6; 4 benchmark rows: 2348, 24820, 48789, 68436); the minimal policy
   shows F without capping the level (2348 certain), so no final verdict depends on this task. Reopen only if a
   general method appears (`rejected.md`).
+- **2003 TX9 centre scale and p_c (strict xfail, deferred 2026-12-01).** W_c from the centre turns is 1.11 kyr and the
+  reading one libration 2.21-17.49 kyr (resonant/low) for p_c 8-15 deg; at 6-7 and 16-18 deg W_c moves (765 / 1555
+  yr), the precheck finds no covering episode, G2c is not tried and the fine episode 0.58-13.59 kyr gives transient.
+  The author: resonant, the libration lasts the whole record (two episodes would also do: a large-amplitude start and
+  a small-amplitude rest); fix only if simple. A sweep of W_c over neighbouring p_c would be one more rule in G2c: left
+  for the next classifier round.
 - **2003 TX9 two-regime split (Q1b).** The author accepted uncertain with one episode. A split needs each regime's
   period measured in one shared two-well potential on every cycle; test 7 currently fails on late cycles.
 - **The frame of the elements (W28 B6a, cards g07-5/g07-6; done 2026-11-27 as `ELEMENTS_FRAME=jacobi`).** Heliocentric

@@ -345,7 +345,7 @@ guards) → io.
   residences show no barrier crossing (valid or merged) between the facing TPs, the well valid at every node there, and
   `span_ranges_in_well` of the gap < 2pi. Needs `Geometry.well_residences` (catalogue two-body row, P3 on). 315180
   11J-5 → resonant (author: one libration). Since round 9 step 4a it fires on no benchmark or run-3 row: 315180's gap
-  holds type-B revolutions of psi and is lifted (its per-record test still asserts the rule: open, for the author).
+  holds type-B revolutions of psi and is lifted (its per-record test reads the gap in the well or a lift, the author 2026-12-01).
 - **P2 on one unfinished arc** (`policy._outside_well_arc`, `_slow_swing_baseline`, `MMR_OUTSIDE_WELL_ARC`): an
   uncertain row with flag outside_well whose window is one `unfinished_arc` and whose slow swing holds G5w (the tree
   measures it: `analyse._slow_swing_arc` -> `MMRAnalysis.slow_swing_arc_baseline`, None without G5w; without it a
@@ -528,7 +528,9 @@ guards) → io.
   centre-turn prominence p_c that qualified the scale (`LIBRATION_CENTRE_SCALE_TP_AT_CENTRE`; children inherit W_c and
   the raised floor); `_union_guard`/`_rejected_columns`: the G2c analysis the union guard rejected is kept in
   `geo_cs_rej_*`, `geo_union_word_centre_scale` = 1 only when the word was rewritten (2003 TX9: one episode
-  2.21–17.49 kyr, uncertain by 5e). Fragile: at p_c 7° or 16° TX9's W_c changes (strict xfail).
+  2.21–17.49 kyr, uncertain by 5e). Fragile: the reading holds for p_c 8–15° (W_c 1.11 kyr); at 7° or 16° TX9's W_c
+  changes and the precheck finds no covering episode (strict xfail; the author 2026-12-01: resonant over the whole
+  record, perhaps two episodes, a large-amplitude start and a small-amplitude rest; a fix only if simple: deferred).
 - **`far_circulation`**: a non_resonant circulation ≥ `MMR_FAR_FROM_RES_FACTOR` a-scales from a* is not graded on the
   10° step rule: it can reach certain.
 - **`short_period_caps`** (`analyse.py`): the cap `short_period_aliased` stays on every record whose step folds short
