@@ -276,6 +276,12 @@ class WellResidence:
         return not self.start_crossed and not self.end_crossed
 
     @property
+    def whole_record(self) -> bool:
+        """The record never leaves this residence: no crossing at either side, none merged in it, the well valid
+        throughout (per residence, what `WellResidences.never_crossed` says of the record)."""
+        return self.never_left and not self.merged and self.well_valid
+
+    @property
     def unresolved(self) -> bool:
         """Weak cycles only, the well valid throughout and no crossing merged in it: a stretch where the well exists
         and holds the angle but cannot test its cycles."""
@@ -782,10 +788,12 @@ def psi_centre_holds(residence: WellResidence, piece: Tuple[float, float], promi
     The run, not the piece: a few cycles cut out of a run whose centre moves cannot show that motion (the synthetic
     catalogue angle of w9 drifts 35 deg a cycle at a 60-deg half-swing), as no window of a rejected run of sigma is an
     episode by its own bands. A centre that runs against the well's, or past a well that stands still, fails. In a
-    residence never left (no crossing at either side) a centre that turns back at least once passes too (author
-    2026-11-30): the angle stays in the well over the whole record and its centre is modulated, not drifting, while a
-    slow modulation shows few returns in a record (435092 1M-2+0+1: about +-75 deg at the ~36-kyr e-cycle, two returns
-    in 50 kyr); one that only drifts stays refused."""
+    residence that is the whole record (`WellResidence.whole_record`) a centre that turns back at least
+    mmr_well_record_centre_returns times (one) within
+    libration_modulated_range_max_rad passes too (author 2026-11-30; the reading of SECULAR_TURNING_CENTRE): the angle
+    stays in the well over the whole record and its centre is modulated, not drifting, while a slow modulation shows
+    few returns in a record (435092 1M-2+0+1: about +-75 deg at the ~36-kyr e-cycle, two returns in 50 kyr); one that
+    only drifts stays refused."""
     lo, hi = piece
     runs = [run for run in held_spans(residence.cycles, residence.t0_yr, residence.t1_yr, UNTESTED) if run[0] <= lo and hi <= run[1]]
     start, end = runs[0] if runs else piece
@@ -795,7 +803,7 @@ def psi_centre_holds(residence: WellResidence, piece: Tuple[float, float], promi
     prominence = geo.centre_prominence(prominence_rad, settings)
     if geo.centre_holds(mids, amps, prominence, settings):
         return True
-    return bool(residence.never_left and geo.turn_count(mids, prominence) >= 1)
+    return residence.whole_record and geo.centre_modulated(mids, prominence, settings, returns=settings.mmr_well_record_centre_returns)
 
 
 def _lifted(spans, accepted: Sequence[Tuple[float, float]]) -> List[Tuple[WellResidence, Tuple[float, float]]]:
@@ -888,16 +896,24 @@ class TerminalCapture:
 
 
 def _swings_through_bottom(track: RecordWell, t_yr, angle_f, t0_yr: float, t1_yr: float) -> bool:
-    """sigma_f, read on its samples in (t0, t1] as psi inside its cell (between the two images of the outer barrier,
-    the well's minimum at 0: psi = ((sigma - b) mod 2 pi) - 2 pi + (b - c)), changes sign: the swing from the crossing
-    at t0 goes through the minimum (a libration swings through its minimum: `geometry.bands_hold_bottom`)."""
+    """sigma_f on its samples in (t0, t1] passes the well's minimum of the cell it turns in: psi = sigma - c(t) -
+    2 pi (k + 1), k = floor((sigma - b) / 2 pi) the image of the cell between two images of the outer barrier, changes
+    sign within one visit of the turning point's cell (a libration swings through its minimum:
+    `geometry.bands_hold_bottom`). A sign flip where sigma steps from one cell to the next is a swing about the barrier,
+    not through the minimum; a sample at psi = 0 is skipped, so a crossing through it counts and a touch does not."""
     t, sigma = np.asarray(t_yr, dtype=float), np.asarray(angle_f, dtype=float)
     own = (t > t0_yr) & (t <= t1_yr) & np.isfinite(sigma)
     if np.count_nonzero(own) < 2:
         return False
     barrier = track.barrier_at(t[own])
-    psi = np.mod(sigma[own] - barrier, TWO_PI) - TWO_PI + (barrier - track.centre_at(t[own]))
-    return bool(np.any(np.sign(psi) != np.sign(psi[0])))
+    cell = np.floor((sigma[own] - barrier) / TWO_PI)
+    psi = sigma[own] - track.centre_at(t[own]) - TWO_PI * (cell + 1)
+    inside = cell == cell[-1]
+    visit = np.cumsum(~inside)  # samples of one visit share the count of outside samples before them
+    signs, visits = np.sign(psi[inside]), visit[inside]
+    kept = signs != 0
+    signs, visits = signs[kept], visits[kept]
+    return bool(np.any((signs[1:] != signs[:-1]) & (visits[1:] == visits[:-1])))
 
 
 def terminal_capture(

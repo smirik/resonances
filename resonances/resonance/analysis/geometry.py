@@ -1918,15 +1918,16 @@ def centre_bands_overlap(cycle_mids: np.ndarray, cycle_amps: np.ndarray) -> bool
     return bool(np.max(mids - amps) < np.min(mids + amps))
 
 
-def centre_modulated(cycle_mids: np.ndarray, prominence_rad: float, settings: AnalysisSettings) -> bool:
-    """The full-cycle centres turn back at least libration_centre_returns_modulated times (prominence p_c,
+def centre_modulated(cycle_mids: np.ndarray, prominence_rad: float, settings: AnalysisSettings, returns: Optional[int] = None) -> bool:
+    """The full-cycle centres turn back at least libration_centre_returns_modulated times (`returns` where the record
+    itself bounds the count: a residence that is the whole record, `residence.psi_centre_holds`; prominence p_c,
     `centre_prominence`) within a range below libration_modulated_range_max_rad: a modulated centre, not a drift
     (`_classify_run`). False for no cycle."""
     mids = np.asarray(cycle_mids, dtype=float)
     if not len(mids):
         return False
-    returns = turn_count(mids, prominence_rad)
-    return bool(returns >= settings.libration_centre_returns_modulated and float(np.ptp(mids)) < settings.libration_modulated_range_max_rad)
+    needed = settings.libration_centre_returns_modulated if returns is None else returns
+    return bool(turn_count(mids, prominence_rad) >= needed and float(np.ptp(mids)) < settings.libration_modulated_range_max_rad)
 
 
 def centre_holds(cycle_mids: np.ndarray, cycle_amps: np.ndarray, prominence_rad: float, settings: AnalysisSettings) -> bool:

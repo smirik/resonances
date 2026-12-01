@@ -119,7 +119,7 @@ from resonances.resonance.analysis.verdict import (
     Status,
     Verdict,
     best_status,
-    borrowed_from_member,
+    own_reading_ran,
     default_action,
     join_list,
     unmeasured_checks,
@@ -1112,13 +1112,15 @@ def _argument_reading(series: MMRSeries, analysis: MMRAnalysis, settings: Analys
     for row in rows:
         v = row.verdict
         v.argument_status, v.argument_confidence, v.argument_reason = str(v.status), str(v.confidence), str(v.reason)
+    if not own_reading_ran(analysis.verdict, analysis.derived):
+        return
+    v = analysis.verdict
     scan_subresonances, scan_owner, parent, centre_scale, quasi_satellite, subfloor = options
     if parent or not scan_subresonances or not centre_scale or quasi_satellite is not None or subfloor is not None:
-        return
-    if not analysis.derived or not borrowed_from_member(analysis.verdict):
+        # an inner or reduced pass reads no angle alone: the columns stay empty, never the row's status in their place
+        v.argument_status, v.argument_confidence, v.argument_reason = '', '', ''
         return
     own = analyse_mmr(series, settings, cells, scan_subresonances=False, scan_owner=scan_owner).verdict
-    v = analysis.verdict
     v.argument_status, v.argument_confidence, v.argument_reason = str(own.status), str(own.confidence), str(own.reason)
 
 

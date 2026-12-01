@@ -167,3 +167,19 @@ def test_the_best_episode_breaks_ties_by_its_own_cycles_then_by_time():
     twin = make_episode(8, episode_id=2, tp_times_yr=np.arange(8.0) + 500.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
     geometry = make_geometry(runs=(observed, twin))
     assert policy.best_episode([twin, observed], geometry, SETTINGS).episode_id == 1
+
+
+def test_the_best_episode_is_the_one_whose_n_and_core_allow_the_highest_level():
+    """Round-9 audit: more cycles with a core below CONFIDENCE_CERTAIN_CORE_CYCLES (3) must not lower a row another
+    episode makes certain. By hand: 6 TPs and both edges covered (0.5 P each) give N = 2.5 + 1 = 3.5, core 2.5
+    (ceiling high); 7 observed TPs give N = 3, core 3 (ceiling certain: N >= 3 and core >= 3)."""
+    edged = make_episode(6, episode_id=0, coverage_start_gap_p=0.5, coverage_end_gap_p=0.5)
+    observed = make_episode(7, episode_id=1, tp_times_yr=np.arange(7.0) + 100.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    geometry = make_geometry(runs=(edged, observed))
+    assert (policy.episode_cycles(edged, SETTINGS), policy.core_cycles(geometry, 0)) == (3.5, 2.5)
+    assert (policy.episode_cycles(observed, SETTINGS), policy.core_cycles(geometry, 1)) == (3.0, 3.0)
+    assert policy.best_episode([edged, observed], geometry, SETTINGS).episode_id == 1
+    # both below the certain core: the most cycles again
+    short = make_episode(5, episode_id=2, tp_times_yr=np.arange(5.0) + 300.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    geometry = make_geometry(runs=(edged, short))
+    assert policy.best_episode([short, edged], geometry, SETTINGS).episode_id == 0

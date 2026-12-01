@@ -19,7 +19,7 @@ from resonances.resonance.analysis.mmr import decide, models
 from resonances.resonance.analysis.mmr.decide import StatusDecision
 from resonances.resonance.analysis.settings import AnalysisSettings
 from resonances.resonance.analysis.verdict import Action, AngleStatus, Confidence, Flag, LibrationOrigin, Reason, Status
-from tests.resonances.analysis.builders import make, make_geometry, make_mmr_analysis, make_verdict
+from tests.resonances.analysis.builders import make, make_episode, make_geometry, make_mmr_analysis, make_verdict
 
 SETTINGS = AnalysisSettings()
 SPAN, FLOOR = 750.0, 100.0
@@ -95,14 +95,14 @@ def test_the_floor_convention_is_read_with_the_band_too():
 END_CAP = (str(Cap.RECORD_ENDS_UNRESOLVED),)
 
 
-def circulation_with_end_arc(start_yr=650.5, caps=END_CAP):
+def circulation_with_end_arc(start_yr=650.5, caps=END_CAP, runs=()):
     """The tree's non_resonant circulation (leaf C) whose record ends in an arc from `start_yr`: sigma_f makes 13
     revolutions to 650.5 yr, then creeps 200 deg to the end; no turning point anywhere."""
     t = np.linspace(0.0, SPAN, 1501)
     sigma = np.where(
         t <= start_yr, 2 * np.pi * t / 50.0, 2 * np.pi * start_yr / 50.0 + np.radians(200.0) * (t - start_yr) / (SPAN - start_yr)
     )
-    geometry = make_geometry(window=(0.0, SPAN))
+    geometry = make_geometry(window=(0.0, SPAN), runs=tuple(runs))
     verdict = make_verdict(
         Status.NON_RESONANT,
         AngleStatus.CIRCULATION,
@@ -125,8 +125,23 @@ def test_the_policy_reads_the_end_arc_as_a_candidate_that_extends():
     assert (v.status, v.confidence, v.action) == (Status.NON_RESONANT, Confidence.MEDIUM, Action.EXTEND)
     assert v.pol_extend_clause == policy.CLAUSE_ARC and v.extend_to_years == 2000.0  # round_up(2 x 750 yr)
     assert v.candidate_episode_ids == policy.ARC_ID and analysis.policy.candidate_spans_yr == ((650.5, SPAN),)
-    assert v.pol_end_travel_rev == pytest.approx(0.0)  # the arc is the last stretch: the end is bounded
+    # A5 reads the arc's own end: from its start (650.5 yr) sigma creeps 200 deg to the end, 200/360 rev < 1
+    assert (v.pol_t_last_tp_yr, v.pol_end_travel_rev) == (pytest.approx(650.5), pytest.approx(200.0 / 360.0))
+    # both readings on the ledger: without the arc the witness is the window's start (no turning point), 15+ rev
+    ends = {e.name: e for e in v.decision_path if 'travel' in e.name}
+    assert ends[policy.ARC_TRAVEL_ENTRY].result is True
+    assert ends['policy:end travel after the last turning point < 1 rev'].result is False
     assert str(Cap.RECORD_ENDS_UNRESOLVED) in v.flags and 'candidate:drawn:medium' in v.pol_level_inputs
+
+
+def test_a5_measures_the_whole_arc_even_after_a_later_turning_point():
+    """Codex's review of the audit: a turning point inside the arc (a rejected 2-TP run at 690-700 yr) must not cut
+    the arc A5 reads: the travel is sigma_f's over the arc from its start (650.5 yr), 200/360 rev by construction,
+    not from the later turn (by hand, 50 of the 99.5 yr after 650.5 left: 200 x 50 / 99.5 = 100.5 deg)."""
+    late = make_episode(2, episode_id=0, accepted=False, tp_times_yr=np.array([690.0, 700.0]))
+    v = policy.apply_mmr(circulation_with_end_arc(runs=(late,)), SETTINGS).verdict
+    assert v.pol_extend_clause == policy.CLAUSE_ARC
+    assert (v.pol_t_last_tp_yr, v.pol_end_travel_rev) == (pytest.approx(650.5), pytest.approx(200.0 / 360.0))
 
 
 def test_without_the_cap_the_circulation_keeps_its_level():

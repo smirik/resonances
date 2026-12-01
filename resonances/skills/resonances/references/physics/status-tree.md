@@ -443,7 +443,9 @@ edge without one) to the edge.
   `record_ends_unresolved`: the record ends before it shows whether $\sigma$ circulates on or is captured (2022
   BB2: 600 yr after 52-yr revolutions). The minimal policy reads that cap as the stretch it names: the arc, from the
   last revolution to the end, is a candidate span (`candidate_episode_ids` `arc`, drawn faint), so the row is at most
-  `medium`, and the action is `extend` (clause `A5`) to round_up(2T). Both conventions are read with
+  `medium`, and the action is `extend` (clause `A5`) to round_up(2T). `A5` reads the arc itself, from its start to the
+  end: $\sigma_f$'s own travel over the arc, below a turn, is the bounded end the clause needs; the
+  ledger keeps the reading without the arc beside it (columns `pol_t_last_tp_yr`, `pol_end_travel_rev` give the arc's). Both conventions are read with
   `CONFIDENCE_THIN_BAND`, as every comparison that can only add a doubt: a stretch that misses either by less than
   the band holds as well (733736 1M-3+0+2, FAIR run 3: 13.9 kyr after 7.0-kyr revolutions, 1.99 against 2;
   non_resonant/high → medium, extend to 100 kyr). The ledger keeps both readings, the comparison with the setting

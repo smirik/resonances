@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from resonances.resonance.analysis.ledger import LedgerEntry, Margin
 from resonances.resonance.analysis.rules import ordered as ordered_rules
@@ -648,6 +648,14 @@ def borrowed_from_member(verdict: Verdict) -> bool:
         and bool(verdict.resonant_argument)
         and verdict.resonant_argument != COMPOSITE_ARGUMENT
     )
+
+
+def own_reading_ran(verdict: Verdict, derived: Sequence[Any]) -> bool:
+    """`argument_*` hold the angle's own reading, measured apart from the row's status: a rule-C catalogue row
+    (`borrowed_from_member`) whose member row is present (`derived`), the case `mmr.analyse._argument_reading` analyses
+    again without the member scan (a pass that cannot run it leaves them empty). Elsewhere they copy the row's status
+    (rule '1' without a member row)."""
+    return borrowed_from_member(verdict) and bool(derived)
 
 
 def join_list(items: Iterable[Any]) -> str:

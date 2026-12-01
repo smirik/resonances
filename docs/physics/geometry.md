@@ -356,9 +356,11 @@ are read in that moving well, `residence.py` (rule `well_residence`, `MMR_WELL_R
   centre test a run of $\sigma$ must pass not to be rejected `centre_moves` (the cycle bands overlap, or the centre
   is modulated). Holding cycles alone do not show where the centre is (2026-11-30: a centre running against the
   well's and a catalogue angle circulating past a standing well held most of their cycles; column
-  `res_centre_moved`). In a residence never left (the outer barrier not crossed over the whole record) a centre that
-  turns back at least once also passes: it is modulated, not drifting, and a slow modulation shows few returns in a
-  record (435092 1M−2: the centre swings about ±75° at the ~36-kyr e-cycle, two returns in 50 kyr). One revolution
+  `res_centre_moved`). In a residence that is the whole record (no crossing at either side, none merged, the well
+  valid throughout) a centre that turns back at least `MMR_WELL_RECORD_CENTRE_RETURNS` times (one) within
+  `LIBRATION_MODULATED_RANGE_MAX_RAD` also passes: it
+  is modulated, not drifting, and a slow modulation shows few returns in a record (435092 1M−2: the centre swings
+  about ±75° at the ~36-kyr e-cycle, two returns in 50 kyr; the same reading as a secular angle's turning centre). One revolution
   has one band, so the centre test passes it by construction: its definition (every half-swing through the bottom)
   is the test. Lifted: 332543, 106765, 150539's 0.4–14.4 kyr beside its $\sigma$ episode, 189880 9J−4's two single
   revolutions; its turning points are those of $\sigma$ when they reach its ends, else those of
@@ -382,8 +384,9 @@ are read in that moving well, `residence.py` (rule `well_residence`, `MMR_WELL_R
 - **No episode** (G4w, `mmr/decide.py`): the barrier never crossed → `insufficient_time`/`arc`, never a drift or a
   circulation; a residence with weak cycles only → `insufficient_time`/`few_cycles` (a failed gate means the model
   is unavailable, not that circulation is proved: 500732 11J−5 0–17 kyr); the record ending in a residence at least
-  half the loop's period long, whose first half-swing goes through the well's minimum (a swing that turns back on the
-  barrier's side is the circulation's next passage), with $a$ answering → `insufficient_time`, flag
+  half the loop's period long, whose first half-swing goes through the well's minimum (psi changes sign strictly
+  inside the cell it turns in; a swing that turns back on the barrier's side is the circulation's next passage, and
+  a flip of sign where $\sigma$ jitters back over the barrier is no passage), with $a$ answering → `insufficient_time`, flag
   `terminal_capture`, extend (259636 1M−2).
 - P2 (`outside_well`) does not apply when a residence holds a cycle elsewhere. A run is split first and the
   moving-well stretches in the gaps are lifted: this keeps the boundary between a slow and a fast regime. Testing the

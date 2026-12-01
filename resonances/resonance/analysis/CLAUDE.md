@@ -24,7 +24,8 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   `near_episode_floor` bands every floor, the measured 1:1 floors too, and is inclusive at floor x (1 - band) (the
   helper bands a convention only, strictly); `_eligible_floor` is a threshold handed to `geometry_eligibility`, and
   it counts an episode (it raises a status, it adds no doubt); `turn_reflects_within_band` bands
-  `MMR_COORBITAL_TURN_ZONE_MAX`, which is not marked a convention (the helper would read it as it is), on no ledger;
+  `MMR_COORBITAL_TURN_ZONE_MAX` (a convention since the round-9 audit; G4c's zone entry is banded on the ledger too)
+  on no ledger, and decides a leg's outcome, not a doubt;
   `_travel_thin` bands the physical 1 rev, not a setting, and writes its own entry the figure reads. The
   other scratch ledgers (`decide` F6/B6b/F6g wave predicates, the kinematic routes, the subresonance triggers and
   screens, QS trigger, `_oscillates`) feed statuses or triggers, not caps, and stay as they are.
@@ -85,11 +86,11 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   TP pairs that only stall a circulation dropped, `geometry.last_reversal_yr`: 143662 s+g5-g8-s3 stays non_resonant), the level `policy.level` from
   N/M/V/S/F (N < `CONFIDENCE_MEDIUM_CYCLES` low; W33 F: an MMR row with none of L4, R0, F passing is at most
   `CONFIDENCE_GEOMETRY_ONLY_MAX`, the identity is no force; S = L1 full and no `filter_sensitive`; N and core of a
-  transient (separate episodes) are its best-proven counted episode's, `best_episode` (most cycles, then own cycles,
+  transient (separate episodes) are its best-proven counted episode's, `best_episode` (the highest level its N and core allow, then most cycles, then own cycles,
   then earlier; round 9, the author's 6: G1c names the last episode before a final circulation as the tree's deciding
   one, which made 64613 8J-3 low beside a 25-cycle capture), a libration's its decisive episode, a union's the sum
   (core the decisive one's); M/S/V/F stay the tree's; secular/ZLK the same; a subresonance parent's N is
-  `(member)`; no caps: every cap becomes a flag (record_ends_unresolved is read as what it names: the end arc a
+  `(member)`; no caps: every cap becomes a flag (record_ends_unresolved is read as what it names, the end witness at the arc's start: the end arc a
   candidate span 'arc' and extend clause A5, `policy._end_arc`, round 9), `confidence_raw = confidence`, `cell_*` blank, `review_reasons` without
   caps), the action through one extend predicate (`extend_clause`; none at certain, `_certain_clause`; clause C, author Q5: a `veto_needs_length` row whose
 `pol_veto_need_yr` fits `MMR_NEXT_CHECK_SPAN_FACTOR` x T extends to it, beyond it review; an alias with C5 and C2 full
@@ -282,9 +283,10 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   only) passes sigma's own centre test (`psi_centre_holds` -> `geometry.centre_holds`: bands overlap or modulated;
   2026-11-30, the slow tests w18 reversed track and w9 catalogue row: cycles held while the centre ran; testing the
   piece alone kept w9's 2-3-cycle pieces; `res_centre_moved`), or, in a residence never left (no crossing at either
-  side), whose psi centre turns back at least once (author 2026-11-30, 435092 1M-2+0+1: the outer barrier never
-  crossed in 50 kyr, the centre modulated at the ~36-kyr e-cycle, two returns where the count needs three; a centre
-  drifting one way inside the cell stays refused) (`residence.apply`, from `geometry._moving_well_residences` in `_measure`; replacing sigma's
+  side, none merged, the well valid: `WellResidence.whole_record`), whose psi centre turns back at least once within
+  `LIBRATION_MODULATED_RANGE_MAX_RAD` (`centre_modulated(returns=MMR_WELL_RECORD_CENTRE_RETURNS)`, 1; author 2026-11-30, 435092 1M-2+0+1: the outer
+  barrier never crossed in 50 kyr, the centre modulated at the ~36-kyr e-cycle, two returns where the count needs
+  three; a centre drifting one way inside the cell stays refused) (`residence.apply`, from `geometry._moving_well_residences` in `_measure`; replacing sigma's
   episodes too moved ~70 benchmark checks of stationary records: AS27's spans split at small untested cycles); an
   accepted sigma run a valid crossing passes, no holding span over it -> `barrier_crossed`. Fix 2 (a moving-centre run
   tested whole in psi before the split) was removed on 2026-11-29 (`dev/rejected.md`). Lifts are LOCAL
@@ -303,7 +305,7 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   the geometry read sigma TPs: R0's kinetic c_dot^2/2), else psi's; N = the holding psi cycles (`certified_cycles`).
   `mmr.decide._g4w` (G4w): no episode and the barrier never crossed -> insufficient_time/arc; weak-only residence ->
   few_cycles; terminal capture (`residence.terminal_capture`, flag; its first half-swing must go through the well's
-  minimum, `_swings_through_bottom`: w9's swing about the barrier after its last crossing is none) -> arc, extend. Columns `res_*`. Traps: psi wiggles
+  minimum, `_swings_through_bottom`: a sign change of psi within one visit of the turning point's cell; w9's swing about the barrier after its last crossing is none) -> arc, extend. Columns `res_*`. Traps: psi wiggles
   of 15 deg on a stall (598244) made a weak residence until the 45-deg floor; with sigma TPs that do not reach the span
   (462672 0-15 kyr, psi librates without sigma TPs) the episode started late; the subresonance scan's choice depends on
   these episodes' windows (462672's nodal member).

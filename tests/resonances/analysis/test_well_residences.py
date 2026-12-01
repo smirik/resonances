@@ -16,6 +16,7 @@ from scipy.special import ellipk
 
 from resonances.data import const
 from resonances.data.frames import primary_mass_ratio
+from resonances.resonance.analysis import geometry as g
 from resonances.resonance.analysis import residence as res
 from resonances.resonance.analysis.mmr import context as context_module
 from resonances.resonance.analysis.settings import settings_from_config
@@ -439,6 +440,24 @@ def test_a_residence_whose_centre_runs_against_the_well_is_not_lifted():
     assert len(out) == 1 and out[0].accepted and out[0].frame == 'psi'
 
 
+def test_a_centre_returning_once_passes_only_in_a_residence_that_is_the_whole_record():
+    """The never-left clause of `psi_centre_holds` (round-9 audit): one return of the centre suffices only where the
+    record itself bounds the count, a residence with no crossing at either side, none merged and the well valid
+    throughout (`WellResidence.whole_record`), and only within libration_modulated_range_max_rad (pi), as any
+    modulated centre."""
+    prominence = math.radians(10.0)
+    once = np.radians([0.0, 60.0, 120.0, 60.0, 0.0])  # one turn, range 120 deg
+    wide = np.radians([0.0, 100.0, 200.0, 100.0, 0.0])  # one turn, range 200 deg > 180
+    assert g.turn_count(once, prominence) == 1 and not g.centre_modulated(once, prominence, S)  # needs 3 returns
+    assert g.centre_modulated(once, prominence, S, returns=1)
+    assert not g.centre_modulated(wide, prominence, S, returns=1)
+    base = dict(t0_yr=0.0, t1_yr=1.0, start_crossed=False, end_crossed=False, tp_times_yr=np.zeros(0), tp_psi_rad=np.zeros(0))
+    assert res.WellResidence(**base).whole_record
+    assert not res.WellResidence(**base, merged=1).whole_record  # a crossing where the well was not valid
+    assert not res.WellResidence(**base, well_valid=False).whole_record
+    assert not res.WellResidence(**{**base, 'end_crossed': True}).whole_record
+
+
 def test_a_contradicted_cycle_cuts_the_span_but_not_the_run_of_psi():
     holds, contradicted = '', res.CYCLE_CONTRADICTED
     cycles = [cycle(1, 3, holds), cycle(4, 6, contradicted), cycle(7, 9, holds)]
@@ -457,6 +476,21 @@ def test_a_swing_that_turns_back_before_the_minimum_is_no_terminal_capture():
     # ... a swing about the barrier turns back 60 deg inside the cell (the w9 catalogue angle after its last crossing)
     back = centre - math.pi + math.radians(60.0) * np.sin(math.pi * (t - t[0]) / (t[-1] - t[0]))
     assert not res._swings_through_bottom(track, t, back, float(t[0]) - 1, float(t[-1]))
+    # ... and so does one that jitters back over the barrier just after the crossing (8 deg into the cell behind,
+    # where psi reads +172 deg against -180 + a few deg ahead): the sign flips between two cells, not through the
+    # minimum of the cell it turns in (round-9 audit)
+    jitter = back - math.radians(8.0) * np.exp(-(((t - t[0]) / 30.0) ** 2))
+    assert jitter[0] < centre[0] - math.pi  # independently: the first samples sit behind the barrier
+    assert not res._swings_through_bottom(track, t, jitter, float(t[0]) - 1, float(t[-1]))
+    # a sample exactly at the bottom (psi = 0) between two of opposite sign is a crossing; one that only touches it
+    # and turns back is none (Codex's review: both neighbouring products are zero there)
+    i = int(np.argmax(through - centre > 0))  # the first sample past the bottom
+    exact = through.copy()
+    exact[i] = centre[i]
+    assert exact[i - 1] - centre[i - 1] < 0 < exact[i + 1] - centre[i + 1]
+    assert res._swings_through_bottom(track, t, exact, float(t[0]) - 1, float(t[-1]))
+    touch = np.minimum(through, centre)  # rises to the bottom and stays on it: never past it
+    assert not res._swings_through_bottom(track, t, touch, float(t[0]) - 1, float(t[-1]))
 
 
 def test_a_returning_centre_in_a_well_never_left_is_lifted():

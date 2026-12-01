@@ -1,41 +1,23 @@
 # Status on 2026-11-08
 
-## Open after the round-9 audit (2026-12-01)
+## After the round-9 audit (2026-12-01; the author's "do it in one step", done the same day)
 
-Claude and an independent Codex review. Not applied: items 1-4, 6 and 7 move output, 5 is neutral but not done, 8
-was not examined.
+Done: (1) the never-left clause of `psi_centre_holds` reads `WellResidence.whole_record` (no crossing at either side,
+none merged, the well valid) and `centre_modulated(returns=MMR_WELL_RECORD_CENTRE_RETURNS)` (1, a convention), so the
+range limit `LIBRATION_MODULATED_RANGE_MAX_RAD` holds there too (385533 7N-12 300 kyr loses its lift: centre range 203 deg
+at 52-deg half-swings; its verdict, from G2c, is unchanged); (2) `_swings_through_bottom` counts only a sign change of psi within one visit of the turning point's cell (a
+sample at zero skipped);
+(3) `MMR_COORBITAL_TURN_ZONE_MAX` is marked a convention; (4) A5 reads the arc's own travel (from the arc's start to the
+end; the end witness without the arc stays on the ledger) and the Why says what a longer record shows; (6)
+`best_episode` ranks by the level N and core allow first; (7) the plaque, the subtitle and the Why show the angle's own
+reading only where it ran (`verdict.own_reading_ran`: a rule-C row with its member row; a pass that cannot run it
+leaves `argument_*` empty). Codex reviewed the diff (no per-case rule; its two medium findings, A5's interval and a
+sample at psi = 0, are fixed).
 
-1. `residence.psi_centre_holds`, the never-left clause (author 2026-11-30, 435092 1M-2+0+1): general in form
-   (an angle kept in one cell of the moving well over the whole record, its centre turning back), but it reads
-   `WellResidence.never_left` (no VALID crossing at either side), not `WellResidences.never_crossed` (well valid
-   everywhere, nothing merged; `terminal_capture` checks `well_valid` and `merged` on its own residence); its `>= 1` turn lowers `LIBRATION_CENTRE_RETURNS_MODULATED`
-   without a setting, and it drops `LIBRATION_MODULATED_RANGE_MAX_RAD`. Guard proposed by both reviews:
-   `never_crossed` + the range limit (435092 has no crossing and no merge, +-75 deg: it should keep its reading).
-2. `residence._swings_through_bottom` (synthetic w9): a physical criterion (a libration's half-swing passes the
-   well's minimum), no threshold; but psi is rebuilt modulo 2 pi at every sample, so jitter across the barrier just
-   after the crossing flips the sign without passing the minimum, and a touch of zero counts. Proposed: a strict
-   bracket of the same minimum image, no cell change between the crossing and the first turn; the period and a-swing
-   checks read the whole tail while the bottom test stops at the first turn. Nine benchmark rows have a terminal
-   capture measured: a stricter test can move flags and G4w.
-3. `MMR_COORBITAL_TURN_ZONE_MAX` is banded as a convention (`turn_reflects_within_band`, W31) but not marked
-   `convention=True`: marking it would add thin margins where it sits on a ledger (G4c zone).
-4. End arc A5 (`policy._end_arc`): the arc span ends at the window's edge, so the end witness reads zero travel
-   (`pol_end_travel_rev` 0, `pol_t_last_tp_yr` the edge); the outcome was decided on the first reading. Keep both
-   readings and let A5 read the tail's own range. A5 is a separate channel (`_Outcome.end_arc`) because the
-   candidate spans share one tag; `ledger.entries[at] = ...` assumes the end witness writes one entry. The Why has no
-   sentence for A5. The cap `record_ends_unresolved` stays live beside A5 (tree level, policy input, flag) and A5
-   recomputes C14's extension budget: an addition beside the cap, not its replacement. No benchmark row has the
-   cap, so only the fast tests cover this path.
-5. `record_edges` evaluates the cap's stretch twice (scratch in `edge_sources`, then the row's ledger): keep the
-   scratch entries of the winning stretch instead (neutral if order and names are kept; not done).
-6. `policy.best_episode` ranks by N, then core: a higher N with a lower core can lower certain to high
-   (797204 ZLK core 5.5 -> 5.0, still certain). Ranking by the level the episode earns would avoid it.
-7. Rule-C display (`verdict.borrowed_from_member`): it also matches a rule-C row without a derived row, where
-   `argument_*` only copy the row's status (no own reading ran: `decide` rule '1', member None), and the plaque then says "on its own" with the
-   row's status; the plaque keeps the row's action chip. Fix: test that the own reading ran (a derived row present).
-8. Other hand-written thin bands not examined in depth (pre-round-9, other domains): `policy._near` and
-   `_gate_cycles_thin` (ZLK veto thinness), `_long_margin` (M), `geometry.coorbital_single_legs` and
-   `half_librations` (floor x (1 - band)), `background_wave` (envelope band), `preprocess` L8 gain, `run_floor_acts`.
+Left: (5) `record_edges` evaluates the cap's stretch twice (scratch in `edge_sources`, then the row's ledger):
+neutral, a few comparisons; passing the scratch entries through would add a channel for no change of result. (8) The
+other hand-written thin bands (`policy._near`, `_gate_cycles_thin`, `_long_margin`, `geometry.coorbital_single_legs`,
+`half_librations`, `background_wave`, `preprocess` L8 gain, `run_floor_acts`) were not examined in depth.
 
 ## Open after round 9 step 4a (2026-12-01, revolutions in the moving well; design `step4a-design`, Codex-reviewed)
 

@@ -890,3 +890,10 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   covered by a lifted revolution. 2a postponed. The audit's open items go in one step with the benchmark. 733736 is
   not extended. Figure: the action chip stays beside the level on up to two lines (a number keeps its unit), and goes
   under the plaque only when two lines do not fit (733736's 'extend to 100 kyr' had dropped under it).
+- **Dec 1 (round-9 audit applied, the author's "in one step"; Codex reviewed the diff).** The never-left lift needs
+  a residence that is the whole record and the modulated range bound (`MMR_WELL_RECORD_CENTRE_RETURNS`, 1, a
+  convention): 435092 keeps its lift, 385533 7N-12 300 kyr loses one (centre range 203 deg at 52-deg half-swings;
+  verdict unchanged, from G2c). A terminal capture's first half-swing changes sign within one visit of its cell.
+  `MMR_COORBITAL_TURN_ZONE_MAX` is a convention (four 1:1 rows get a thin G4c margin, nothing else moves). A5 reads
+  the arc's own travel. `best_episode` ranks by the level N and core allow. The own-angle plaque only where the own
+  reading ran. Benchmark against v2-w38-r9s4a: no status, level, reason, action or episode change.

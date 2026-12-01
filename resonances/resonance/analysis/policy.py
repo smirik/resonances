@@ -117,6 +117,7 @@ N_EPISODE, N_UNION, N_COVER, N_LEG, N_MEMBER = 'episode', 'union', 'cover', 'leg
 # extend_time (`mmr.decide.edge_sources`: leg, half, slowdown)
 CLAUSE_LEG, CLAUSE_HALF, CLAUSE_END, CLAUSE_PERIOD, CLAUSE_VETO = 'A1', 'A2', 'A', 'B', 'C'
 CLAUSE_ARC = 'A5'
+ARC_TRAVEL_ENTRY = 'policy:A5 travel over the end arc < 1 rev'
 # the ids a 1:1 leg and a half-swing have in counted/candidate_episode_ids (they are no episode rows)
 LEG_ID, HALF_ID = 'leg', 'half'
 # candidate_episode_ids: a whole-window stretch without a revolution and without a closed cycle (`unfinished_arc`), or
@@ -375,23 +376,34 @@ def level_inputs(
     return tuple(inputs)
 
 
-def _librating_inputs(ev: Evidence, settings: AnalysisSettings, v_ceiling: dict) -> List[LevelInput]:
-    """The inputs of a resonant or transient row (`level_inputs`)."""
+def _n_ceiling(n_cycles: float, settings: AnalysisSettings) -> Tuple[Confidence, str]:
+    """The highest level N allows (`level`'s ladder) and the comparison that sets it ('<3', '>=10')."""
     certain, high, medium, low = CONFIDENCE_ORDER
-    n = ev.n_cycles if math.isfinite(ev.n_cycles) else 0.0
+    n = n_cycles if math.isfinite(n_cycles) else 0.0
     ladder = (
         (settings.confidence_medium_cycles, low),
         (settings.confidence_high_cycles, medium),
         (settings.confidence_certain_cycles, high),
     )
-    n_ceiling, n_detail = next(((level_, f'<{bound:g}') for bound, level_ in ladder if n < bound), (certain, f'>={ladder[-1][0]:g}'))
-    core = ev.core_cycles if math.isfinite(ev.core_cycles) else 0.0
-    core_bound = settings.confidence_certain_core_cycles
+    return next(((level_, f'<{bound:g}') for bound, level_ in ladder if n < bound), (certain, f'>={ladder[-1][0]:g}'))
+
+
+def _core_ceiling(core_cycles: float, settings: AnalysisSettings) -> Tuple[Confidence, str]:
+    """The highest level the core (the cycles between N's episode's own turning points) allows, and its comparison."""
+    certain, high = CONFIDENCE_ORDER[:2]
+    core = core_cycles if math.isfinite(core_cycles) else 0.0
+    bound = settings.confidence_certain_core_cycles
+    return (high, f'<{bound:g}') if core < bound else (certain, f'>={bound:g}')
+
+
+def _librating_inputs(ev: Evidence, settings: AnalysisSettings, v_ceiling: dict) -> List[LevelInput]:
+    """The inputs of a resonant or transient row (`level_inputs`)."""
+    certain, high, medium = CONFIDENCE_ORDER[:3]
+    n_ceiling, n_detail = _n_ceiling(ev.n_cycles, settings)
+    core_ceiling, core_detail = _core_ceiling(ev.core_cycles, settings)
     inputs = [
         LevelInput('N', _number(ev.n_cycles), n_ceiling, n_detail),
-        LevelInput(
-            'core', _number(ev.core_cycles), high if core < core_bound else certain, f'{"<" if core < core_bound else ">="}{core_bound:g}'
-        ),
+        LevelInput('core', _number(ev.core_cycles), core_ceiling, core_detail),
         LevelInput('M', ev.margin, certain if ev.margin == M_FULL else high),
         LevelInput('S', M_FULL if ev.stable else M_THIN, certain if ev.stable else high),
         LevelInput('V', ev.veto_state, v_ceiling.get(ev.veto_state, medium)),
@@ -1415,14 +1427,20 @@ def _decisive_or_longest(episodes: List[Episode], decisive_id) -> Episode:
 
 
 def best_episode(episodes: Sequence[Episode], geometry: Optional[Geometry], settings: AnalysisSettings, **seen) -> Episode:
-    """The best-proven of the counted `episodes` (not empty): the most complete cycles (`episode_cycles`), then the
-    most cycles observed between its own turning points (`core_cycles`), then the earlier. The level of a row of
-    separate episodes (transient) reads it (round 9, the author's 6 yes): its claim, a capture at some time, is as
-    strong as its strongest episode, not as its last; 64613 8J-3 of FAIR run 3 was low from the one-cycle episode
-    G1c names (the last before the circulation) beside a 25-cycle capture."""
-    return min(
-        episodes, key=lambda e: (-episode_cycles(e, settings, **seen), -_finite_or_zero(core_cycles(geometry, e.episode_id)), e.t_start_yr)
-    )
+    """The best-proven of the counted `episodes` (not empty): the highest level its N and core allow together (the
+    ceilings of `level`'s N and core inputs), then the most complete cycles (`episode_cycles`), then the most cycles
+    observed between its own turning points (`core_cycles`), then the earlier. The level of a row of separate episodes
+    (transient) reads it (round 9, the author's 6 yes): its claim, a capture at some time, is as strong as its strongest
+    episode, not as its last; 64613 8J-3 of FAIR run 3 was low from the one-cycle episode G1c names (the last before
+    the circulation) beside a 25-cycle capture. The level first: more cycles with a core below the certain bound must
+    not lower a row another episode makes certain."""
+
+    def key(e: Episode):
+        n, core = episode_cycles(e, settings, **seen), _finite_or_zero(core_cycles(geometry, e.episode_id))
+        ceiling = max(CONFIDENCE_ORDER.index(_n_ceiling(n, settings)[0]), CONFIDENCE_ORDER.index(_core_ceiling(core, settings)[0]))
+        return ceiling, -n, -core, e.t_start_yr
+
+    return min(episodes, key=key)
 
 
 def _finite_or_zero(value: float) -> float:
@@ -1459,18 +1477,19 @@ def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdic
     # the end of the record: the last turning point of any run or candidate span (`_end_witness`), sigma_f's travel after it
     end = EndReading()
     spans = [(leg.t0_yr, leg.t1_yr) for leg, outcome in legs[0] if outcome] + [(h.t0_yr, h.t1_yr) for h in held]
-    at = len(ledger.entries)
     if geometry is not None:
         end = _mmr_end_witness(analysis, spans, ledger)
     outcome = _mmr_outcome(analysis, rule, settings, ledger, member, end, legs, held)
     arc = _end_arc(analysis)
     if arc is not None and geometry is not None and Status(outcome.status) == Status.NON_RESONANT and not outcome.veto:
-        # a candidate span like the others: the end witness reads it (the arc is the last stretch); its entry replaces
-        # the one read without it, in place
+        # A5 reads the arc itself: sigma_f's travel from the arc's start (its last completed revolution) to the window's
+        # end. Taken as a candidate span the arc, which ends at the window's edge by construction, would put the witness
+        # there and the travel at zero; the end witness without it stays on the ledger beside
         outcome.end_arc = arc
-        again = Ledger.from_settings(settings)
-        end = _mmr_end_witness(analysis, spans + [arc], again)
-        ledger.entries[at] = again.entries[0]
+        prep = analysis.prep
+        travel = edge_travel_rev(prep.t_yr, prep.angle_f, arc[0], arc[1], geometry.window) if prep is not None else NAN
+        ledger.compare(ARC_TRAVEL_ENTRY, travel, Op.LT, 1.0, 'rev', 'pol_end_travel_rev')
+        end = EndReading(arc[0], travel)
     _finish_mmr(analysis, outcome, settings, ledger, end, legs, held, near)
 
 

@@ -28,7 +28,7 @@ from resonances.plotting import verdict_text as vt
 from resonances.plotting import verdict_vocab as vv
 from resonances.resonance.analysis import policy as pol
 from resonances.resonance.analysis.confidence import Cap
-from resonances.resonance.analysis.verdict import Flag, borrowed_from_member
+from resonances.resonance.analysis.verdict import Flag, borrowed_from_member, own_reading_ran
 
 FAMILY_TWO_BODY, FAMILY_THREE_BODY, FAMILY_COORBITAL = 'mmr2', 'mmr3', 'coorbital'
 DOCS = 'physics/status-tree.md, physics/confidence.md, libration-analysis.md#names'
@@ -775,10 +775,10 @@ def checks(
 
 def _own_reading(f: vt.MMRFacts) -> Tuple[str, str]:
     """(status, level) of this angle's own reading (`argument_status`, `argument_confidence`; level '' without one) on a
-    catalogue row whose status a member gave (rule C, `borrowed_from_member`), ('', '') on any other row or a summary
-    written before the column."""
+    catalogue row whose status a member gave and whose own reading ran (`own_reading_ran`: its member row present), ('', '')
+    on any other row or a summary written before the column."""
     status = common.text(getattr(f.v, 'argument_status', ''))
-    if not status or not borrowed_from_member(f.v):
+    if not status or not own_reading_ran(f.v, getattr(f.a, 'derived', ()) or ()):
         return '', ''
     level = common.text(getattr(f.v, 'argument_confidence', ''))
     return status, '' if level in ('', 'none') or status in ('uncertain', 'invalid') else level

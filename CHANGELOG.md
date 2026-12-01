@@ -61,6 +61,11 @@ All notable changes to `resonances` are listed here. The format follows
     catalogue row it is analysed again without the member scan. The figure's plaque shows that reading and a line
     under it the multiplet's status and the best-librating argument.
   - The figure's action chip stays beside the level on up to two lines (a number keeps its unit).
+  - Audit of round 9: a centre that turns back once lifts a span only in a residence that is the whole record and
+    within `LIBRATION_MODULATED_RANGE_MAX_RAD` (new setting `MMR_WELL_RECORD_CENTRE_RETURNS`, 1, a convention); a
+    terminal capture's first half-swing must change sign within one visit of its cell; `MMR_COORBITAL_TURN_ZONE_MAX` is
+    a convention; clause A5 reads the arc's own travel; the best episode of a transient is the one whose N and core
+    allow the highest level; the plaque shows the angle's own reading only where it was computed.
 - Benchmark tools read their inputs from `<benchmark data>/inputs/` (the NEA and co-orbital samples, the JPL
   comparison, the September atlas, the pairs' secular run v4), never from a local research folder. The maintainer's
   decision log, the verbatim quotes behind the episode cases, the paper plans and the free-text comments of the label

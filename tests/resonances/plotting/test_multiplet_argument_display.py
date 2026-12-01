@@ -82,11 +82,15 @@ def test_an_own_analysis_reads_its_own_status_as_the_argument():
     assert row['argument_status'] == str(v.status)
 
 
-def column_of(verdict, parent=''):
+def column_of(verdict, parent='', member=True):
+    """The column of `verdict` on the synthetic; a catalogue row (no `parent`) carries its member's row (`derived`, the
+    case where rule C's own reading ran) unless `member` is False."""
     analysis, row = _kinematic()
     analysis = replace(analysis, resonance=ResonanceSpec.from_key('8J-3+0-5' if not parent else '9J-4-1-4'), verdict=verdict)
     if parent:
         analysis = replace(analysis, parent=parent)
+    elif member:
+        analysis = replace(analysis, derived=(replace(analysis, resonance=ResonanceSpec.from_key('8J-3-1+0+0-4'), derived=()),))
     summary = {**row, **verdict.to_flat_dict(), 'parent': parent}
     return vcm.mmr_column(analysis, S, summary, analysis.episode_rows())
 
@@ -132,3 +136,15 @@ def test_the_mirror_member_keeps_its_own_status_and_names_the_multiplet():
 def test_a_row_outside_a_multiplet_has_no_multiplet_line():
     analysis, _ = _kinematic()
     assert column_of(analysis.verdict).header.multiplet == ''
+
+
+def test_without_its_member_row_the_plaque_keeps_the_row_status():
+    """A rule-C row whose member row is absent (rule '1', no derived row): `argument_*` only copy the row's status, no
+    own reading ran (`own_reading_ran`), so the plaque shows the row's status and nothing says 'on its own' or 'read
+    alone' (round-9 audit, item 7)."""
+    analysis, _ = _kinematic()
+    column = column_of(borrowed_verdict(analysis.verdict), member=False)
+    assert (column.header.status, column.header.level) == ('resonant', 'certain')
+    assert 'on its own' not in column.subtitle.title
+    assert 'read alone' not in ' '.join(vc.plain(s) for s in column.why.sentences)
+    assert vc.problems(column) == []

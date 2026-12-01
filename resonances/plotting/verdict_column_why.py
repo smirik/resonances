@@ -46,7 +46,7 @@ from resonances.plotting import verdict_text as vt
 from resonances.plotting.verdict_vocab import BASE_CAUSE_WORDS
 from resonances.resonance.analysis import policy as pol
 from resonances.resonance.analysis.mmr.analyse import QS_STALL_ENTRY
-from resonances.resonance.analysis.verdict import Reason, borrowed_from_member
+from resonances.resonance.analysis.verdict import Reason, borrowed_from_member, own_reading_ran
 
 MAX_SENTENCES = 5
 WOULD_CHANGE = 'Would change the verdict: '
@@ -498,7 +498,8 @@ def _seen_borrowed(m: _Mmr) -> str:
     stretches = (
         f'oscillates in {vt.plural(len(accepted), "stretch", "stretches")} about a moving center{turns}' if accepted else 'does not librate'
     )
-    own = vcc.text(getattr(m.v, 'argument_status', ''))
+    ran = own_reading_ran(m.v, getattr(m.f.a, 'derived', ()) or ())  # without its member row nothing was read alone
+    own = vcc.text(getattr(m.v, 'argument_status', '')) if ran else ''
     level = vcc.text(getattr(m.v, 'argument_confidence', ''))
     reason = vcc.text(getattr(m.v, 'argument_reason', ''))
     gloss = ', '.join(x for x in (level if level != 'none' else '', vt.snake_words(reason) if reason else '') if x)
@@ -1213,6 +1214,11 @@ def _clause_words(m: _Mmr) -> str:
         return f'{length} that shows how the 1:1 leg cut by the record’s end closes'
     if clause == 'A2':
         return f'{length} that shows how the half-swing cut by the record’s end closes'
+    if clause == 'A5':  # `policy._end_arc`: the arc's start and sigma_f's travel over it to the end
+        start, travel = row.get('pol_t_last_tp_yr'), row.get('pol_end_travel_rev')
+        after = f' after {vt.years(start)}' if vt.finite(start) else ''
+        spans = f' ({vt.fmt(travel)} turn)' if vt.finite(travel) else ''
+        return f'{length} that shows whether σ, slowed to an arc{after}{spans} at the record’s end, circulates on or is captured'
     if clause == 'A' and m.status == 'uncertain':
         return _baseline_need(m, length)
     if clause == 'A':
@@ -1273,7 +1279,7 @@ def mmr_why(f, row: Mapping[str, Any]) -> vc.Why:
     # the objection already named by the meaning sentence (`_t_geometric`) is only referred to in the limit
     said = any('objection' in sentence or 'not shown to be' in sentence for sentence in meaning)
     limit = limit_sentence({**row, 'reason': m.reason}, vcc.text(m.v.confidence), said)
-    if borrowed_from_member(m.v) and vcc.text(getattr(m.v, 'argument_status', '')):  # the plaque is σ's own reading
+    if vcc.text(getattr(m.v, 'argument_status', '')) and own_reading_ran(m.v, getattr(m.f.a, 'derived', ()) or ()):  # the plaque is σ's own
         limit = f'The multiplet’s level, {vcc.text(m.v.confidence)}, is that of {m.v.resonant_argument}.'
     sentences = [seen_mmr(m), *meaning, excluded_mmr(m), limit]
     return vc.Why(_fit(sentences), would_change_mmr(m))

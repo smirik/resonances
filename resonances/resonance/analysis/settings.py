@@ -238,7 +238,8 @@ class AnalysisSettings:
         'rule coorbital_leg: a 1:1 turn reflects only at a level the averaged potential can reverse, |a - a_P| / da_max '
         "<= this on the leg's side (da_max: the largest |da| the highest R~ before the planet or L3 ahead still "
         'reverses, `coorbital_geometry.da_max`); 1.1 covers 97.6 % of the turns of confirmed 1:1 cycles (q95 1.04) '
-        'in the W28 C1 study, against 77 % of the turns of single legs',
+        'in the W28 C1 study, against 77 % of the turns of single legs (convention)',
+        convention=True,
     )
     mmr_coorbital_leg_force_gate: bool = _setting(
         False,
@@ -1643,6 +1644,17 @@ class AnalysisSettings:
         "faster than the libration speed sigma is monotonic; Codex 2026-11-29), but then the libration is not seen in "
         "this angle and the row gives it no episode (its res_* columns keep the loop). Not fitted: 511724 8J-3 17-22 kyr "
         "(the author 2026-11-27: no episode) has no prominent sigma turn there, 462672 8J-3's lifted pieces two each",
+        convention=True,
+    )
+    mmr_well_record_centre_returns: int = _setting(
+        1,
+        'MMR_WELL_RECORD_CENTRE_RETURNS',
+        'int',
+        "P3: in a residence that is the whole record (no crossing at either side, none merged, the well valid) psi's "
+        "centre over a lifted piece passes as modulated when it turns back at least this many times within "
+        "LIBRATION_MODULATED_RANGE_MAX_RAD (elsewhere LIBRATION_CENTRE_RETURNS_MODULATED): the record bounds the count, "
+        "a slow modulation shows few returns in it (435092 1M-2+0+1: the ~36-kyr e-cycle, two returns in 50 kyr); a "
+        "centre that only drifts never turns back (convention)",
         convention=True,
     )
     mmr_well_adiabatic_eps: float = _setting(
