@@ -338,6 +338,8 @@ def unmeasured_checks(resonance_type: ResonanceType) -> dict:
 STATUS_RANK = (Status.RESONANT, Status.TRANSIENT, Status.NEAR_SEPARATRIX, Status.UNCERTAIN, Status.NON_RESONANT, Status.INVALID)
 
 LIST_SEPARATOR = ';'
+# resonant_argument of a libration about the composite centre of a multiplet, no member chosen (A6b, `mmr.roles`)
+COMPOSITE_ARGUMENT = 'composite'
 
 
 def margin_of_check(check, thin: bool = False) -> Margin:
@@ -644,7 +646,7 @@ def borrowed_from_member(verdict: Verdict) -> bool:
         str(verdict.reason) == str(Reason.SUBRESONANCE_LIBRATES)
         and str(verdict.libration_origin) == str(LibrationOrigin.SUBRESONANCE)
         and bool(verdict.resonant_argument)
-        and verdict.resonant_argument != 'composite'
+        and verdict.resonant_argument != COMPOSITE_ARGUMENT
     )
 
 

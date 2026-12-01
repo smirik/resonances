@@ -205,6 +205,12 @@ class WellResidence:
         return any(cycle.holds for cycle in self.cycles)
 
     @property
+    def never_left(self) -> bool:
+        """No valid crossing at either side (it runs from the window's start to its end). Weaker than
+        `WellResidences.never_crossed`: a crossing where the well was not valid is merged, not a side."""
+        return not self.start_crossed and not self.end_crossed
+
+    @property
     def unresolved(self) -> bool:
         """Weak cycles only, the well valid throughout and no crossing merged in it: a stretch where the well exists
         and holds the angle but cannot test its cycles."""
@@ -236,7 +242,7 @@ class WellResidences:
     @property
     def covering(self) -> bool:
         """One residence with no crossing at either side holds a cycle: the barrier is never crossed."""
-        return any(r.holds and not r.start_crossed and not r.end_crossed for r in self.residences)
+        return any(r.holds and r.never_left for r in self.residences)
 
     @property
     def never_crossed(self) -> bool:
@@ -656,8 +662,7 @@ def psi_centre_holds(residence: WellResidence, piece: Tuple[float, float], promi
     prominence = geo.centre_prominence(prominence_rad, settings)
     if geo.centre_holds(mids, amps, prominence, settings):
         return True
-    never_left = not residence.start_crossed and not residence.end_crossed
-    return bool(never_left and geo.turn_count(mids, prominence) >= 1)
+    return bool(residence.never_left and geo.turn_count(mids, prominence) >= 1)
 
 
 def _lifted(spans, accepted: Sequence[Tuple[float, float]]) -> List[Tuple[WellResidence, Tuple[float, float]]]:

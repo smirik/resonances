@@ -304,8 +304,9 @@ def _decided_words(line: Optional[vc.CheckLine], f: vt.MMRFacts) -> str:
 def subtitle(f: vt.MMRFacts, row: Mapping[str, Any], checks: Sequence[vc.CheckLine]) -> vc.Subtitle:
     key = f.a.resonance.key
     title = f'{key} · {subtype_words(f, row)}'
-    if _own_reading(f)[0]:  # rule C: the plaque is this angle's own reading, the status the member's
-        title = f'{key} on its own: {vc.STATUS_WORDS.get(_own_reading(f)[0], "").lower()} · {f.v.resonant_argument} librates'
+    own = _own_reading(f)[0]
+    if own:  # rule C: the plaque is this angle's own reading, the status the member's
+        title = f'{key} on its own: {vc.STATUS_WORDS.get(own, "").lower()} · {f.v.resonant_argument} librates'
     decides = next((line for line in checks if line.decides), None)
     detail = [type_words(f.a.resonance), _decided_words(decides, f)]
     shown = shown_words(f, row)
@@ -804,10 +805,8 @@ def multiplet_line(f: vt.MMRFacts, row: Mapping[str, Any]) -> Tuple[str, str]:
         best, level = 'this angle', common.text(v.confidence)
     elif parent:
         best = parent
-    elif derived:
+    else:  # a catalogue row with its derived member (the guard above leaves no other case)
         best = derived[0].resonance.key
-    else:
-        best = ''
     comm = common.text(v.commensurability) or f.a.resonance.key
     word = vc.STATUS_WORDS.get(status, status.upper())
     level = f' {level}' if level and level != 'none' else ''

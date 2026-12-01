@@ -19,8 +19,13 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   the verdict text and the confidence; the decision path and the printed numbers must come from it, not be recomputed.
   A comparison that can only add a doubt (a cap, a candidate, a request for a longer record) is read with the thin
   band: `Ledger.compare_setting_within_band` holds a convention's thin miss and writes both readings (round 9, the
-  author's 5a: 733736 1M-3+0+2's end arc missed 2 at 1.993 on a scratch ledger). The hand-written forms of the same
-  reading (`near_episode_floor`, `_eligible_floor`, `turn_reflects_within_band`, `_travel_thin`) predate it; the
+  author's 5a: 733736 1M-3+0+2's end arc missed 2 at 1.993 on a scratch ledger). The older hand-written thin bands
+  are NOT the same reading and must not be moved onto it (audit 2026-12-01; each move changes a result):
+  `near_episode_floor` bands every floor, the measured 1:1 floors too, and is inclusive at floor x (1 - band) (the
+  helper bands a convention only, strictly); `_eligible_floor` is a threshold handed to `geometry_eligibility`, and
+  it counts an episode (it raises a status, it adds no doubt); `turn_reflects_within_band` bands
+  `MMR_COORBITAL_TURN_ZONE_MAX`, which is not marked a convention (the helper would read it as it is), on no ledger;
+  `_travel_thin` bands the physical 1 rev, not a setting, and writes its own entry the figure reads. The
   other scratch ledgers (`decide` F6/B6b/F6g wave predicates, the kinematic routes, the subresonance triggers and
   screens, QS trigger, `_oscillates`) feed statuses or triggers, not caps, and stay as they are.
 - `settings`: `AnalysisSettings` holds every threshold. Fields = `SimulationConfig` attributes = lower-case `.env.dist`

@@ -38,9 +38,9 @@ from resonances.resonance.analysis.mmr.models import (
 )
 from resonances.resonance.analysis.mmr.owner import connected_blocks
 from resonances.resonance.analysis.settings import AnalysisSettings
-from resonances.resonance.analysis.verdict import CauseRole, Flag, LibrationOrigin, OriginDetail, join_list
+from resonances.resonance.analysis.verdict import COMPOSITE_ARGUMENT, CauseRole, Flag, LibrationOrigin, OriginDetail, join_list
 
-COMPOSITE = 'composite'  # resonant_argument when the multiplet's regime is composite and no member is chosen (A6b)
+COMPOSITE = COMPOSITE_ARGUMENT  # resonant_argument when the multiplet's regime is composite and no member is chosen (A6b)
 GREAT_INEQUALITY = '2J-5S'  # the planetary term of a planet_ripple (2 n_J - 5 n_S, `context.great_inequality`)
 BEFORE, DURING, AFTER = 'before', 'during', 'after'
 REFUSED_FLAGS = (str(Flag.OWNER_OUTSIDE_EPISODE), str(Flag.OWNER_PSI_TOO_FAST))

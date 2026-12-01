@@ -836,3 +836,8 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   angle analysed again with the member scan off; 462672 8J-3+0-5 transient/high). The figure's plaque is that own
   reading, the line under it `multiplet …: STATUS · librates best: …`; the Why/Key facts no longer call a rule-C
   row's uncounted stretches a libration. Codex: "librates best" names the best-confined angle, not a proven cause.
+- **Dec 1 (round-9 audit, done by Claude with Codex; no behaviour change).** Correction of the entry above: the older
+  hand-written thin bands (`near_episode_floor`, `_eligible_floor`, `turn_reflects_within_band`, `_travel_thin`) are
+  not the same reading as `compare_setting_within_band` (other scope, bounds or ledger entries;
+  `resonance/analysis/CLAUDE.md`) and stay as they are. What the audit found and left for a decision:
+  `dev/status.md`, "Open after the round-9 audit".

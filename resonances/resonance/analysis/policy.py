@@ -119,7 +119,9 @@ CLAUSE_LEG, CLAUSE_HALF, CLAUSE_END, CLAUSE_PERIOD, CLAUSE_VETO = 'A1', 'A2', 'A
 CLAUSE_ARC = 'A5'
 # the ids a 1:1 leg and a half-swing have in counted/candidate_episode_ids (they are no episode rows)
 LEG_ID, HALF_ID = 'leg', 'half'
-ARC_ID = 'arc'  # candidate_episode_ids: a whole-window stretch without a revolution and without a closed cycle
+# candidate_episode_ids: a whole-window stretch without a revolution and without a closed cycle (`unfinished_arc`), or
+# the record's end arc after circulation (`_end_arc`, clause A5)
+ARC_ID = 'arc'
 
 # The MMR leaves of `mmr.decide` (`rec_rule`), by what the policy does with them (spec §3.1). Every leaf decide.py can
 # emit is a key of LEAVES (test_policy_mapping); one that is not maps to the geometry's status with policy_unknown_leaf.
@@ -1890,6 +1892,7 @@ def _forced_small(gate, settings: AnalysisSettings, ledger: Ledger) -> bool:
 
 
 def _near(value: float, threshold: float, settings: AnalysisSettings) -> bool:
+    """`value` lies within CONFIDENCE_THIN_BAND (relative) of a positive `threshold`: the veto it decides is thin."""
     return bool(
         np.isfinite(value) and np.isfinite(threshold) and threshold > 0 and abs(value / threshold - 1.0) < settings.confidence_thin_band
     )
@@ -1913,7 +1916,7 @@ def _zlk_measured(analysis, geometric: _Outcome, gate, settings: AnalysisSetting
     if gate.outcome == 'undefined_phase' and np.isfinite(gate.rho_max):
         if ledger.compare('policy:veto zlk_free_e: rho_max < 1', gate.rho_max, Op.LT, 1.0, '', 'zlk_gate_rho_max'):
             if ei_failed:
-                return _zlk_veto(VETO_ZLK_FREE_E, _near_one(gate.rho_max, settings), ids)
+                return _zlk_veto(VETO_ZLK_FREE_E, _near(gate.rho_max, 1.0, settings), ids)
             return _zlk_objection(geometric, OBJECTION_ZLK_FREE_E)
     return None
 
@@ -1940,10 +1943,6 @@ def _zlk_no_verdict(geometric: _Outcome) -> _Outcome:
     return geometric
 
 
-def _near_one(value: float, settings: AnalysisSettings) -> bool:
-    return bool(np.isfinite(value) and abs(value - 1.0) < settings.confidence_thin_band)
-
-
 def _gate_cycles_thin(gate, settings: AnalysisSettings) -> bool:
     cycles = gate.n_cycles if gate.n_cycles is not None else NAN
     return bool(np.isfinite(cycles) and np.isfinite(gate.min_cycles) and cycles < gate.min_cycles * (1 + settings.confidence_thin_band))
@@ -1955,7 +1954,7 @@ def _free_e_pins(gate, word, settings: AnalysisSettings, ledger: Ledger) -> Opti
     angle (rho_episodes < 1 with the free omega turning >= ZLK_EPISODE_FREE_TURNS_PER_CYCLE per cycle). Returns
     (over the record, the deciding comparison is thin); None when the predicate does not hold."""
     if ledger.compare('policy:veto zlk_free_e: rho_max < 1', gate.rho_max, Op.LT, 1.0, '', 'zlk_gate_rho_max'):
-        return True, _near_one(gate.rho_max, settings)
+        return True, _near(gate.rho_max, 1.0, settings)
     if word != AngleStatus.EPISODIC:
         return None
     inside = ledger.compare('policy:veto zlk_free_e: rho_episodes < 1', gate.rho_episodes, Op.LT, 1.0, '', 'zlk_gate_rho_episodes')
@@ -1969,7 +1968,7 @@ def _free_e_pins(gate, word, settings: AnalysisSettings, ledger: Ledger) -> Opti
         setting='zlk_episode_free_turns_per_cycle',
     )
     if inside and turns:
-        return False, _near_one(gate.rho_episodes, settings) or turns.margin == Margin.THIN
+        return False, _near(gate.rho_episodes, 1.0, settings) or turns.margin == Margin.THIN
     return None
 
 
