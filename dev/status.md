@@ -1,11 +1,14 @@
 # Status on 2026-11-08
 
-## Open after the round-9 audit (2026-12-01, Claude + an independent Codex review; none applied: each moves output)
+## Open after the round-9 audit (2026-12-01)
+
+Claude and an independent Codex review. Not applied: items 1-4, 6 and 7 move output, 5 is neutral but not done, 8
+was not examined.
 
 1. `residence.psi_centre_holds`, the never-left clause (author 2026-11-30, 435092 1M-2+0+1): general in form
    (an angle kept in one cell of the moving well over the whole record, its centre turning back), but it reads
    `WellResidence.never_left` (no VALID crossing at either side), not `WellResidences.never_crossed` (well valid
-   everywhere, nothing merged) as `terminal_capture` does; its `>= 1` turn lowers `LIBRATION_CENTRE_RETURNS_MODULATED`
+   everywhere, nothing merged; `terminal_capture` checks `well_valid` and `merged` on its own residence); its `>= 1` turn lowers `LIBRATION_CENTRE_RETURNS_MODULATED`
    without a setting, and it drops `LIBRATION_MODULATED_RANGE_MAX_RAD`. Guard proposed by both reviews:
    `never_crossed` + the range limit (435092 has no crossing and no merge, +-75 deg: it should keep its reading).
 2. `residence._swings_through_bottom` (synthetic w9): a physical criterion (a libration's half-swing passes the
@@ -20,13 +23,15 @@
    (`pol_end_travel_rev` 0, `pol_t_last_tp_yr` the edge); the outcome was decided on the first reading. Keep both
    readings and let A5 read the tail's own range. A5 is a separate channel (`_Outcome.end_arc`) because the
    candidate spans share one tag; `ledger.entries[at] = ...` assumes the end witness writes one entry. The Why has no
-   sentence for A5. No benchmark row has the cap, so only the fast tests cover this path.
+   sentence for A5. The cap `record_ends_unresolved` stays live beside A5 (tree level, policy input, flag) and A5
+   recomputes C14's extension budget: an addition beside the cap, not its replacement. No benchmark row has the
+   cap, so only the fast tests cover this path.
 5. `record_edges` evaluates the cap's stretch twice (scratch in `edge_sources`, then the row's ledger): keep the
    scratch entries of the winning stretch instead (neutral if order and names are kept; not done).
 6. `policy.best_episode` ranks by N, then core: a higher N with a lower core can lower certain to high
    (797204 ZLK core 5.5 -> 5.0, still certain). Ranking by the level the episode earns would avoid it.
 7. Rule-C display (`verdict.borrowed_from_member`): it also matches a rule-C row without a derived row, where
-   `argument_*` only copy the row's status (no own reading ran), and the plaque then says "on its own" with the
+   `argument_*` only copy the row's status (no own reading ran: `decide` rule '1', member None), and the plaque then says "on its own" with the
    row's status; the plaque keeps the row's action chip. Fix: test that the own reading ran (a derived row present).
 8. Other hand-written thin bands not examined in depth (pre-round-9, other domains): `policy._near` and
    `_gate_cycles_thin` (ZLK veto thinness), `_long_margin` (M), `geometry.coorbital_single_legs` and
