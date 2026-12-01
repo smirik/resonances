@@ -208,49 +208,44 @@ def _analysed(example):
 
 
 @pytest.mark.benchmark
-@pytest.mark.xfail(
-    strict=True,
-    reason='Jacobi record (2026-11-28, same trajectory): the fine scale reads the 20.4-89.0 kyr libration itself (tree '
-    'resonant/high, final resonant/medium), the ladder is not reached; no benchmark record reaches it now (the synthetic '
-    'tests above keep it); the author to confirm',
-)
-def test_385533_is_read_at_the_ladder_cutoff_and_capped_at_medium():
+def test_385533_is_read_at_the_fine_scale_on_the_jacobi_record():
+    """385533 7N-12 at 100 kyr. On the heliocentric record the libration 19.5-89.5 kyr was read at the scale ladder's
+    cutoff (7951 yr) and capped at medium. On the Jacobi record (2026-11-28, same trajectory) the fine scale reads it
+    itself: the tree says resonant/high, the final verdict is resonant/medium (the author's label), and the ladder is
+    not reached; no benchmark record reaches the ladder now, the synthetic tests above keep it (xfail cleared
+    2026-12-01)."""
     if not io.example_path('mmr2__385533__7N-12+0+5').exists():
         pytest.skip('benchmark data not available')
-    # the W28 tree's level and cap (W34: the minimal policy keeps resonant/medium, the cap is a flag)
     analysis, final = tree_and_final(io.load_series('mmr2__385533__7N-12+0+5'), S)
     verdict, numbers = analysis.verdict, analysis.numbers_row()
-    assert (verdict.status, verdict.angle_status, verdict.confidence) == (Status.RESONANT, AngleStatus.LIBRATION, Confidence.MEDIUM)
-    assert str(Cap.SLOW_SCALE_PROVISIONAL) in verdict.caps and 'scale_ladder' in verdict.rules_fired
-    assert final.verdict.status == Status.RESONANT and str(Cap.SLOW_SCALE_PROVISIONAL) in final.verdict.flags
-    # W_c 22 744 yr (two extrema) -> 0.35 x 22 717 = 7951 yr above 3 x 1950 yr (four extrema, 19.5-89.5 kyr)
-    assert numbers['geo_scale_ladder_above_yr'] == pytest.approx(22_744.25, rel=1e-3)
-    assert numbers['geo_scale_ladder_cutoff_yr'] == pytest.approx(7951.0, rel=1e-3)
-    assert (numbers['geo_scale_ladder_n_tp'], numbers['geo_scale_ladder_n_tp_centre']) == (4, 2)
+    assert (verdict.status, verdict.angle_status, verdict.confidence) == (Status.RESONANT, AngleStatus.LIBRATION, Confidence.HIGH)
+    assert 'scale_ladder' not in verdict.rules_fired and str(Cap.SLOW_SCALE_PROVISIONAL) not in verdict.caps
+    assert not any(key.startswith('geo_scale_ladder') for key in numbers)
+    assert (final.verdict.status, final.verdict.confidence) == (Status.RESONANT, Confidence.MEDIUM)
     episode = geo.run_of(analysis.geometry, analysis.decisive_episode_id)
-    assert (episode.t_start_yr, episode.t_end_yr) == (pytest.approx(20_183, abs=2000), pytest.approx(89_059, abs=2000))
+    assert (episode.t_start_yr, episode.t_end_yr) == (pytest.approx(20_389, abs=500), pytest.approx(88_955, abs=500))
 
 
 @pytest.mark.benchmark
 @pytest.mark.parametrize(
     'example',
-    [
-        'mmr2__136108__7N-12+0+5',
-        'mmr2__15875__2N-3+0+1',
-        pytest.param(
-            'mmr2__182223__7N-19+0+12',
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason='Jacobi record (2026-11-28, same trajectory): the main pass decides, no centre scale is read (no '
-                'geo_centre_scale or ladder column; E40 passes); the author to confirm',
-            ),
-        ),
-    ],
+    ['mmr2__136108__7N-12+0+5', 'mmr2__15875__2N-3+0+1'],
 )
 def test_centre_scale_controls_keep_their_scale(example):
-    # 136108 (2.6 P in W_c's window) and 15875 (3.5 P) need no ladder; 182223 (1.7 P) has a rung at 5976 yr whose
-    # analysis decides no libration: each keeps the verdict at its centre scale. With P3 (round 3b): a main pass whose
+    # 136108 (2.6 P in W_c's window) and 15875 (3.5 P) need no ladder: each keeps the verdict at its centre scale. With P3 (round 3b): a main pass whose
     # librating episodes are all lifts still goes to G2c, and P3 does not run at the centre scale (the author, E40)
     _analysed(example)  # skips without the data
     numbers = analyse.analyse_mmr(io.load_series(example), S).numbers_row()
     assert np.isnan(numbers['geo_scale_ladder_cutoff_yr'])
+
+
+@pytest.mark.benchmark
+def test_182223_is_decided_by_the_main_pass_on_the_jacobi_record():
+    """182223 7N-19 (1.7 P in W_c's window) kept its verdict at the centre scale on the heliocentric record. On the
+    Jacobi record (2026-11-28, same trajectory) the main pass decides: no centre scale and no ladder are read, the
+    verdict is transient/medium, the author's label, and E40 passes (xfail cleared 2026-12-01)."""
+    _analysed('mmr2__182223__7N-19+0+12')  # skips without the data
+    analysis = analyse.analyse_mmr(io.load_series('mmr2__182223__7N-19+0+12'), S)
+    numbers = analysis.numbers_row()
+    assert not any(key.startswith(('geo_centre_scale', 'geo_scale_ladder')) for key in numbers)
+    assert (analysis.verdict.status, analysis.verdict.confidence) == (Status.TRANSIENT, Confidence.MEDIUM)

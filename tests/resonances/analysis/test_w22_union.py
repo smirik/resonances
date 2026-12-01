@@ -405,15 +405,9 @@ def test_wk15_is_one_libration():
 @pytest.mark.parametrize(
     'example, word',
     [
-        pytest.param(
-            'mmr2__138537__13N-25+0+12',
-            ('non_resonant', 'episodic', 'recurrent', 'low'),  # 48 episodes, centre goes round
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason='Jacobi record (2026-11-28, same trajectory): non_resonant/circulation/medium; the author to '
-                'confirm (KNOWN_DISAGREEMENTS frame_change)',
-            ),
-        ),
+        # the Jacobi record (2026-11-28, same trajectory; the heliocentric one read 48 episodes, non_resonant/episodic/
+        # low): circulation, the author's label of 2026-11-28 (non_resonant/medium/circulation); xfail cleared 2026-12-01
+        ('mmr2__138537__13N-25+0+12', ('non_resonant', 'circulation', '', 'medium')),
         ('mmr3__2003_TG2__4E-1M-3+0+0+0__step0.5yr', ('transient', 'episodic', 'recurrent', 'low')),  # a stall of 12.6 P
         ('mmr2__15875__2N-3+0+1', ('resonant', 'libration', 'stationary', 'high')),
     ],

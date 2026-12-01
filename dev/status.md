@@ -297,9 +297,10 @@ disagreement page (`tmp/.../w30/disagreements/`).
 - The Jacobi switch of the benchmark (2026-11-28; `benchmark/LAYOUT.md`, Jacobi records): resolved the same day. The
   author relabelled 138537 (medium) and 385266 (circulation/high; E30 retired) and retired E31, E59, E87; round 5
   read 315180 11J-5 as one libration (`union_gap_in_well`) and 523683 2U-9 as insufficient_time/extend 400 kyr
-  (`MMR_OUTSIDE_WELL_ARC`): no known disagreement, no known_fail. Strict xfails still mark the per-record tests whose
-  claim the frame removed (523683's B6b ripple, 138537, 385533's scale ladder, 182223's centre scale, 145480's edge
-  rule).
+  (`MMR_OUTSIDE_WELL_ARC`): no known disagreement, no known_fail. The per-record tests whose claim the frame removed
+  were re-pinned to the Jacobi reading on 2026-12-01 (the author's go; 138537, 385533's scale ladder, 182223's centre
+  scale; 145480's edge rule moved to a synthetic record in `test_w20_cs7.py`); the strict xfails left are TX9's centre
+  scale at p_c 7/16 deg, 37087's kinematic loops and W16's jump locator.
   Three more same-trajectory changes were re-pinned, not xfailed (no author label reads them): 101703 41J-14 (a
   19.9-kyr run that is no forced wave: induced_libration by rule 2, not circulation by C; the single phase 5s),
   385266's well diagram (1 of 3 snapshots in the well, not 0 of 3), 129772 4N-7's subtype (few_cycles, not arc).

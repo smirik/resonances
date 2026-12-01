@@ -29,8 +29,11 @@ from resonances.resonance.analysis.mmr.analyse import analyse_mmr
 from resonances.resonance.analysis.mmr.models import ForcedWave, MMRSeries, Regime, ResonanceSpec
 from resonances.resonance.analysis.settings import settings_from_config
 from resonances.resonance.analysis.verdict import AngleStatus, CheckValue, LibrationOrigin, Reason, Status
+from tests.resonances.analysis.builders import make
 from tests.resonances.analysis.test_impl_preprocess_geometry_geometry import ONE_DEG, filtered
 from tests.resonances.analysis.test_impl_w2_zone_rules_decide import SAMPLING
+from tests.resonances.analysis.test_w20_regime_cuts import MMR_RULES
+from tests.resonances.analysis.test_w20_regime_cuts import filtered as cuts_filtered
 
 S = settings_from_config()
 FAIL, PASS, NM = CheckValue.FAIL, CheckValue.PASS, CheckValue.NOT_MEASURED
@@ -386,36 +389,48 @@ def test_k2_grades_the_centre_as_a_drift(drift_records):
     assert 'B5' in margins and not {'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'} & set(margins)
 
 
-@pytest.mark.benchmark
-@pytest.mark.xfail(
-    strict=True,
-    reason='Jacobi record (2026-11-28, same trajectory): with both switches off there is no run 680-681 kyr and no forced '
-    'wave (one rejected run at 732.6 kyr), so the edge rule has no real last episode to read here; the author to confirm',
-)
-def test_the_edge_rule_reads_the_real_last_episode():
-    """145480 1N-4 at 1 Myr (review B #9): the real episode 0 ends at 680.9 kyr, the forced waves 1 and 2 come after it
-    (682.0-683.6 and 730.0-734.6 kyr). Before round C the exit was read after wave 2 (758.1 kyr); now it is read after
-    episode 0, before the second wave starts, and no forced wave keeps an edge mark.
+def edge_record():
+    """A synthetic stand-in for 145480 1N-4 at 1 Myr (review B #9; its Jacobi record of 2026-11-28 no longer has the
+    episode): sigma librates (40 deg, 1 kyr) at 0-20 kyr, circulates (4 kyr a turn), stalls in two short librating
+    bursts at 30-33 and 42-45 kyr that play the forced waves, and circulates to the end of the 60-kyr record."""
+    t = np.arange(0.0, 60e3, 5.0)
+    librating = (t < 20e3) | ((t > 30e3) & (t < 33e3)) | ((t > 42e3) & (t < 45e3))
+    phase = np.cumsum(np.where(librating, 0.0, 2 * np.pi / 4000.0)) * 5.0
+    sigma = phase + np.where(librating, math.radians(40.0), 0.0) * np.sin(2 * np.pi * t / 1000.0)
+    angle = cuts_filtered(t, sigma, 75.0, **MMR_RULES)
+    return angle, g.measure_geometry(angle, ONE_DEG, S)
 
-    W28: at the default settings the record has no runs at all (B6a: the cutoff is bound by 1.5 P_orb, 329 -> 990 yr,
-    and all three runs were the P_orb wave of a), and B2 marks the episodes of a 5s row as forced (strength). The edge
-    rule is read on the geometry it was written for, with both switches off. The default reading was near_separatrix
-    from 2026-11-20 (docs/physics/geometry.md, near the separatrix) on the heliocentric record; on the Jacobi record
-    (2026-11-28, same trajectory) it is non_resonant/circulation, the author's label (pattern-B share 0.70 < 0.75)."""
+
+def test_the_edge_rule_reads_the_real_last_episode():
+    """W20 round C (`geometry.refresh_edges`): once the forced waves are set aside, the exit is read after the last
+    real episode, before the first wave, and no wave keeps an edge mark. With the waves counted, the exit followed the
+    last wave (as 145480's was read after wave 2 before round C)."""
+    angle, geometry = edge_record()
+    real, *waves = [run for run in geometry.runs if run.accepted]
+    assert len(waves) == 2 and all(real.t_end_yr < wave.t_start_yr for wave in waves)
+    assert geometry.exit.time_yr > max(wave.t_end_yr for wave in waves)  # the first pass reads the last wave's exit
+    geometry.forced_waves = [make(ForcedWave, episode_id=wave.episode_id) for wave in waves]
+    g.refresh_edges(geometry, angle, S)
+    assert [episode.episode_id for episode in geometry.episodes] == [real.episode_id]
+    assert real.t_end_yr < geometry.exit.time_yr < min(wave.t_start_yr for wave in waves)
+    assert not any(wave.exit_observed or wave.entry_observed for wave in waves)
+
+
+@pytest.mark.benchmark
+def test_145480_reads_circulation_on_the_jacobi_record():
+    """145480 1N-4 at 1 Myr. W28: at the default settings the record has no runs at all (B6a: the cutoff is bound by
+    1.5 P_orb, 329 -> 990 yr). The default reading was near_separatrix from 2026-11-20 on the heliocentric record; on
+    the Jacobi record (2026-11-28, same trajectory) it is non_resonant/circulation, the author's label. The record
+    no longer holds the real episode followed by forced waves that the edge rule was written for (with the W28
+    switches off: no episode, one rejected run at 732.6 kyr); the rule is pinned on the synthetic record above
+    (xfail cleared 2026-12-01)."""
     example = 'mmr2__145480__1N-4+0+3__1Myr'
     if not io.example_path(example).exists():
         pytest.skip('benchmark data not available')
     series = io.load_series(example)
     default = analyse_mmr(series, S)
     assert default.prep.cutoff.binding == 'orbit' and not default.geometry.episodes and not default.geometry.forced_wave_ids
-    # 2026-11-20 (per-turn pattern B): on the heliocentric record its top passages crawled below their branch to h_top
-    # 1.000 before it turned back at 732 kyr: near_separatrix/pattern_b. The Jacobi record (2026-11-28) has no
-    # heliocentric noise there: non_resonant/circulation, the author's label (non-resonant, as now)
     assert (str(default.verdict.status), str(default.verdict.angle_status)) == ('non_resonant', 'circulation')
-    before_w28 = replace(S, mmr_filter_orbit_factor=0.0, mmr_forced_wave_strength=False)
-    geometry = analyse_mmr(series, before_w28).geometry
-    (real,) = geometry.episodes
-    waves = [run for run in geometry.runs if run.episode_id in geometry.forced_wave_ids]
-    assert len(waves) == 2 and all(real.t_end_yr < wave.t_start_yr for wave in waves)
-    assert real.t_end_yr < geometry.exit.time_yr < max(wave.t_start_yr for wave in waves)
-    assert not any(wave.exit_observed or wave.entry_observed for wave in waves)
+    before_w28 = analyse_mmr(series, replace(S, mmr_filter_orbit_factor=0.0, mmr_forced_wave_strength=False)).geometry
+    assert not before_w28.episodes and not before_w28.forced_wave_ids
+    assert [(run.t_start_yr, run.accepted) for run in before_w28.runs] == [(pytest.approx(732_620, abs=50), False)]
