@@ -67,8 +67,12 @@ def test_15874_has_no_episode_with_a_wandering_centre():
     from resonances.resonance.analysis.mmr.analyse import analyse_mmr
 
     analysis = analyse_mmr(io.load_series(example), S, scan_owner=False, scan_subresonances=False)
-    for episode in analysis.geometry.episodes:
-        assert episode.bands_overlap  # every accepted episode: the whole track inside one band
+    sigma = [episode for episode in analysis.geometry.episodes if episode.well_residence is None]
+    for episode in sigma:
+        assert episode.bands_overlap  # every accepted episode of sigma: the whole track inside one band
         assert decide.centre_travel_in(analysis.geometry, episode.t_start_yr, episode.t_end_yr) < np.radians(262)
-    # the author's verdict (non_resonant): the 10-TP 'episode' is gone, the angle circulates
-    assert (analysis.verdict.status, analysis.verdict.angle_status) == (Status.NON_RESONANT, AngleStatus.CIRCULATION)
+    # the 10-TP 'episode' of sigma is gone; what librates is one revolution of psi about the moving well's bottom
+    # (round 9 step 4a, type B, 63.9-84.1 kyr), which the author accepted as transient/low on 2026-12-01
+    lifts = [episode for episode in analysis.geometry.episodes if episode.well_residence is not None]
+    assert not sigma and len(lifts) == 1 and [cycle.kind for cycle in lifts[0].well_residence.cycles] == ['B']
+    assert (analysis.verdict.status, analysis.verdict.angle_status) == (Status.TRANSIENT, AngleStatus.EPISODIC)

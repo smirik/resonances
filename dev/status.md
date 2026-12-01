@@ -37,6 +37,32 @@ was not examined.
    `_gate_cycles_thin` (ZLK veto thinness), `_long_margin` (M), `geometry.coorbital_single_legs` and
    `half_librations` (floor x (1 - band)), `background_wave` (envelope band), `preprocess` L8 gain, `run_floor_acts`.
 
+## Open after round 9 step 4a (2026-12-01, revolutions in the moving well; design `step4a-design`, Codex-reviewed)
+
+- **Deferred stage (design section 7, steps 4 and 6): the barrier break in `split_runs` and the deletion of rule q.**
+  A run of sigma should end where sigma_f crosses a *valid, adiabatic* outer barrier b(t) + 2 pi m (`_adiabatic_over`:
+  unguarded it would cut 364134 11J-5's 33.74-40.00 kyr run at 36.9 and 39.7 kyr, where eps is 1.7-22), not where a
+  half-swing of sigma reaches pi; then rule q (`_frame_join`, `_below_top_in_psi`, `_holds`, the joined-piece frames
+  of `_moving_centre_pieces`, `rules.Rule.FRAME_JOIN`, `LIBRATION_FRAME_JOIN`) goes in the same change. Measured on the
+  design's prototype: every q join on a P3 row has no valid crossing between its TPs; q is load-bearing (279600,
+  462672, 46598, 82831 and two member rows move without it). Not done: it must be measured on every q decision,
+  accepted and refused junctions both, and member rows come last (a member's filtered series and basin differ). Until
+  then `well_track_valid` stays degenerate on a 3-TP run (one cycle centre: fixed RMS 0, reversed track = track) in
+  `_below_top_in_psi` and `_moving_frame`; P3 reads one revolution by its physical tests instead. `_moving_frame` on
+  the record track (then `well_track_valid` goes) is a separate measured step (50 psi-frame episodes on 35 benchmark
+  rows).
+- **Option W-F (needs the author's yes; it amends round 3b, "P3 never degrades a sigma episode").** An accepted sigma
+  run of a P3 row whose every full cycle is contradicted by the frozen well through its own turning points is no
+  libration in this well (reason `well_contradicted`, kept a candidate as `barrier_crossed`). It would move 364134
+  11J-5 transient -> non_resonant (both cycles P/Pth 0.17, a ratio 5.0-7.5); clean librators have no contradicted
+  cycle. Codex objects: a frozen-well comparison where the moving model does not apply (eps 1.7-22) is no veto.
+- **Phase-resolved restoring test (Codex, not part of 4a).** Period and peak-to-peak a can match a forced oscillation;
+  the signed restoring response (a rising and falling with the bottom crossings) would be the stronger test of a lone
+  revolution. 15874 5N-23 (scattered, a a staircase of kicks) is the case: a holding type-B revolution moves it
+  against the author's non_resonant label.
+- **6489 3J-1**: P3 sees no revolution over 40 kyr (749 crossings, a constant track); its return-closed episodes are
+  before the last jump, so the phase return stays there (unchanged).
+
 ## Open after round 8 (2026-11-30, /simplify review before the commit)
 
 - Done 2026-11-30: a sigma run rejected `barrier_crossed` has its own cap and flag `well_crossed_run` (ceiling

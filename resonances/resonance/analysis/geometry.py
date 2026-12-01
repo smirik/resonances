@@ -4072,7 +4072,8 @@ def _find_episodes(
     the separatrix are the same libration about the moving centre (82831 13M-24, 1.9-28.6 kyr).
 
     The MMR rules of `angle` (`FilteredAngle`; None: neither): `return_closure`, a run of two turning points closed by
-    its phase return (`phase_return`) is one cycle; `split_regimes`, a run still rejected for its moving centre after
+    its phase return (`phase_return`) is one cycle, except where the moving well of P3 (`barrier`) reads the run
+    (`_well_reads`: its closure is then a type-B revolution of psi, round 9 step 4a); `split_regimes`, a run still rejected for its moving centre after
     all of the above is cut at a centre step or a stall (`split_at_regime_changes`), kept split only when the regimes
     the cut claims are accepted; after a stall cut a leftover piece next to the stall joins it when it is the same
     regime (rule s, `_stall_join`, LIBRATION_STALL_JOIN). A phase return is sought inside `return_bounds` (the run's
@@ -4097,7 +4098,7 @@ def _find_episodes(
         first = first_id + len(episodes)
         episode = _classify_run(first, tp, run, record, settings, window, frame_joined=_holds(run, joined))
         if returns and len(run) == 2 and episode.reject_reason in (RejectReason.TOO_FEW_TP, RejectReason.OVER_THE_TOP):
-            cycle = phase_return(angle, tp, run, settings, return_bounds)
+            cycle = None if _well_reads(barrier, tp, run, settings) else phase_return(angle, tp, run, settings, return_bounds)
             episode = _returned(episode, cycle, record, window) if cycle is not None else episode
         episode = _accepted_whole(episode, angle, wells, settings, fired)
         if episode.reject_reason != RejectReason.CENTRE_MOVES:
@@ -4112,6 +4113,15 @@ def _find_episodes(
                     fired.add(rules.Rule.COORBITAL_WELL_CORE)
         episodes.extend(pieces)
     return _join_in_wells(tp, episodes, angle, record, window, settings, first_id, fired)
+
+
+def _well_reads(barrier: Optional[Any], tp: TurningPoints, run: np.ndarray, settings: AnalysisSettings) -> bool:
+    """A two-TP run the moving well of P3 reads (`residence.EdgeBarrier.reads`): its closure is a type-B revolution
+    of psi, not sigma's phase return (round 9 step 4a)."""
+    if barrier is None:
+        return False
+    times = np.asarray(tp.times_yr, dtype=float)[run]
+    return barrier.reads(float(times[0]), float(times[-1]), settings)
 
 
 def _moving_centre_pieces(

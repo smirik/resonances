@@ -174,13 +174,14 @@ def _near(angle_rad: float, middle_rad: float) -> float:
     return angle_rad + TWO_PI * np.round((middle_rad - angle_rad) / TWO_PI)
 
 
-def _snapshot(series, time_yr, body, phase, ellipse, episode, rule) -> Optional[WellSnapshot]:
+def _snapshot(series, time_yr, body, phase, ellipse, episode, rule, frame=None) -> Optional[WellSnapshot]:
     spec = series.resonance
     k, k_p = spec.body_coefficient, spec.planet_coefficients[0]
-    lo, hi = strength_module.observed_swing(episode, time_yr)
+    lo, hi = strength_module.observed_swing(episode, time_yr, frame)
     if not (np.isfinite(lo) and np.isfinite(hi)):
         return None  # no half-cycle: F counts it without a test, there is nothing to draw
-    result = averaging.centre_curvature(body, ellipse, k, k_p, phase, strength_module.observed_centre(episode, time_yr), rule)
+    seed = strength_module.observed_centre(episode, time_yr, frame)
+    result = averaging.centre_curvature(body, ellipse, k, k_p, phase, seed, rule)
     if not result.measured:
         return None
     middle = (lo + hi) / 2
@@ -233,9 +234,10 @@ def well_diagram(analysis, series, settings) -> Optional[WellDiagram]:
     if evaluations is None or len(evaluations) != int(s.n_evaluations):
         return None
     rule = strength_module.quadrature(settings)
+    frame = strength_module.well_frame(episode, analysis.prep.t_yr, analysis.prep.angle_f)  # F's frame (psi episodes)
     shots = []
     for time_yr, body, phase, ellipse in evaluations:
-        shot = _snapshot(series, time_yr, body, phase, ellipse, episode, rule)
+        shot = _snapshot(series, time_yr, body, phase, ellipse, episode, rule, frame)
         if shot is None:
             return None
         shots.append(shot)

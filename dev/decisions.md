@@ -841,3 +841,52 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   not the same reading as `compare_setting_within_band` (other scope, bounds or ledger entries;
   `resonance/analysis/CLAUDE.md`) and stay as they are. What the audit found and left for a decision:
   `dev/status.md`, "Open after the round-9 audit".
+- **Dec 1 (round 9, step 4a; the author's answer 4a "read short bounded stretches in the frame of the computed well",
+  design `step4a-design` reviewed by Codex; done by Claude).** P3's cycle is now one revolution of psi about the moving
+  well's bottom: four quarter-turns alternating a crossing of psi = 0 (read in the residence's cell) and a turning
+  point of psi. Type A from a turning point (three TPs on alternating sides) replaces `closure_ratios` inside P3; type
+  B from a crossing (two TPs bracketed by bottom crossings) is the phase return taken at the section psi = 0. Every
+  window of five events is a witness, overlapping witnesses count once in the episode convention ((n_TP - 1) / 2 of a
+  block, at least 1); a revolution is read only where every node of the well over it is valid. The frozen well's time
+  is taken leg by leg (`WellLegs` replaces `LoopTheory`: each quarter-turn at its own turning point's energy, A 1:2:1,
+  B 1:1; the a swing from the mean bottom speed; Codex rejected an equal-weight mean of loops). The validity of the
+  computed track over one revolution is its physical tests (valid nodes, eps, member overlap, period and a swing),
+  never `well_track_valid`, which is degenerate on one cycle centre. A lone revolution's span is its own (not
+  stretched to the barrier crossings). On a 2-TP run over which the well is valid and adiabatic, sigma's phase return
+  gives way to the type-B revolution (`_well_reads`); it stays for 1:1, three-body and member rows, G2c and inner
+  passes, regimes before the last jump. F's snapshot test reads an episode accepted in psi in that frame (`well_frame`:
+  psi's own half-cycle shifted by c(t), the descent seeded at c(t)). G4h is kept. No setting added or removed. FAIR
+  run 3 against df51846 (`reclass_r9s6_base` -> `reclass_r9s4a`): 189880 9J-4 and 402762 9J-4 non_resonant/high ->
+  transient/low (type-B revolutions, P/Pth 1.04-1.10), 466855 11J-5 -> transient/low (A, leg-wise P/Pth 1.14; 1.22
+  with the old loop), 711914 7J-2, 744844 1M-2, 92178 11J-5 uncertain -> transient/low (new holding revolutions on
+  rows the prototype did not scan), 341219 9J-4 reason geometric -> dynamic (F passes in psi), 91021 11J-4
+  insufficient_time -> circulation (its weak cycles were swings on one side of the bottom, no revolution: the G4w
+  unresolved residence went), actions only on 137798, 625570 (a new end lift: extend) and 315180 (its end swings of
+  -26..-5 deg about a centre 15 deg off c(t) are no revolution: no end lift, no extend). 462672 8J-3 resonant/certain
+  -> transient/high and its nodal member row gone: one type-A revolution (8.26-12.58 kyr) is 0.796 of the frozen
+  well's leg-wise time (0.802 with the old loop) against SEPARATRIX_PERIOD_TOL 0.2, so the lift starts at 9.27 instead
+  of 8.26 kyr and the subresonance scan of that window no longer accepts the nodal member (the trap noted under P3);
+  the angle's own reading (`argument_status` transient/high) is unchanged. 413228, 601540 get their extra loops
+  (lifted episodes) without a verdict change; 46598 stays transient/low (F now passes in psi, V's force-law objection
+  holds the level). Deferred: the barrier break in `split_runs` with the deletion of rule q, and Option W-F (dev/status.md).
+  Benchmark against v2-w38-r9s6 (df51846; secular/ZLK unchanged): 15874 5N-23 non_resonant/high -> transient/low (one
+  type-B revolution 63.9-84.1 kyr, P/Pth 0.94, a 1.29, eps 0.0002: against the author's label, the design's open
+  question; Codex: a period and a peak-to-peak a can match a forced oscillation), 527970 9J-4 non_resonant/medium ->
+  transient/low (a type-B revolution 21.3-24.5 kyr, P/Pth 1.16, a 0.95, eps 0.012; its `barrier_crossed` run at
+  3.5-6.4 kyr stays rejected: against the author's label), 27011 4M-7 transient -> resonant (type-B revolutions after sigma's last episode inside
+  a residence never left: an end lift 91.1-96.6 kyr, so the union covers the record: against the author's transient),
+  462672 8J-3 (as on run 3); 598244 11J-5 circulation -> insufficient_time (an unresolved non-adiabatic residence
+  8.5-20.0 kyr: the tree says uncertain/insufficient_time, the policy keeps non_resonant/high), actions of 315180
+  and 65366. No new `barrier_crossed` rejection (benchmark and run 3); the controls 37908 and 323879 are unchanged.
+  `union_gap_in_well` now fires on no row: 315180's gap 6.05-10.09 kyr is a lifted revolution of psi (its per-record
+  test asserts the rule and fails; its verdict is unchanged). The phase-return episodes of 1997 GK3 (x2) and 34706
+  7J-2 are now type-B lifts of the same period (318.6/317.6 against 318.6/320.1 yr; 1691 against 1692 yr); 6489 is
+  untouched. Cost: P3's `member_overlap` per witness doubles with the B windows: 4177 and 1362 2J-1 take 12-14 -> 21-23 s
+  CPU (open).
+- **Dec 1 (the author's answers to the round-9 summary).** Steps 1 and 6 accepted; step 4a merged with every verdict
+  it moved: labels (`author_label_decisions_2026-12-01.csv`) 1863 7J-2 transient/high, 15874 5N-23 and 527970 9J-4
+  transient/low, 27011 4M-7 resonant, 462672 8J-3 transient (the leading member's figure; a phase-resolved restoring
+  test of 15874's revolution was asked for as a look, not as a condition). Test 315180: the gap is read in the well or
+  covered by a lifted revolution. 2a postponed. The audit's open items go in one step with the benchmark. 733736 is
+  not extended. Figure: the action chip stays beside the level on up to two lines (a number keeps its unit), and goes
+  under the plaque only when two lines do not fit (733736's 'extend to 100 kyr' had dropped under it).

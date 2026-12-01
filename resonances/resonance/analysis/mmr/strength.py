@@ -79,7 +79,7 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 
 from resonances.resonance.analysis import filtering
-from resonances.resonance.analysis.geometry import Episode, Geometry, run_of
+from resonances.resonance.analysis.geometry import FRAME_PSI, Episode, Geometry, MovingWell, find_turning_points, run_of
 from resonances.resonance.analysis.mmr import averaged_potential as averaging
 from resonances.resonance.analysis.mmr.coorbital import GM_SUN, PLANET_MEAN_ORBITS_J2000, Orbit  # noqa: F401 (GM_SUN: re-exported)
 from resonances.resonance.analysis.mmr.models import Context, EpisodePhysics, MMRSeries, ResonanceKind, ResonanceSpec, Strength
@@ -272,8 +272,46 @@ def snapshot_times(t_start_yr: float, t_end_yr: float, count: int) -> np.ndarray
     return t_start_yr + (np.arange(count) + 0.5) / count * (t_end_yr - t_start_yr)
 
 
-def observed_centre(episode: Episode, t_yr: float) -> float:
-    """The midpoint (sigma(TP_i) + sigma(TP_i+1)) / 2 of the half-cycle nearest to `t_yr` [rad, 0..2pi)."""
+@dataclass(frozen=True)
+class WellFrame:
+    """The frame of the moving well an episode was accepted in (`Episode.frame` psi; round 9 step 4a, the author's 4a):
+    its well's track c(t) and the turning points of psi = sigma_f - c(t) itself over the episode (`well_frame`). F's
+    snapshot test reads the swing in this frame: a well that moves 174-233 deg per return (46598 10J-3) holds the
+    libration of psi, while sigma's half-cycle need not contain the frozen minimum."""
+
+    well: MovingWell
+    times_yr: np.ndarray
+    psi_rad: np.ndarray
+
+
+def well_frame(episode: Optional[Episode], t_yr: Optional[np.ndarray], angle_f: Optional[np.ndarray]) -> Optional[WellFrame]:
+    """The `WellFrame` of an episode accepted in psi with its well's track, from sigma_f (`angle_f` on `t_yr`, the
+    series its geometry read): psi's own turning points at the episode's prominence over its span widened by its
+    longest TP step on each side (psi turns where sigma_dot = c_dot, next to sigma's turning points, not at them);
+    None for an episode accepted in sigma, without a track or sigma_f, or with fewer than two turning points of psi."""
+    if episode is None or t_yr is None or angle_f is None or episode.frame != FRAME_PSI:
+        return None
+    well = episode.well
+    if well is None or not well.available or episode.n_tp < 2:
+        return None
+    t, sigma = np.asarray(t_yr, dtype=float), np.asarray(angle_f, dtype=float)
+    pad = float(episode.tp_step_max_yr) if np.isfinite(episode.tp_step_max_yr) else 0.0
+    window = (max(float(t[0]), episode.t_start_yr - pad), min(float(t[-1]), episode.t_end_yr + pad))
+    prominence = episode.selection_thresholds()[0]
+    if not (np.isfinite(prominence) and prominence > 0 and window[1] > window[0]):
+        return None
+    tp = find_turning_points(t, sigma - well.at(t), prominence, window)
+    if len(tp) < 2:
+        return None
+    return WellFrame(well, np.asarray(tp.times_yr, dtype=float), np.asarray(tp.values_rad, dtype=float))
+
+
+def observed_centre(episode: Episode, t_yr: float, frame: Optional[WellFrame] = None) -> float:
+    """The midpoint (sigma(TP_i) + sigma(TP_i+1)) / 2 of the half-cycle nearest to `t_yr` [rad, 0..2pi); in the frame
+    of the moving well (`frame`) its centre c(t) (the descent to the occupied minimum starts there, on the branch of the
+    track, not from sigma's midpoint, which can lie in another basin)."""
+    if frame is not None:
+        return float(np.mod(frame.well.at(t_yr), TWO_PI))
     times, values = np.asarray(episode.tp_times_yr, float), np.asarray(episode.tp_values_rad, float)
     if len(times) < 2:
         return float(np.mod(episode.centre_mod_2pi_rad, TWO_PI))
@@ -282,10 +320,15 @@ def observed_centre(episode: Episode, t_yr: float) -> float:
     return float(np.mod((values[i] + values[i + 1]) / 2, TWO_PI))
 
 
-def observed_swing(episode: Episode, t_yr: float) -> Tuple[float, float]:
+def observed_swing(episode: Episode, t_yr: float, frame: Optional[WellFrame] = None) -> Tuple[float, float]:
     """(lo, hi): the unwrapped sigma of the two turning points of the half-cycle nearest to `t_yr` (the one
-    `observed_centre` takes), sorted [rad]; (nan, nan) with fewer than two turning points."""
-    times, values = np.asarray(episode.tp_times_yr, float), np.asarray(episode.tp_values_rad, float)
+    `observed_centre` takes), sorted [rad]; (nan, nan) with fewer than two turning points. In the frame of the moving
+    well (`frame`): the half-cycle of psi itself nearest to `t_yr`, shifted by c(t): the swing about the well as it
+    stands at the snapshot, so the frozen minimum lies in it when psi swings through the bottom."""
+    if frame is not None:
+        times, values = frame.times_yr, frame.psi_rad + float(frame.well.at(t_yr))
+    else:
+        times, values = np.asarray(episode.tp_times_yr, float), np.asarray(episode.tp_values_rad, float)
     if len(times) < 2:
         return NAN, NAN
     middles = (times[1:] + times[:-1]) / 2
@@ -418,11 +461,17 @@ def _evaluations(series: MMRSeries, context: Context, episode: Episode, element_
 
 
 def direct_theory(
-    series: MMRSeries, context: Context, episode: Episode, element_window_yr: float, settings: AnalysisSettings
+    series: MMRSeries,
+    context: Context,
+    episode: Episode,
+    element_window_yr: float,
+    settings: AnalysisSettings,
+    frame: Optional[WellFrame] = None,
 ) -> DirectTheory:
     """mu_eff_theory = mu_P a <D>''(sigma_c) at the snapshots of `episode` (module docstring); reason when missing.
     Where double precision cannot resolve the well (`needs_harmonic`), every evaluation is the resonant harmonic in
-    extended precision instead (`harmonic_theory`)."""
+    extended precision instead (`harmonic_theory`). An episode accepted in psi is read in its well's frame (`frame`,
+    `well_frame`): the descent starts at c(t) and the swing is psi's own (`observed_centre`, `observed_swing`)."""
     spec = series.resonance
     _, mu, saved, evaluations = _evaluations(series, context, episode, element_window_yr, settings)
     if evaluations is None:
@@ -434,11 +483,11 @@ def direct_theory(
     e_all: List[float] = []
     centres, offsets, distances, nodes = [], [], [], []
     for time, body, phase, ellipse in evaluations:
-        sigma_observed = observed_centre(episode, time)
-        lo, hi = observed_swing(episode, time)
+        sigma_observed = observed_centre(episode, time, frame)
+        lo, hi = observed_swing(episode, time, frame)
         result = averaging.centre_curvature(body, ellipse, spec.body_coefficient, spec.planet_coefficients[0], phase, sigma_observed, rule)
         if needs_harmonic(result, settings):
-            return harmonic_theory(series, context, episode, evaluations, mu, saved, settings)
+            return harmonic_theory(series, context, episode, evaluations, mu, saved, settings, frame)
         nodes.append(result.nodes_per_turn)
         distance = result.min_distance_au / hill_radius(ellipse.a, mu)
         distances.append(distance)
@@ -455,7 +504,9 @@ def direct_theory(
         if no_swing or averaging.swing_in_well(result.centre_rad, result.global_max_rad, lo, hi):
             values.append(value)
         centres.append(result.centre_rad)
-        offsets.append(result.offset_rad)
+        # the distance from the measured centre: in the well's frame the middle of psi's swing about c(t), not the seed
+        middle = (lo + hi) / 2 if frame is not None and not no_swing else NAN
+        offsets.append(float(averaging.circular_distance(result.centre_rad, middle)) if np.isfinite(middle) else result.offset_rad)
     return DirectTheory(
         tuple(values),
         float(np.degrees(centres[0])),
@@ -473,7 +524,14 @@ def direct_theory(
 
 
 def harmonic_theory(
-    series: MMRSeries, context: Context, episode: Episode, evaluations, mu: float, saved: bool, settings: AnalysisSettings
+    series: MMRSeries,
+    context: Context,
+    episode: Episode,
+    evaluations,
+    mu: float,
+    saved: bool,
+    settings: AnalysisSettings,
+    frame: Optional[WellFrame] = None,
 ) -> DirectTheory:
     """mu_eff_theory = mu_P a 2 |C| of the resonant harmonic in extended precision at every evaluation
     (`averaging.harmonic_amplitude_mp`; method direct_harmonic). There is no well to test the observed swing against
@@ -503,7 +561,9 @@ def harmonic_theory(
         a_all.append(body.a)
         e_all.append(body.orbit.e)
         centres.append(harmonic.centre_rad)
-        offsets.append(float(averaging.circular_distance(harmonic.centre_rad, observed_centre(episode, time))))
+        lo, hi = observed_swing(episode, time, frame) if frame is not None else (NAN, NAN)
+        measured = (lo + hi) / 2 if np.isfinite(lo) and np.isfinite(hi) else observed_centre(episode, time)
+        offsets.append(float(averaging.circular_distance(harmonic.centre_rad, measured)))
     return DirectTheory(
         tuple(values),
         float(np.degrees(centres[0])),
@@ -670,13 +730,15 @@ def analyse_strength(
     series: Optional[MMRSeries] = None,
     geometry: Optional[Geometry] = None,
     element_window_yr: float = NAN,
+    angle_f: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> Strength:
     """Theory, required strength from the decisive episode's T0, ratio, the support check and the implausible flag.
 
     The decisive episode is the first of `episodes` with a measured mu_eff (the orchestration passes the decisive one
     first). A two-body angle that is not 1:1 (`direct_applicable`) with `series` and `geometry` is judged by the direct
     averaging at snapshots of that episode (elements averaged over `element_window_yr`, the cutoff P_c); anything else
-    by the e^q scale (module docstring). mu_scale is a column on both paths.
+    by the e^q scale (module docstring). mu_scale is a column on both paths. `angle_f`: (t, sigma_f) of the series the
+    geometry read, for an episode accepted in psi (`well_frame`).
     """
     legal = eq_legal(context.e_med, context.crosses, settings)
     scale = mu_scale(context.mu_scale_no_eq, context.e_med, context.order)
@@ -685,7 +747,7 @@ def analyse_strength(
     required = decisive.mu_eff if decisive is not None else NAN
     spec = series.resonance if series is not None else None
     if series is not None and geometry is not None and direct_applicable(spec):
-        return _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings)
+        return _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings, angle_f)
     omega0 = omega0_theory(k, context.mean_motion_rad_yr, scale)
     observed = _display_numbers(DirectTheory((), NAN, NAN, NAN, 0, '', ''), _decisive_run(geometry, decisive), required, k, context)
     reference = scale if legal else context.mu_scale_no_eq
@@ -739,12 +801,13 @@ def _period(omega0: float) -> float:
     return TWO_PI / omega0 if np.isfinite(omega0) and omega0 > 0 else NAN
 
 
-def _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings) -> Strength:
+def _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings, angle_f=None) -> Strength:
     episode = _decisive_run(geometry, decisive)
     if episode is None or not np.isfinite(required):
         theory = DirectTheory((), NAN, NAN, NAN, 0, '', REASON_NO_EPISODE)
     else:
-        theory = direct_theory(series, context, episode, element_window_yr, settings)
+        frame = well_frame(episode, *angle_f) if angle_f is not None else None
+        theory = direct_theory(series, context, episode, element_window_yr, settings, frame)
     # outside the well: the theory is a value but no observed swing librates in its well, so F fails; its numbers
     # over every evaluation are kept for the columns only
     outside = theory.reason == REASON_CENTRE_OUTSIDE_WELL

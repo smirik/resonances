@@ -40,8 +40,9 @@ def test_the_role_columns_on_the_run(reclassified_run):
 def test_the_argument_columns_on_the_run(reclassified_run):
     """Round 9 (the author's 1b): every MMR row has its own angle's reading; it is the row's status except on a rule-C
     catalogue row (reason subresonance_librates, a member named), where it is measured with the member scan off: never
-    the rule's fallback non_resonant/subresonance_librates. 462672 8J-3+0-5 reads transient on its own (run 2's
-    reading before the nodal member was accepted), its status resonant through 8J-3-1+0+0-4."""
+    the rule's fallback non_resonant/subresonance_librates. 462672 8J-3+0-5 read transient on its own and resonant
+    through 8J-3-1+0+0-4 until round 9 step 4a; since then the scan no longer accepts that nodal member and the row is
+    transient on its own angle (the author 2026-12-01: transient), no rule C."""
     summary = pd.read_csv(reclassified_run / 'summary.csv', low_memory=False, keep_default_na=False)
     mmr = summary[summary['resonance_type'] == 'mmr']
     assert (mmr['argument_status'] != '').all()
@@ -50,4 +51,5 @@ def test_the_argument_columns_on_the_run(reclassified_run):
     assert (own['argument_status'] == own['status']).all() and (own['argument_reason'] == own['reason']).all()
     assert (mmr[borrowed]['argument_reason'] != 'subresonance_librates').all()
     row = mmr[mmr['example_id'].str.contains('462672') & (mmr['resonance'] == '8J-3+0-5')].iloc[0]
-    assert (row['status'], row['resonant_argument'], row['argument_status']) == ('resonant', '8J-3-1+0+0-4', 'transient')
+    assert (row['status'], row['resonant_argument'], row['argument_status']) == ('transient', '', 'transient')
+    assert borrowed.any()  # rule C still acts on the run: the borrowed rows above are not vacuous

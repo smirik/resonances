@@ -266,8 +266,10 @@ Distinctions that matter when you report:
   `argument_status`. Several members reading bounded at once is one libration of an overlapped multiplet's composite
   well seen in several frames, not several resonances.
 - **Episodes in the moving well (two-body MMR, v1.1.0).** σ's own episodes stay; the moving well (columns `res_*`;
-  rule `well_residence`, G2w) adds stretches between crossings of its outer barrier that hold a closed cycle of
-  ψ = σ − c(t) matching the frozen well's loop and in which σ itself turns, and rejects a run of σ that goes over that
+  rule `well_residence`, G2w) adds stretches between crossings of its outer barrier that hold a revolution of
+  ψ = σ − c(t) about the well's bottom (three turning points on alternating sides, or two bracketed by crossings of the
+  bottom: one return of a short capture) whose time and a swing match the frozen well's, and in which σ itself turns
+  (a lone revolution is low, `res_n_rev_b` counts the two-turn ones), and rejects a run of σ that goes over that
   barrier one way where the well is valid and changes slowly (`barrier_crossed`). With no episode, `uncertain`/`insufficient_time` instead of circulation or drift when the
   barrier is never crossed or a residence's cycles cannot be tested (the well changes too fast: `res_unresolved_kyr`);
   flag `terminal_capture` (+ extend) when the record ends inside a residence. A nodal member (`8J-3-1+0+0-4`) can be

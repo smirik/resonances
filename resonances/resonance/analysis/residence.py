@@ -9,21 +9,37 @@ top of a double well, never an inner top that a horseshoe-like swing passes). In
   minimum, a quadrature that does not converge, a close approach) says nothing about an escape: it is merged into the
   residence and counted (`WellResidences.merged_yr`);
 - a residence is the stretch between two crossings, or a crossing and the window's edge;
-- a cycle is three turning points of psi itself inside one residence (not the TPs of sigma: at a TP of sigma
-  psi_dot = -c_dot) that close (`geometry.closure_ratios` < 1), and it holds when the moving-well model applies and
-  the a answers: the well changes slowly over the cycle (eps_c = |c''| / w0^2 and eps_w = |w0'| / w0^2 at most
-  MMR_WELL_ADIABATIC_EPS, Codex's convention: ~0.1 rad of inertial displacement and ~10 % change of frequency per
-  inverse frequency), the two strongest planar members overlap (S_pq = (w_p + w_q) / |a_p - a_q| at least
-  MMR_WELL_MEMBER_OVERLAP_MIN, Morbidelli 2002 ch. 9: below it one member's island stands alone and the composite well
-  is not the orbit's), its period is the frozen well's period of the loop through its turning points within
-  SEPARATRIX_PERIOD_TOL (the period law of R0) and its a swing the loop's within MMR_STRENGTH_CHECK_RATIO^(1/2);
+- a cycle is one revolution of (psi, psi_dot) about the well's bottom (round 9 step 4a, 2026-12-01; the author's
+  4a, Codex's review): four consecutive quarter-turns inside one residence, alternating a crossing of the bottom
+  (psi = 0, read inside the residence's cell, `WellEvent`) and a turning point of psi itself (not the TPs of sigma: at
+  a TP of sigma psi_dot = -c_dot) on the side the crossing went to. Type A runs from a turning point to the second
+  next (three TPs of alternating sides: each half-swing goes through the bottom; this replaced the closure of
+  `geometry.closure_ratios`, which in psi, whose centre is known, is the same question asked of the cycle's own
+  midpoint), type B from a crossing to the second next in the same direction (two TPs of opposite sides: the phase
+  return taken at the section psi = 0, which needs no level grid or tolerance; 189880 9J-4's events between two
+  barrier crossings). Every revolution between the ordered events is a witness; overlapping witnesses count once
+  (`counted_revolutions`, between turning points as every episode counts). A revolution is read only where every
+  node of the well over it is valid (no merged crossing, no change of cell). It holds when the moving-well model
+  applies and the a answers: the well changes slowly over it (eps_c = |c''| / w0^2 and eps_w = |w0'| / w0^2 at most
+  MMR_WELL_ADIABATIC_EPS, Codex's convention:
+  ~0.1 rad of inertial displacement and ~10 % change of frequency per inverse frequency), the two strongest planar
+  members overlap (S_pq = (w_p + w_q) / |a_p - a_q| at least MMR_WELL_MEMBER_OVERLAP_MIN, Morbidelli 2002 ch. 9: below
+  it one member's island stands alone and the composite well is not the orbit's), its period is the frozen well's
+  within SEPARATRIX_PERIOD_TOL (the period law of R0) and its a swing the well's within MMR_STRENGTH_CHECK_RATIO^(1/2).
+  The frozen well's time is leg by leg (`WellLegs`): each quarter-turn is the leg between the bottom and its own
+  turning point at that turning point's energy, in the well's real profile (A weights its three turning points
+  1:2:1, B its two 1:1); the a swing is 2 x the mean bottom speed of the four legs / |c|. The validity of the
+  computed track over one revolution is these physical tests, not the statistics of fitted cycle centres
+  (`geometry.well_track_valid` needs two centres and is degenerate on one cycle);
 - a cycle whose frozen loop is off by more than that factor in period or a swing is contradicted (no slow change of
   the well explains it: rejected.md keeps T_obs < T0 alone from being an argument, this is the strength check's own
   bound); a cycle the model cannot test (eps above the convention, the members resolved, a loop not measured) is
   weak: it says nothing either way;
 - an episode is a span of a residence holding at least one cycle that holds (`WellResidence.spans`): from its first
   holding cycle to its last, out to the residence's bounds where no untested or contradicted cycle lies between (such
-  a stretch is not bridged: Codex P3, 511724 keeps two cores; 2026-11-30 for a contradicted one); its turning points
+  a stretch is not bridged: Codex P3, 511724 keeps two cores; 2026-11-30 for a contradicted one) and the span holds
+  more than one revolution (a lone revolution shows no libration beyond itself: it is bounded by its own events,
+  Codex 4a); its turning points
   are those of sigma inside it (or of psi when sigma has too few), its frame psi; it is lifted only when psi's centre
   passes, over the run of psi that holds it (cut by untested cycles only), the centre test of a run of sigma
   (`psi_centre_holds`: bands overlap or a modulated centre), or, in a residence never left (no crossing at either side),
@@ -102,14 +118,22 @@ class RecordWell:
 
 
 @dataclass(frozen=True)
-class LoopTheory:
-    """The frozen well's loop through a cycle's first two turning points at its middle time (`RecordWellModel.loop`):
-    its period [yr] and the largest |sigma_dot| on it [rad/yr] (nan: not measured), and the overlap S of the two
-    strongest planar members over the cycle (nan: not measured)."""
+class WellLegs:
+    """The frozen well at a revolution's middle time (`RecordWellModel.legs`), per start (a turning point of psi moved
+    onto the well, at rest): the period of its loop [yr], the leg from it down to the loop's bottom [yr] (a quarter of
+    the period in a symmetric well) and |sigma_dot| at that bottom [rad/yr] (nan: not measured); the overlap S of the
+    two strongest planar members over the revolution (nan: not measured). Replaced `LoopTheory` (the mean period of
+    the loops through a cycle's first two turning points and the largest rate) in round 9 step 4a."""
 
-    period_yr: float = NAN
-    rate_max: float = NAN
+    loop_yr: Tuple[float, ...] = ()
+    leg_yr: Tuple[float, ...] = ()
+    bottom_rate: Tuple[float, ...] = ()
     overlap: float = NAN
+
+    @classmethod
+    def blank(cls, count: int, overlap: float = NAN) -> 'WellLegs':
+        nan = (NAN,) * count
+        return cls(nan, nan, nan, overlap)
 
 
 class RecordWellModel(Protocol):
@@ -118,13 +142,31 @@ class RecordWellModel(Protocol):
     def record_track(self, t0_yr: float, t1_yr: float, t_yr: np.ndarray, angle_f: np.ndarray) -> Optional[RecordWell]:
         """The moving well over [t0, t1]; None when there is none."""
 
-    def loop(self, t0_yr: float, t1_yr: float, starts_rad: Sequence[float]) -> LoopTheory:
-        """The frozen well's loop through `starts_rad` at the middle of [t0, t1]."""
+    def legs(self, t0_yr: float, t1_yr: float, starts_rad: Sequence[float]) -> WellLegs:
+        """The frozen well's legs through `starts_rad` at the middle of [t0, t1]."""
+
+
+QUARTERS = 4  # quarter-turns of one revolution about the well's bottom (a revolution spans QUARTERS + 1 events)
+KIND_A = 'A'  # from a turning point of psi to the second next (three TPs on alternating sides)
+KIND_B = 'B'  # from a crossing of the bottom to the second next in the same direction (two TPs)
+
+
+@dataclass(frozen=True)
+class WellEvent:
+    """A mark of a quarter-turn of psi about the well's bottom inside one residence: a turning point of psi (`turn`)
+    on the side `side` (+1 above the bottom, -1 below; its psi inside the residence's cell), or a crossing of the bottom
+    psi = 0 into the side `side`."""
+
+    t_yr: float
+    turn: bool
+    side: int
+    psi_rad: float = 0.0
 
 
 @dataclass(frozen=True)
 class WellCycle:
-    """A closed cycle of psi (TPs i, i+1, i+2) inside one residence and its tests (module docstring)."""
+    """A revolution of psi about the well's bottom (events first_event .. first_event + QUARTERS of its residence,
+    `kind` A or B) and its tests (module docstring)."""
 
     t0_yr: float
     t1_yr: float
@@ -137,7 +179,8 @@ class WellCycle:
     eps_w: float
     overlap: float
     failed: str  # '' when it holds, else CYCLE_*
-    first_tp: int = -1  # the index of its first turning point among the residence's TPs of psi
+    first_event: int = -1  # the index of its first event among the residence's events (`WellResidence.events`)
+    kind: str = KIND_A
 
     @property
     def holds(self) -> bool:
@@ -154,12 +197,32 @@ class WellCycle:
         return self.failed in UNTESTED
 
 
+def counted_revolutions(cycles: Sequence[WellCycle]) -> float:
+    """The cycles `cycles` certify, overlapping witnesses counted once, in the convention of every episode
+    ((n_TP - 1) / 2 between turning points; a 2-TP cycle closed by its return counts 1, `policy.episode_cycles`): blocks
+    of revolutions that share an event, each (its turning points - 1) / 2 and at least 1 (three alternating turning
+    points: 1, a type-A with the type-B revolutions on either side still 1, a lone type B 1, five turning points 2); two
+    blocks that only follow each other (no shared event) stay apart. Events alternate a turning point and a crossing, so
+    a block's turning points follow from its first event's kind and its length."""
+    blocks: List[List] = []
+    for cycle in sorted(cycles, key=lambda c: c.first_event):
+        first, last = cycle.first_event, cycle.first_event + QUARTERS
+        if blocks and first <= blocks[-1][1]:
+            blocks[-1][1] = max(blocks[-1][1], last)
+        else:
+            blocks.append([first, last, cycle.kind == KIND_A])
+    turns = [(last - first) // 2 + 1 if from_turn else (last - first + 1) // 2 for first, last, from_turn in blocks]
+    return float(sum(max(1.0, (n - 1) / 2) for n in turns))
+
+
 def held_spans(cycles: Sequence[WellCycle], t0_yr: float, t1_yr: float, cuts: Tuple[str, ...] = BREAKS) -> Tuple[Tuple[float, float], ...]:
     """The spans of a residence [t0, t1] that hold (module docstring): clusters of holding cycles not separated by a
     cycle whose class is in `cuts` (default BREAKS: untested or contradicted), from the first holding
-    cycle's start to the last one's end, out to t0 (t1) when no such cycle starts before (after) them in the residence.
-    A cycle that only misses the period law (CYCLE_PERIOD) does not cut. With `cuts=UNTESTED`: the runs of psi whose
-    centre `psi_centre_holds` tests."""
+    cycle's start to the last one's end, out to t0 (t1) when no such cycle starts before (after) them in the residence
+    and the cluster holds more than one revolution (`counted_revolutions`): a lone revolution is the evidence of itself
+    only, so its span is its own (Codex 4a: nothing shows its shoulders up to the barrier crossings belong to a
+    libration). A cycle that only misses the period law (CYCLE_PERIOD) does not cut. With `cuts=UNTESTED`: the runs of
+    psi whose centre `psi_centre_holds` tests."""
     ordered = sorted(cycles, key=lambda cycle: cycle.t0_yr)
     clusters: List[List[WellCycle]] = []
     current: List[WellCycle] = []
@@ -180,8 +243,9 @@ def held_spans(cycles: Sequence[WellCycle], t0_yr: float, t1_yr: float, cuts: Tu
     spans = []
     for k, cluster in enumerate(clusters):
         weak_after = any(cycle.failed in cuts and cycle.t0_yr > cluster[-1].t0_yr for cycle in ordered)
-        start = cluster[0].t0_yr if weak_before[k] else t0_yr
-        end = max(cycle.t1_yr for cycle in cluster) if weak_after else t1_yr
+        lone = counted_revolutions(cluster) <= 1
+        start = cluster[0].t0_yr if weak_before[k] or lone else t0_yr
+        end = max(cycle.t1_yr for cycle in cluster) if weak_after or lone else t1_yr
         spans.append((float(start), float(end)))
     return tuple(spans)
 
@@ -195,8 +259,9 @@ class WellResidence:
     start_crossed: bool  # bounded by a crossing (False: the window's start)
     end_crossed: bool
     tp_times_yr: np.ndarray  # the TPs of psi inside it
-    tp_psi_rad: np.ndarray
+    tp_psi_rad: np.ndarray  # psi = sigma_f - c(t) there (unwrapped with sigma_f: the centre tests read it)
     cycles: Tuple[WellCycle, ...] = ()
+    events: Tuple[WellEvent, ...] = ()  # its quarter-turn marks in time order (`_events`); the revolutions index them
     merged: int = 0  # crossings inside it where the well was not valid
     well_valid: bool = True  # the well is valid at every node inside it (no gap where P3 can say nothing)
 
@@ -274,6 +339,7 @@ class WellResidences:
             'res_n_merged': len(self.merged_yr),
             'res_n_cycles': len(cycles),
             'res_n_cycles_held': sum(1 for cycle in cycles if cycle.holds),
+            'res_n_rev_b': sum(1 for cycle in cycles if cycle.holds and cycle.kind == KIND_B),
             'res_failed': ';'.join(sorted({cycle.failed for cycle in cycles if cycle.failed})),
             'res_held_spans_kyr': ';'.join(f'{a / 1e3:.2f}-{b / 1e3:.2f}' for r in held for a, b in r.spans),
             'res_unresolved_kyr': ';'.join(f'{r.t0_yr / 1e3:.2f}-{r.t1_yr / 1e3:.2f}' for r in self.unresolved),
@@ -315,6 +381,12 @@ def measure(
     psi = np.where(np.isfinite(sigma), sigma - track.centre_at(t), 0.0)
     tp = geo.find_turning_points(t, psi, prominence_rad, (float(tw[0]), float(tw[-1])))
     tp_t, tp_psi = np.asarray(tp.times_yr, dtype=float), np.asarray(tp.values_rad, dtype=float)
+    tp_cell = _in_cell(track, tp_t, tp_psi + track.centre_at(tp_t))
+    # psi inside its cell on the samples and its crossings of the bottom (a change of cell is no crossing of it)
+    psi_w = sw - track.centre_at(tw) - TWO_PI * (cells + 1)
+    side = np.where(psi_w > 0, 1, -1)
+    flips = np.flatnonzero((side[:-1] != side[1:]) & (cells[:-1] == cells[1:]))
+    bottom_t = tw[flips] + psi_w[flips] * (tw[flips + 1] - tw[flips]) / (psi_w[flips] - psi_w[flips + 1])
     edges = [float(tw[0])] + list(crossings) + [float(tw[-1])]
     merged_sorted = np.sort(np.asarray(merged, dtype=float))
     invalid_nodes = track.t_yr[~track.valid]
@@ -324,7 +396,13 @@ def measure(
         lo, hi = edges[k], edges[k + 1]
         first, last = int(np.searchsorted(tp_t, lo, 'right')), int(np.searchsorted(tp_t, hi, 'left'))
         times, values = tp_t[first:last], tp_psi[first:last]
-        cycles = tuple(_cycles(model, track, t, slow_f, identity_coefficient, times, values, settings)) if len(times) >= 3 else ()
+        events: Tuple[WellEvent, ...] = ()
+        cycles: Tuple[WellCycle, ...] = ()
+        if len(times) >= 2:
+            begin, end = int(np.searchsorted(tw, lo, 'left')), int(np.searchsorted(tw, hi, 'right')) - 1
+            near = slice(int(np.searchsorted(bottom_t, lo, 'right')), int(np.searchsorted(bottom_t, hi, 'left')))
+            events = _events(lo, hi, times, tp_cell[first:last], bottom_t[near], int(side[begin]), int(side[end]))
+            cycles = tuple(_revolutions(model, track, t, slow_f, identity_coefficient, events, settings))
         n_merged = int(np.searchsorted(merged_sorted, hi, 'left') - np.searchsorted(merged_sorted, lo, 'right'))
         n_invalid = int(np.searchsorted(invalid_nodes, hi + step, 'right') - np.searchsorted(invalid_nodes, lo - step, 'left'))
         residences.append(
@@ -336,6 +414,7 @@ def measure(
                 tp_times_yr=times,
                 tp_psi_rad=values,
                 cycles=cycles,
+                events=events,
                 merged=n_merged,
                 well_valid=n_invalid == 0,
             )
@@ -343,47 +422,94 @@ def measure(
     return WellResidences('ok', tuple(residences), crossings, merged, track)
 
 
-def _cycles(model, track: RecordWell, t, slow_f, identity_coefficient, times, values, settings: AnalysisSettings) -> List[WellCycle]:
-    """The closed cycles of psi among the TPs (`times`, `values`) of one residence and their tests."""
-    out = []
-    closure = geo.closure_ratios(values)
-    slow = np.asarray(slow_f, dtype=float)
-    step = _node_step(track)
-    for i, ratio in enumerate(closure):
-        if not ratio < 1:
+def _in_cell(track: RecordWell, t_yr, sigma) -> np.ndarray:
+    """psi of sigma read inside its cell, between the two images of the outer barrier, the well's minimum at 0:
+    ((sigma - b) mod 2 pi) - 2 pi + (b - c) (a value of the unwrapped psi can be off by 2 pi k)."""
+    barrier = track.barrier_at(t_yr)
+    return np.mod(np.asarray(sigma, dtype=float) - barrier, TWO_PI) - TWO_PI + (barrier - track.centre_at(t_yr))
+
+
+def _events(lo: float, hi: float, times, values, bottom_t, side_start: int, side_end: int) -> Tuple[WellEvent, ...]:
+    """The quarter-turn marks of one residence [lo, hi] in time order: its turning points of psi (`times`, `values`
+    in the cell) and, between two marks on opposite sides of the bottom (a turning point, or the residence's first and
+    last sample, sides `side_start`, `side_end`), one crossing of the bottom into the later side: the middle of the
+    crossings `bottom_t` there (an odd number when the cell does not change; psi dithering about the bottom without a
+    turning point crosses it three times). None between marks on one side (a dip through the bottom without a turn on
+    the other side is no quarter-turn); none where the crossings there are even (a change of cell between them)."""
+    marks = [(lo, side_start, False, 0.0)]
+    marks += [(float(x), 1 if v > 0 else -1 if v < 0 else 0, True, float(v)) for x, v in zip(times, values)]
+    marks.append((hi, side_end, False, 0.0))
+    events: List[WellEvent] = []
+    for k in range(len(marks) - 1):
+        (t_a, side_a, turn_a, psi_a), (t_b, side_b, _, _) = marks[k], marks[k + 1]
+        if turn_a:
+            events.append(WellEvent(t_a, True, side_a, psi_a))
+        if side_a == side_b or not side_a or not side_b:
             continue
-        t0, t1 = float(times[i]), float(times[i + 2])
-        swings = np.abs(np.diff(values[i : i + 3]))
-        amp = float(np.mean(swings) / 2)
-        period = t1 - t0
-        nodes = (track.t_yr >= t0 - step) & (track.t_yr <= t1 + step) & track.valid
-        eps_c, eps_w = _eps(track, nodes) if np.count_nonzero(nodes) >= 3 else (NAN, NAN)
-        middle = (t0 + t1) / 2
-        centre = float(track.centre_at(middle))
-        loop = model.loop(t0, t1, [centre + float(values[i]), centre + float(values[i + 1])])
-        span = (t >= t0) & (t <= t1)
-        observed_da = float(np.ptp(slow[span])) if np.any(span) else NAN
-        predicted_da = 2 * loop.rate_max / abs(identity_coefficient) if identity_coefficient else NAN
-        with np.errstate(divide='ignore', invalid='ignore'):
-            period_ratio = period / loop.period_yr
-            a_ratio = observed_da / predicted_da
-        out.append(
-            WellCycle(
-                t0,
-                t1,
-                amp,
-                period,
-                loop.period_yr,
-                float(period_ratio),
-                float(a_ratio),
-                float(eps_c),
-                float(eps_w),
-                loop.overlap,
-                _failure(period_ratio, a_ratio, eps_c, eps_w, loop.overlap, amp, settings),
-                i,
-            )
-        )
+        between = bottom_t[(bottom_t > t_a) & (bottom_t < t_b)]
+        if len(between) % 2:
+            events.append(WellEvent(float(between[len(between) // 2]), False, side_b))
+    return tuple(events)
+
+
+def _revolutions(
+    model, track: RecordWell, t, slow_f, identity_coefficient, events: Sequence[WellEvent], settings: AnalysisSettings
+) -> List[WellCycle]:
+    """Every revolution among the `events` of one residence (module docstring), tested: the windows of QUARTERS + 1
+    consecutive events that alternate a turning point and a crossing (two turning points in a row, or a turning point
+    with no side, end the run)."""
+    out = []
+    run_start = 0
+    for k in range(1, len(events) + 1):
+        if k < len(events) and events[k].turn != events[k - 1].turn and events[k].side and events[k - 1].side:
+            continue
+        for first in range(run_start, k - QUARTERS):
+            out.append(_revolution(model, track, t, slow_f, identity_coefficient, events, first, settings))
+        run_start = k
     return out
+
+
+def _revolution(model, track: RecordWell, t, slow_f, identity_coefficient, events, first: int, settings: AnalysisSettings) -> WellCycle:
+    """The revolution of `events[first : first + QUARTERS + 1]` and its tests (module docstring): observed period from
+    its first to its last event, a swing peak to peak of `slow_f` over it; the frozen well's time is the sum of its
+    four legs, each the leg of the turning point that ends or starts the quarter-turn (`WellLegs`), the predicted a
+    swing 2 x the mean bottom speed of those legs / |c|. Not measured where a node of the well over it is not valid."""
+    window = events[first : first + QUARTERS + 1]
+    t0, t1 = float(window[0].t_yr), float(window[-1].t_yr)
+    turns = [event for event in window if event.turn]
+    values = np.array([event.psi_rad for event in turns])
+    legs_of = [turns.index(window[j] if window[j].turn else window[j + 1]) for j in range(QUARTERS)]
+    amp = float(np.mean(np.abs(np.diff(values))) / 2)
+    step = _node_step(track)
+    nodes = (track.t_yr >= t0 - step) & (track.t_yr <= t1 + step)
+    readable = np.count_nonzero(nodes) >= 3 and bool(np.all(track.valid[nodes]))
+    eps_c, eps_w = _eps(track, nodes) if readable else (NAN, NAN)
+    centre = float(track.centre_at((t0 + t1) / 2))
+    legs = model.legs(t0, t1, [centre + float(value) for value in values])
+    theory = float(sum(legs.leg_yr[i] for i in legs_of)) if len(legs.leg_yr) == len(turns) else NAN
+    rate = float(np.mean([legs.bottom_rate[i] for i in legs_of])) if len(legs.bottom_rate) == len(turns) else NAN
+    span = (t >= t0) & (t <= t1)
+    observed_da = float(np.ptp(np.asarray(slow_f, dtype=float)[span])) if np.any(span) else NAN
+    predicted_da = 2 * rate / abs(identity_coefficient) if identity_coefficient else NAN
+    with np.errstate(divide='ignore', invalid='ignore'):
+        period_ratio = float((t1 - t0) / theory)
+        a_ratio = float(observed_da / predicted_da)
+    tested = (period_ratio, a_ratio) if readable else (NAN, NAN)
+    return WellCycle(
+        t0,
+        t1,
+        amp,
+        t1 - t0,
+        theory,
+        period_ratio,
+        a_ratio,
+        float(eps_c),
+        float(eps_w),
+        legs.overlap,
+        _failure(*tested, eps_c, eps_w, legs.overlap, amp, settings),
+        first,
+        KIND_A if window[0].turn else KIND_B,
+    )
 
 
 def _eps(track: RecordWell, nodes: np.ndarray) -> Tuple[float, float]:
@@ -431,21 +557,14 @@ def _failure(
 
 
 def certified_cycles(episode: geo.Episode) -> float:
-    """N of an episode of a residence (`residence_episode`): the cycles of psi that hold inside its span, a run of k
-    consecutive turning points of psi that holding cycles use counting (k - 1) / 2 (one closed loop = 1)."""
-    residence = episode.well_residence
-    lo, hi = episode.well_span if episode.well_span else (-np.inf, np.inf)
-    held = [cycle for cycle in residence.cycles if cycle.holds and lo <= cycle.t0_yr and cycle.t1_yr <= hi]
-    # blocks of holding cycles that share turning points: (TPs in the block - 1) / 2 cycles each; two blocks that only
-    # touch (the half-swing between them belongs to no holding cycle) stay apart
-    blocks: List[List[int]] = []
-    for cycle in sorted(held, key=lambda c: c.first_tp):
-        tps = list(range(cycle.first_tp, cycle.first_tp + 3))
-        if blocks and tps[0] <= blocks[-1][-1]:
-            blocks[-1] = sorted(set(blocks[-1]) | set(tps))
-        else:
-            blocks.append(tps)
-    return float(sum((len(block) - 1) / 2 for block in blocks))
+    """N of an episode of a residence (`residence_episode`): the revolutions of psi that hold inside its span, counted
+    once (`counted_revolutions`: three alternating turning points make one, a lone type-B revolution one)."""
+    return counted_revolutions(_held_in(episode.well_residence, episode.well_span))
+
+
+def _held_in(residence: WellResidence, span: Tuple[float, float]) -> List[WellCycle]:
+    lo, hi = span if span else (-np.inf, np.inf)
+    return [cycle for cycle in residence.cycles if cycle.holds and lo <= cycle.t0_yr and cycle.t1_yr <= hi]
 
 
 def residence_episode(
@@ -481,7 +600,9 @@ def residence_episode(
             times = sigma_times
     values = np.interp(times, t_yr, angle_f)
     psi = values - track.centre_at(times)
-    periods = times[2:] - times[:-2] if len(times) >= 3 else np.zeros(0)
+    held = _held_in(residence, span)
+    # a lone type-B revolution has two turning points and no TP-to-TP period: its own, crossing to crossing
+    periods = times[2:] - times[:-2] if len(times) >= 3 else np.array([cycle.period_yr for cycle in held])
     amps = geo.half_amplitude_values(psi)
     _, psi_mids, psi_amps = geo.cycle_centres(times, psi)
     _, mids, _ = geo.cycle_centres(times, values)
@@ -522,7 +643,7 @@ def residence_episode(
         window_end_hidden_p=float(hidden_end),
         centre_estimates=estimates,
         centre_stationarity=str(CheckValue.PASS if estimates >= settings.libration_centre_min_estimates else CheckValue.NOT_MEASURED),
-        closed_cycles=sum(1 for cycle in residence.cycles if cycle.holds and lo <= cycle.t0_yr and cycle.t1_yr <= hi),
+        closed_cycles=max(1, int(counted_revolutions(held))) if held else 0,
         closure_ratio_min=float(np.min(closure)) if len(closure) else NAN,
         tp_prominence_rad=float(prominence_rad),
         tp_base_prominence_rad=float(prominence_rad),
@@ -577,12 +698,24 @@ def _adiabatic_over(track: RecordWell, start: float, end: float, period: float, 
 
 @dataclass(frozen=True)
 class EdgeBarrier:
-    """The outer barrier of the moving well as the edge-step cut reads it (rule edge_step_cut, `geometry._cut_edge_step`;
-    Codex 2026-11-29): the residences of the record (`measure`) and sigma_f."""
+    """The moving well as the run steps of the geometry read it (`geometry._find_episodes`): its outer barrier for the
+    edge-step cut (rule edge_step_cut, `geometry._cut_edge_step`; Codex 2026-11-29) and its reach for the phase return
+    (`reads`); the residences of the record (`measure`) and sigma_f."""
 
     found: WellResidences
     t_yr: np.ndarray
     angle_f: np.ndarray
+
+    def reads(self, t0_yr: float, t1_yr: float, settings: AnalysisSettings) -> bool:
+        """The moving-well model applies over the half-swing [t0, t1] of a two-TP run (`_adiabatic_over` at its
+        period 2 (t1 - t0)): such a run's closure is then a type-B revolution of psi about the well's bottom, read by
+        `measure` (round 9 step 4a, the author's 4a: the phase return in the frame of the well, at the section psi = 0),
+        and sigma's own phase return (`geometry.phase_return`, a section of sigma) is not sought there. Elsewhere (no
+        record well: co-orbital, three-body and member rows, the centre scale and inner passes; a track not valid or
+        not adiabatic over the run) the phase return stays."""
+        track = self.found.track
+        lo, hi = min(t0_yr, t1_yr), max(t0_yr, t1_yr)
+        return track is not None and _adiabatic_over(track, lo, hi, 2 * (hi - lo), settings)
 
     def passage(
         self, inner_yr: float, outer_yr: float, tail_yr: Sequence[float], period_yr: float, settings: AnalysisSettings
@@ -797,18 +930,19 @@ def terminal_capture(
         return None
     if not _swings_through_bottom(track, t_yr, angle_f, t0, turn):
         return None
-    loop = model.loop(t0, t1, start)
-    if not (np.isfinite(loop.period_yr) and np.isfinite(loop.rate_max)) or not identity_coefficient:
+    legs = model.legs(t0, t1, start)
+    period, rate = float(legs.loop_yr[0]), float(legs.bottom_rate[0])
+    if not (np.isfinite(period) and np.isfinite(rate)) or not identity_coefficient:
         return None
-    if t1 - t0 < loop.period_yr / 2:
+    if t1 - t0 < period / 2:
         return None
     span = (np.asarray(t_yr) >= t0) & (np.asarray(t_yr) <= t1)
     if not np.any(span):
         return None
     observed = float(np.ptp(np.asarray(slow_f, dtype=float)[span]))
-    predicted = loop.rate_max / abs(identity_coefficient)  # a half-swing goes from one side of the loop to the bottom and on
+    predicted = rate / abs(identity_coefficient)  # a half-swing goes from one side of the loop to the bottom and on
     ratio = observed / predicted if predicted > 0 else NAN
     root = float(np.sqrt(settings.mmr_strength_check_ratio))
     if not (np.isfinite(ratio) and 1 / root <= ratio <= root):
         return None
-    return TerminalCapture(t0, t1, loop.period_yr / 2, ratio, {'res_terminal_t0_kyr': t0 / 1e3, 'res_terminal_a_ratio': ratio})
+    return TerminalCapture(t0, t1, period / 2, ratio, {'res_terminal_t0_kyr': t0 / 1e3, 'res_terminal_a_ratio': ratio})

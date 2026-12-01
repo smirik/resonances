@@ -140,7 +140,9 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
 - An episode must close at least one full cycle (`closure_ratios`), or one cycle by its phase return between two TPs
   (`phase_return`: at the mid-level or a band of levels, `LIBRATION_RETURN_LEVELS`, `LIBRATION_RETURN_BAND_LEVELS`);
   a return-closed cycle caps the level at medium and cannot cross a confirmed jump. ≥ 3 TPs and a closed cycle, never a
-  TP count, separate an episode from noise.
+  TP count, separate an episode from noise. Not on a 2-TP run that P3's well reads (`_well_reads` ->
+  `residence.EdgeBarrier.reads`: valid and adiabatic over it; round 9 step 4a): its closure is the type-B revolution
+  of psi; the phase return stays for 1:1, three-body, member rows, G2c/inner passes, regimes before the last jump.
 - Runs break at a half-amplitude (or a midpoint jump) of `TurningPoints.break_half_amplitude_rad`, stamped from
   `FilteredAngle.run_break_half_amplitude_rad` in `_find_episodes`/`_measure`: pi for MMR and secular, half a turn for a
   ZLK omega (`ZLK_RUN_BREAK_HALF_AMPLITUDE_DEG`, a 2 omega island; W28 D3, rule `zlk_half_turn_cut`). It only splits
@@ -258,10 +260,24 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   Codex's design review; docs/physics/geometry.md#residences-in-the-moving-well): a two-body non-1:1 prograde angle
   (`FilteredAngle.record_well` = `mmr.centre_track.WellAlongRecord`) gets the tracked minimum c(t) continued by basin
   containment (a saddle merger ends the branch, never a silent descent) and the outer barrier = the global maximum;
-  residences between valid crossings (an invalid-well crossing is merged); cycles of psi's own TPs: holds (period law
+  residences between valid crossings (an invalid-well crossing is merged); cycles = revolutions of psi about the well's
+  bottom (round 9 step 4a, the author's 4a with Codex's review; `WellEvent`, `_events`, `_revolutions`): the ordered
+  events of a residence (psi's own TPs with their side, read in the residence's cell `_in_cell`; one crossing of
+  psi = 0 between two marks on opposite sides, the middle of an odd number; none across a change of cell), every
+  window of 5 alternating events a witness, type A from a TP (replaced `closure_ratios`), type B from a crossing (two
+  TPs: 189880 9J-4, 402762, 15874), not measured where a node over it is invalid; theory leg by leg
+  (`WellLegs`, `centre_track.legs`, `averaged_potential.leg_in_profile`: each quarter-turn at its own TP's energy, A
+  1:2:1, B 1:1; a swing 2 x the mean bottom speed / |c|; replaced `LoopTheory`, the mean loop through the first two TPs:
+  466855 11J-5 1.22 -> 1.14); counted once (`counted_revolutions`: (TPs of a block - 1) / 2, at least 1, the episode convention; an event
+  count, (events - 1) / 4, added the entry and exit quarter-turns and moved 106765, 332543, 102946 low -> medium; N of
+  a lift). Classes:
+  holds (period law
   `SEPARATRIX_PERIOD_TOL`, a swing within sqrt(x), eps_c/eps_w <= `MMR_WELL_ADIABATIC_EPS`, member overlap S >=
   `MMR_WELL_MEMBER_OVERLAP_MIN`), contradicted (period or a off by more than sqrt(x)), weak (untestable, A >= 45 deg),
-  small (untestable, A < 45 deg). Spans of holding cycles not cut by an untested or contradicted one are LIFTED where
+  small (untestable, A < 45 deg). Validity of the computed track over one revolution = these physical tests, never
+  `well_track_valid` (degenerate on one cycle centre: fixed RMS 0, reversed track = track; rule q's
+  `_below_top_in_psi` and `_moving_frame` still use it: open, dev/status.md). Spans of holding cycles not cut by an
+  untested or contradicted one, a lone revolution (< 2 counted) bounded by its own events, are LIFTED where
   no accepted sigma run overlaps them and psi's centre over the run of psi holding the piece (cut by untested cycles
   only) passes sigma's own centre test (`psi_centre_holds` -> `geometry.centre_holds`: bands overlap or modulated;
   2026-11-30, the slow tests w18 reversed track and w9 catalogue row: cycles held while the centre ran; testing the

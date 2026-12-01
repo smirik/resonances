@@ -11,7 +11,8 @@ The minimal policy's level is a pure function of five pieces of evidence (`polic
 level it allows, and the level is the lowest of them):
 
 - **N**, complete libration cycles: $(n_{TP} - 1)/2$ of one episode, plus the gap of each covered edge in periods (a
-  2-TP run closed by its phase return counts 1, one 1:1 leg 0.5). A libration counts its decisive (covering) episode;
+  2-TP run closed by its phase return counts 1, one 1:1 leg 0.5; an episode lifted from the moving well counts its
+  holding revolutions of ψ once, $(n_{TP} - 1)/2$ of a block and at least 1, [moving well](geometry.md#residences-in-the-moving-well)). A libration counts its decisive (covering) episode;
   a resonant row over several episodes sums them, an overlap counted once; a row of separate episodes (transient)
   counts its best-proven episode, the counted one with most cycles (then most cycles between its own turning points,
   then the earlier), not the one the status tree names: a transient claims a capture at some time, and that claim is

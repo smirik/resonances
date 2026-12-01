@@ -202,7 +202,11 @@ $\Delta a = \tfrac43 a\sqrt{3\mu_\text{eff}}$.
 
 The **curvature**, not the first Fourier harmonic, is what sets the small-amplitude period, and the curvature is
 taken at the minimum whose basin holds the measured center. An evaluation counts only when the observed swing
-librates in that well (it contains $\sigma_c$ and does not pass over the global maximum of $\bar R$). The theory is
+librates in that well (it contains $\sigma_c$ and does not pass over the global maximum of $\bar R$). An episode
+accepted in the frame of the moving well $\psi = \sigma - c(t)$ is read in that frame (round 9 step 4a): the swing is the
+half-cycle of $\psi$ itself nearest the snapshot, shifted by $c(t)$, and the search for the occupied minimum starts at
+$c(t)$; a well that moves faster than $\sigma$'s half-cycles swing (46598 10J−3) holds $\psi$'s libration while
+$\sigma$'s half-cycles miss its minimum. The theory is
 evaluated at `MMR_STRENGTH_SNAPSHOTS` = 3 times in the episode, so it is a range, not a number. When the planet was
 saved, each snapshot uses the simultaneous averaged elements of the body and the planet. Otherwise the planet's
 phase is unknown: its mean J2000 ellipse is turned about the ecliptic pole to `MMR_STRENGTH_UNSAVED_PLANET_PHASES`

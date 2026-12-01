@@ -413,7 +413,8 @@ name the panels that show it.
     - `extend to 200 kyr` (blue), always with the length (`extend_to_years`);
     - `resample to 0.5 yr` (blue), with the step (`resample_step_yr`).
 
-    The action appears only in the chip; the text never repeats it.
+    The action appears only in the chip; the text never repeats it. The chip stays beside the level, on two lines if
+    need be (a number keeps its unit); only when even two lines do not fit does it move under the plaque.
 
     A row of a multiplet the package analysed in two rows (a catalog row and its accepted member) has one more line
     under the plaque: `multiplet 8J-3: RESONANT certain · librates best: 8J-3-1+0+0-4`, the multiplet's status
@@ -541,7 +542,8 @@ name the panels that show it.
       `✗ in the well` is the failed criterion and the period and strength numbers below it are – (not read), unless
       their ratio is implausible (≥ 10³), which rule 5s reads. When some snapshot is outside the well (and the planet's
       orbit was saved), small panels under these rows draw the test itself, one per snapshot: the theory's averaged
-      potential ⟨D⟩(σ) (0 at its bottom), the observed half-cycle of σ at that time as a bar under it, ● the well's
+      potential ⟨D⟩(σ) (0 at its bottom), the observed half-cycle of σ at that time as a bar under it (for an episode
+      accepted in ψ, the half-cycle of ψ = σ − c(t) itself, shifted by the well's centre c at that time), ● the well's
       minimum and ▲ the top (red where the bar crosses it); the title says ✓ `in the well`, or ✗ `crosses the top` /
       `misses the minimum by X°` (511724 8J-3: two swings cross the top, one misses the minimum by 0.012°). The σ axis is
       unwrapped over the swing and labeled in [0°, 360°);

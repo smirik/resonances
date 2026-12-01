@@ -1437,7 +1437,9 @@ def _analyse_mmr(
     basis = decide.status_basis(angle_decision)
     _decisive_kinematics(series, prep, context, geometry, response, kinematics, basis, settings)
     episodes = sorted(episodes, key=lambda p: p.episode_id != decisive_id)  # the decisive episode first (strength)
-    strength = strength_module.analyse_strength(context, episodes, settings, series, geometry, prep.cutoff.cutoff_yr)
+    strength = strength_module.analyse_strength(
+        context, episodes, settings, series, geometry, prep.cutoff.cutoff_yr, (prep.t_yr, prep.angle_f)
+    )
     # W28 B8: the direct averaged-force law where L4 fails or is thin (lifts L4 only); F then reads the large turns
     response = response_module.with_direct_force(response, series, prep, geometry, context, strength, settings, sampling)
     # W28 B8b: the lattice lines that carry a_dot on the decisive window (columns rsp_line_*, no status reads them)

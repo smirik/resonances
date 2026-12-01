@@ -122,7 +122,9 @@ guards) → io.
   barely changes |da| (the potential, not the kick, sets the speed there); the force gate moves 6 rows (138175, WZ12,
   JX1, CL1, VH2, TD); 2022 AP1's legs overlap its accepted (below-floor) run, so it stays non_resonant.
 - `strength`: two-body = curvature of the directly averaged potential at the occupied centre (`averaged_potential`,
-  method `direct_averaging`; only swings inside that well count), or the resonant harmonic in extended precision
+  method `direct_averaging`; only swings inside that well count; an episode accepted in psi is read in its well's
+  frame, `well_frame`: psi's own half-cycle shifted by c(t), the descent seeded at c(t), round 9 step 4a, 46598
+  10J-3; `plotting/well_snapshots` reads the same frame), or the resonant harmonic in extended precision
   (`direct_harmonic`) when double precision resolves no well; `DIRECT_METHODS` holds these two (a measurement).
   Three-body and 1:1 = `eq_scale`, an order estimate μμe^q used only for median e < `MMR_STRENGTH_E_MAX` (0.3) and no
   crossing of the term's planets; implausible only when the residual ratio / B² of the small-divisor envelope still
@@ -342,7 +344,8 @@ guards) → io.
   `LIBRATION_UNION_GAP_IN_WELL`, v1.1.0 2026-11-28): a G2u gap that fails the band test in sigma joins when the P3
   residences show no barrier crossing (valid or merged) between the facing TPs, the well valid at every node there, and
   `span_ranges_in_well` of the gap < 2pi. Needs `Geometry.well_residences` (catalogue two-body row, P3 on). 315180
-  11J-5 → resonant (author: one libration).
+  11J-5 → resonant (author: one libration). Since round 9 step 4a it fires on no benchmark or run-3 row: 315180's gap
+  holds type-B revolutions of psi and is lifted (its per-record test still asserts the rule: open, for the author).
 - **P2 on one unfinished arc** (`policy._outside_well_arc`, `_slow_swing_baseline`, `MMR_OUTSIDE_WELL_ARC`): an
   uncertain row with flag outside_well whose window is one `unfinished_arc` and whose slow swing holds G5w (the tree
   measures it: `analyse._slow_swing_arc` -> `MMRAnalysis.slow_swing_arc_baseline`, None without G5w; without it a

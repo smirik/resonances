@@ -70,6 +70,13 @@ beyond the record neither close nor break a band, and the crossings are sought i
 jumps of $a$. Such a run is an accepted stationary episode of one cycle of period $t_b - t_a$. A verdict resting on
 it has its confidence capped at `medium` (cap `one_return_cycle`, `LIBRATION_RETURN_CYCLE_CAPS_MEDIUM`).
 
+On a two-body row whose theory gives the moving well ([below](#residences-in-the-moving-well)), a 2-TP run over which
+that well is valid and changes slowly is not closed this way: its closure is the revolution of type B about the
+well's bottom, the same return taken at the section $\psi = 0$ of the well (no level grid, no tolerances). A well that
+moves during the swing keeps $\sigma$ from coming back to its own state (189880 9J−4: the well moves 55–70° during
+each event), while $\psi$ makes a full revolution. The phase return stays for co-orbital, three-body and member rows,
+and wherever the well cannot be read.
+
 ![Turning points, a closed and an open cycle, and a cycle closed by its phase return](../img/physics/turning_points.png)
 
 ## Runs and episodes
@@ -306,20 +313,42 @@ are read in that moving well, `residence.py` (rule `well_residence`, `MMR_WELL_R
   outer top of a double well (435092 1M−2: the inner top a swing passes is no barrier).
 - **Residences**: the stretches between crossings of $\sigma_f$ through $b(t) + 2\pi m$. A crossing where the well is
   not valid (no minimum, the quadrature not converged, a close approach) proves no escape: it is merged.
-- **Cycles of $\psi = \sigma_f - c(t)$**: three turning points of $\psi$ itself inside one residence that close. A
-  cycle **holds** when the frozen well's loop through its turning points gives its period within
-  `SEPARATRIX_PERIOD_TOL` and its $a$ swing within $\sqrt{x}$ (`MMR_STRENGTH_CHECK_RATIO`), the well changes slowly over
+- **Cycles of $\psi = \sigma_f - c(t)$ are revolutions about the well's bottom** (round 9 step 4a, 2026-12-01):
+  four consecutive quarter-turns inside one residence, alternating a crossing of the bottom $\psi = 0$ (read inside
+  the residence's cell, so a change of cell is no crossing) and a turning point of $\psi$ itself on the side the
+  crossing went to. **Type A** runs from a turning point to the second next (three turning points on alternating
+  sides: each half-swing goes through the bottom; this replaced the closure ratio of $\psi$, whose centre is known);
+  **type B** from a crossing to the second next in the same direction (two turning points: the phase return at the
+  section $\psi = 0$; 189880 9J−4's two events, each between two barrier crossings). Every window of five events is a
+  witness, overlapping witnesses count once, between turning points as every episode counts: a block of witnesses
+  that share events gives $(n_{TP} - 1)/2$ and at least 1 (three alternating turning points with the type-B
+  revolutions on either side: 1; a lone type B: 1, as a 2-TP cycle closed by its return). A revolution is read only where every node of
+  the well over it is valid. The frozen well's time is taken **leg by leg**: each quarter-turn is the leg between the
+  bottom and its own turning point, at that turning point's energy in the well's real profile,
+  $$
+  q(\psi_k) = \int_{\text{bottom}}^{\psi_k}\frac{d\psi}{\sqrt{2\,(V(\psi_k) - V(\psi))}},\qquad
+  T_A = q_0 + 2q_1 + q_2,\quad T_B = 2q_0 + 2q_1 ,
+  $$
+  and the predicted $a$ swing is $2\langle\dot\psi_\text{bottom}\rangle/|c|$ over the four legs (466855 11J−5: turning
+  points −145°, +147°, −165°; the loop through the first two alone, the reading before, was 8 % short). A revolution
+  **holds** when that time is its period within `SEPARATRIX_PERIOD_TOL` and its $a$ swing within $\sqrt{x}$
+  (`MMR_STRENGTH_CHECK_RATIO`), the well changes slowly over
   it ($\varepsilon_c = |\ddot c|/\omega_0^2$ and $\varepsilon_w = |\dot\omega_0|/\omega_0^2$ at most
   `MMR_WELL_ADIABATIC_EPS` = 0.1, a convention) and the two strongest planar members overlap,
   $S = (w_p + w_q)/|a_p - a_q| \ge$ `MMR_WELL_MEMBER_OVERLAP_MIN` = 1 (Morbidelli 2002, ch. 9: below it one member's
   island stands alone). A period or $a$ swing off by more than $\sqrt{x}$ is **contradicted**; a cycle the model cannot
   test (not adiabatic, members resolved, not measured) is **weak** when its half-amplitude reaches
-  `MMR_A_RESPONSE_MIN_AMP_DEG` (below it $\sin\psi \approx \psi$ and the $a$ swing tells nothing).
+  `MMR_A_RESPONSE_MIN_AMP_DEG` (below it $\sin\psi \approx \psi$ and the $a$ swing tells nothing). These physical
+  tests are the validity of the computed track over one revolution; the statistical test of a fitted track
+  (`well_track_valid`: cycle centres following c(t) better than a fixed centre and the reversed track) needs two
+  centres and cannot pass on one cycle, so P3 never reads it.
 - **Episodes, lift and reject only, on the catalogue row's main pass only** (Codex: the fixed-frame reading stays where
   it has an episode; a first version that replaced the runs of $\sigma$ moved some 70 benchmark checks of stationary
   records; the moving well is the composite of every member, so a member's row does not read it; the centre-scale pass
   G2c and the inner passes read $\sigma$ alone). A **lift**: a span of holding cycles inside a residence, out to the
-  residence's crossings unless an untested or a contradicted cycle lies between (neither is bridged), becomes an
+  residence's crossings unless an untested or a contradicted cycle lies between (neither is bridged) or it holds less
+  than two revolutions (a lone revolution is its own span: nothing shows the stretches up to the crossings belong to
+  a libration), becomes an
   episode in its pieces outside every accepted run of $\sigma$ that hold a cycle of their own and inside which
   $\sigma$ itself turns at least `MMR_WELL_LIFT_SIGMA_TURNS` = 2 times (a loop of $\psi$ over a monotonic $\sigma$ is
   a drift or a circulation read in a moving frame: 511724 8J−3 17–22 kyr), and only when it is a libration about
@@ -329,8 +358,15 @@ are read in that moving well, `residence.py` (rule `well_residence`, `MMR_WELL_R
   well's and a catalogue angle circulating past a standing well held most of their cycles; column
   `res_centre_moved`). In a residence never left (the outer barrier not crossed over the whole record) a centre that
   turns back at least once also passes: it is modulated, not drifting, and a slow modulation shows few returns in a
-  record (435092 1M−2: the centre swings about ±75° at the ~36-kyr e-cycle, two returns in 50 kyr). Lifted: 332543, 106765, 150539's 0.4–14.4 kyr beside its $\sigma$ episode; its turning points are those of $\sigma$ when they reach its ends, else those of
-  $\psi$; the level counts the holding cycles of $\psi$. The energy test (R0) does not read a lifted episode's cycles:
+  record (435092 1M−2: the centre swings about ±75° at the ~36-kyr e-cycle, two returns in 50 kyr). One revolution
+  has one band, so the centre test passes it by construction: its definition (every half-swing through the bottom)
+  is the test. Lifted: 332543, 106765, 150539's 0.4–14.4 kyr beside its $\sigma$ episode, 189880 9J−4's two single
+  revolutions; its turning points are those of $\sigma$ when they reach its ends, else those of
+  $\psi$ (a lone type-B revolution: two, its period crossing to crossing); the level counts the holding revolutions of
+  $\psi$. F's snapshot test reads an episode accepted in $\psi$ (a lift or a moving-centre run) in that frame: the
+  half-cycle of $\psi$ itself nearest the snapshot, shifted by $c(t)$, the descent to the occupied minimum started at
+  $c(t)$ (46598 10J−3: the well moves 174–233° per return, $\sigma$'s half-cycles miss its minimum while $\psi$ swings
+  through it). The energy test (R0) does not read a lifted episode's cycles:
   a lift cannot lower the level of a row $\sigma$'s own episode decides (279600 7J−3). A lift never replaces a $\sigma$ episode or a G2c reading:
   when every librating episode of the main pass is a lift, the centre-scale pass still runs on $\sigma$ (182223
   7N−19 keeps its 25.8–64 kyr). A **rejection** (`barrier_crossed`): an accepted run of $\sigma$ that no holding span

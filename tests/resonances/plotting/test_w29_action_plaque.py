@@ -29,7 +29,7 @@ def test_the_long_period_figure_draws_the_action_in_its_plaque():
     analysis = replace(analysis, verdict=replace(analysis.verdict, action=Action.EXTEND, extend_to_years=2.0e5))
     fig = sp.draw_long_period_combined(analysis)
     try:
-        texts = {t.get_text(): t for t in fig.texts if t.get_gid() == 'verdict_column'}
+        texts = {t.get_text().replace('\u00a0', ' '): t for t in fig.texts if t.get_gid() == 'verdict_column'}  # '200 kyr' glued
         column = fig.text_stats['column']
         assert column.header.chip.kind == 'extend' and column.header.chip.text == 'extend to 200 kyr'
         assert vc.problems(column) == []  # the action once: the chip, never repeated in the text

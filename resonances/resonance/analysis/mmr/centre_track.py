@@ -50,7 +50,7 @@ from resonances.resonance.analysis.mmr import multiplet
 from resonances.resonance.analysis.mmr import strength as strength_module
 from resonances.resonance.analysis.mmr.context import gm_primary as context_gm
 from resonances.resonance.analysis.mmr.models import Context, MMRSeries, ResonanceKind
-from resonances.resonance.analysis.residence import LoopTheory, RecordWell
+from resonances.resonance.analysis.residence import RecordWell, WellLegs
 from resonances.resonance.analysis.settings import AnalysisSettings
 
 NAN = float('nan')
@@ -266,36 +266,36 @@ class WellAlongRecord:
         omega = np.asarray(omegas, dtype=float)
         return RecordWell(times_a, centres_a, barriers_a, omega, np.asarray(valid, dtype=bool), np.asarray(minima, dtype=int))
 
-    def loop(self, t0_yr: float, t1_yr: float, starts_rad):
-        """`residence.LoopTheory` of a cycle over [t0, t1]: at its middle time the orbits through `starts_rad` (at rest,
-        psi's turning points moved onto the well) in V = scale <D> (`averaged_potential.orbit_in_profile` on the tiled
-        coarse profile, its twin from L / 2 within mmr_strength_quadrature_tol), the period their mean and the largest
-        |sigma_dot| on the loop sqrt(2 (E - min V)) between its turning points (the profile of the node nearest the middle:
-        nodes are at most one element window apart); nan where not measured or within
-        mmr_strength_min_distance_hill Hill radii. The overlap S of the two strongest planar members (`member_overlap`)."""
+    def legs(self, t0_yr: float, t1_yr: float, starts_rad):
+        """`residence.WellLegs` of a revolution over [t0, t1]: at its middle time, for each of `starts_rad` (a turning
+        point of psi moved onto the well, at rest) the period of its loop, the leg from it down to the loop's bottom
+        and the speed |sigma_dot| there, in V = scale <D> (`averaged_potential.leg_in_profile` on the tiled coarse
+        profile of the node nearest the middle: nodes are at most one element window apart), the loop's period from
+        L / 2 within mmr_strength_quadrature_tol; every start nan when one is not measured or within
+        mmr_strength_min_distance_hill Hill radii. The overlap S of the two strongest planar members
+        (`member_overlap`)."""
+        count = len(starts_rad)
         if not self.available:
-            return LoopTheory()
+            return WellLegs.blank(count)
         middle = (float(t0_yr) + float(t1_yr)) / 2
         node = float(self.nodes[int(np.argmin(np.abs(self.nodes - middle)))])  # the node nearest the middle (its profile)
         sigma, full, half, closest = self.profile(node)
         overlap = self.member_overlap(t0_yr, t1_yr)
         if not (np.all(np.isfinite(full)) and np.all(np.isfinite(half))) or closest < self.settings.mmr_strength_min_distance_hill:
-            return LoopTheory(overlap=overlap)
+            return WellLegs.blank(count, overlap)
         grid = np.concatenate([sigma - TWO_PI, sigma, sigma + TWO_PI])
         values, twins = np.tile(full, 3), np.tile(half, 3)
-        periods, rates = [], []
+        loops, legs, rates = [], [], []
         for start in starts_rad:
             inside = float(sigma[0] + np.mod(float(start) - sigma[0], TWO_PI))
-            period, lower, upper = averaging.orbit_in_profile(grid, values, inside)
+            period, leg, rate = averaging.leg_in_profile(grid, values, inside)
             twin, _, _ = averaging.orbit_in_profile(grid, twins, inside)
             if not (np.isfinite(period) and np.isfinite(twin) and abs(period - twin) <= self.rule.tolerance * period):
-                return LoopTheory(overlap=overlap)
-            fine = np.linspace(lower, upper, 64)
-            energy = float(np.interp(inside, grid, values))
-            bottom = float(np.min(np.interp(fine, grid, values)))
-            periods.append(period)
-            rates.append(float(np.sqrt(max(2 * (energy - bottom), 0.0))))
-        return LoopTheory(float(np.mean(periods)), float(np.max(rates)), overlap)
+                return WellLegs.blank(count, overlap)
+            loops.append(period)
+            legs.append(leg)
+            rates.append(rate)
+        return WellLegs(tuple(loops), tuple(legs), tuple(rates), overlap)
 
     def member_overlap(self, t0_yr: float, t1_yr: float) -> float:
         """S = (w_p + w_q) / (|j_p - j_q| x delta a) of the two strongest planar members of the multiplet over [t0, t1]

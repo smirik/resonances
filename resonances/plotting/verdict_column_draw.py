@@ -487,13 +487,16 @@ def _header(m: Measure, column: vc.Column, width: float) -> List[Unit]:
     used = x + 0.06 + m.width(h.level_word, level_font)
     edge, fill, ink = CHIP_COLOURS.get(h.chip.kind, CHIP_COLOURS[vc.CHIP_NONE])
     chip_font = Font(SANS, 'bold', CHIP_PT, ink)
-    chip_runs = runs(h.chip.text, chip_font, h.status)
+    chip_runs = runs(re.sub(r'(\d) ', r'\1' + NBSP, h.chip.text), chip_font, h.status)  # '100 kyr' never breaks
     chip_pad = 0.09
-    lines = wrap(m, chip_runs, width - 2 * chip_pad)
+    beside = width - used - 0.25  # the room right of the level word
+    lines = wrap(m, chip_runs, beside - 2 * chip_pad)
+    if len(lines) > 2 or max(line.width for line in lines) + 2 * chip_pad > beside:
+        lines = wrap(m, chip_runs, width - 2 * chip_pad)
     chip_w = max(line.width for line in lines) + 2 * chip_pad
     chip_h = len(lines) * LEADING * CHIP_PT / 72 + 0.07
     top = mid - chip_h / 2
-    if used + 0.25 + chip_w > width:  # no room beside the level: the chip goes under the plaque, right-aligned
+    if chip_w > beside:  # no room beside the level, even on two lines: the chip goes under the plaque, right-aligned
         top = height + 0.06
     c.items.append(Box(width - chip_w, top, chip_w, chip_h, fill=fill, edge=edge, lw=1.2, radius=0.05))
     c.y = top + 0.035

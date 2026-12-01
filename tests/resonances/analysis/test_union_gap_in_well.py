@@ -107,7 +107,9 @@ def test_the_union_joins_through_the_gap_only_with_the_rule_on():
 def test_315180_is_one_libration_over_the_record():
     """315180 11J-5 over 50 kyr (Jacobi record; the author 2026-11-27: one libration, resonant): sigma never crosses the
     outer barrier of the moving well (one residence over the window); the gap 6.05-10.09 kyr goes round in sigma (422
-    deg), not in psi (256 deg), so the five episodes are one union: resonant/libration."""
+    deg), not in psi (256 deg), so the five episodes are one union: resonant/libration. The gap is read in the well
+    (`union_gap_in_well`) or, since round 9 step 4a, covered by a lifted revolution of psi (the author 2026-12-01:
+    either reading keeps the one libration)."""
     from resonances.resonance.analysis.mmr import io
     from resonances.resonance.analysis.mmr.analyse import analyse_mmr
 
@@ -115,7 +117,13 @@ def test_315180_is_one_libration_over_the_record():
     v = analysis.verdict
     assert (str(v.status), str(v.angle_status)) == ('resonant', 'libration')
     assert analysis.geometry.well_residences.never_crossed
-    assert g.rules.Rule.UNION_GAP_IN_WELL in analysis.geometry.rules_fired
+    lo, hi = 6.05e3, 10.09e3
+    lifted = [
+        e
+        for e in analysis.geometry.episodes
+        if e.well_residence is not None and float(e.tp_times_yr[0]) < hi and float(e.tp_times_yr[-1]) > lo
+    ]
+    assert g.rules.Rule.UNION_GAP_IN_WELL in analysis.geometry.rules_fired or lifted
 
 
 def test_a_well_that_does_not_follow_the_centre_keeps_the_gap_open():

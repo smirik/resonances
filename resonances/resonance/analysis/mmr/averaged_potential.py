@@ -376,6 +376,33 @@ def orbit_in_profile(sigma: np.ndarray, values: np.ndarray, start_rad: float, ki
     return float(2 * np.sum(GAUSS_WEIGHTS * half * np.cos(theta) / np.sqrt(speed_sq))), lower, upper
 
 
+def leg_in_profile(sigma: np.ndarray, values: np.ndarray, start_rad: float) -> Tuple[float, float, float]:
+    """(period of the loop [yr], time of the leg [yr], |sigma_dot| at its end [rad/yr]) of the orbit started at rest
+    at `start_rad` (`orbit_in_profile`): the leg runs from the start down to the bottom of its loop (the lowest minimum
+    of V between the loop's turning points), one quarter-turn of the motion about the bottom, timed at the start's own
+    energy in the real (possibly asymmetric) profile: t = int dsigma / sqrt(2 (E - V)) with
+    sigma = start + (bottom - start)(1 - cos phi), phi in [0, pi/2] (no end singularity at the start). In a symmetric
+    well a leg is a quarter of the period; the bottom speed is sqrt(2 (E - V_min)). The period as `orbit_in_profile`
+    gives it (inf at the separatrix), the leg and the speed nan wherever the loop is not measured."""
+    period, lower, upper = orbit_in_profile(sigma, values, start_rad)
+    if not (np.isfinite(period) and np.isfinite(lower) and np.isfinite(upper)):
+        return period, NAN, NAN
+    spline = CubicSpline(np.asarray(sigma, dtype=float), np.asarray(values, dtype=float))
+    critical = np.asarray(spline.derivative().roots(extrapolate=False), dtype=float)
+    inside = critical[(critical > lower) & (critical < upper)]
+    inside = inside[np.asarray(spline(inside, 2), dtype=float) > 0] if len(inside) else inside
+    if not len(inside):
+        return period, NAN, NAN
+    bottom = float(inside[np.argmin(spline(inside))])
+    energy = float(spline(start_rad))
+    phi = (GAUSS_THETA + np.pi / 2) / 2  # Gauss nodes on (0, pi/2), weights halved
+    speed_sq = 2 * (energy - spline(start_rad + (bottom - start_rad) * (1 - np.cos(phi))))
+    if not np.all(speed_sq > 0):
+        return period, NAN, NAN
+    leg = float(np.sum(GAUSS_WEIGHTS / 2 * abs(bottom - start_rad) * np.sin(phi) / np.sqrt(speed_sq)))
+    return period, leg, float(np.sqrt(2 * (energy - float(spline(bottom)))))
+
+
 def _near_turning_point(
     spline: CubicSpline, sigma: np.ndarray, roots: np.ndarray, slopes: np.ndarray, start_rad: float, direction: float, energy: float
 ) -> float:

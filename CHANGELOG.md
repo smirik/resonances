@@ -48,6 +48,19 @@ All notable changes to `resonances` are listed here. The format follows
 
 ### Changed
 
+- MMR, round 9 of the FAIR borderline study:
+  - P3 reads a cycle as one revolution of psi = sigma_f - c(t) about the moving well's bottom: type A from a turning
+    point (three TPs), type B from a bottom crossing (two TPs between crossings), the frozen well's time taken leg by
+    leg (`WellLegs`); on a 2-TP run over which the well is valid and adiabatic the phase return of sigma gives way to
+    the type-B revolution; F reads an episode accepted in psi in the well's frame. Column `res_n_rev_b`.
+  - A transient row's N and core are those of its best episode (most cycles), not of the last one before the final
+    circulation (`policy.best_episode`).
+  - The capping conventions read with the thin band (`Ledger.compare_setting_within_band`); the end-arc cap
+    `record_ends_unresolved` is read by the policy as a candidate span 'arc' and the extend clause A5.
+  - New columns `argument_status`, `argument_confidence`, `argument_reason`: the row's own angle; on a rule-C
+    catalogue row it is analysed again without the member scan. The figure's plaque shows that reading and a line
+    under it the multiplet's status and the best-librating argument.
+  - The figure's action chip stays beside the level on up to two lines (a number keeps its unit).
 - Benchmark tools read their inputs from `<benchmark data>/inputs/` (the NEA and co-orbital samples, the JPL
   comparison, the September atlas, the pairs' secular run v4), never from a local research folder. The maintainer's
   decision log, the verbatim quotes behind the episode cases, the paper plans and the free-text comments of the label

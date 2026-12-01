@@ -3,8 +3,9 @@ frame's mu in a <-> n).
 
 The model of the well is analytic here: a cosine pendulum psi_ddot = -w0^2 sin psi about a centre moving at a constant
 rate (`CosineWell`). Its loop period is the pendulum's 4 K(sin(A/2)) / w0 (complete elliptic integral of the first kind,
-`scipy.special.ellipk` with m = sin^2(A/2)) and the largest |sigma_dot| on a loop of half-amplitude A is
-2 w0 sin(A/2) (energy conservation); both are written out here, independently of `averaged_potential`."""
+`scipy.special.ellipk` with m = sin^2(A/2)), a leg from a turning point at A down to the bottom is a quarter of it,
+K(sin^2(A/2)) / w0 (the well is symmetric), and the largest |sigma_dot| on a loop of half-amplitude A is 2 w0 sin(A/2)
+(energy conservation); all are written out here, independently of `averaged_potential`."""
 
 import math
 from dataclasses import replace
@@ -42,10 +43,17 @@ class CosineWell:
         n = len(nodes)
         return res.RecordWell(nodes, centre, centre + math.pi, np.full(n, W0), np.ones(n, dtype=bool), np.ones(n, dtype=int))
 
-    def loop(self, t0, t1, starts):
+    def legs(self, t0, t1, starts):
         middle = (t0 + t1) / 2
-        amplitude = max(abs(float(s) - RATE * middle) for s in starts)
-        return res.LoopTheory(pendulum_period(amplitude), 2 * W0 * math.sin(amplitude / 2), self.overlap)
+        amplitudes = [abs(math.remainder(float(s) - RATE * middle, 2 * math.pi)) for s in starts]
+        return pendulum_legs(amplitudes, self.overlap)
+
+
+def pendulum_legs(amplitudes, overlap=math.nan):
+    """`residence.WellLegs` of the cosine pendulum: per turning point its loop, the leg to the bottom (a quarter of
+    the loop) and the bottom speed."""
+    loops = tuple(pendulum_period(a) for a in amplitudes)
+    return res.WellLegs(loops, tuple(p / 4 for p in loops), tuple(2 * W0 * math.sin(a / 2) for a in amplitudes), overlap)
 
 
 def libration(amplitude_deg: float, t_yr: np.ndarray):
@@ -107,19 +115,26 @@ def test_a_fast_wiggle_is_contradicted_and_a_resolved_multiplet_is_untested():
     assert not small.unresolved
 
 
-def cycle(t0, t1, failed):
-    return res.WellCycle(t0, t1, 1.0, t1 - t0, t1 - t0, 1.0, 1.0, 0.0, 0.0, math.nan, failed)
+def cycle(t0, t1, failed, first_event=None):
+    """A revolution over [t0, t1] (events from 4 t0 by default: revolutions that start a time unit apart share an event,
+    as consecutive type-A revolutions share a turning point)."""
+    first = 4 * int(t0) if first_event is None else first_event
+    return res.WellCycle(t0, t1, 1.0, t1 - t0, t1 - t0, 1.0, 1.0, 0.0, 0.0, math.nan, failed, first)
 
 
 def test_held_spans_are_not_bridged_across_an_untested_cycle():
     holds, weak, period = '', res.CYCLE_ADIABATIC, res.CYCLE_PERIOD
-    # holds - holds: one span out to the residence's bounds
+    # holds - holds (two revolutions sharing an event: 2 counted): one span out to the residence's bounds
     assert res.held_spans([cycle(1, 3, holds), cycle(2, 4, holds)], 0, 10) == ((0.0, 10.0),)
     # a cycle that only misses the period law does not cut (measured, not untested)
     assert res.held_spans([cycle(1, 3, holds), cycle(4, 6, period), cycle(7, 9, holds)], 0, 10) == ((0.0, 10.0),)
-    # weak between two holding stretches: two spans, each to its own side's bound, cut at the holding cycles
+    # weak between two holding revolutions: two spans, each cut at the weak cycle; each is a lone revolution, so it
+    # is its own span, not stretched to the residence's bound (round 9 step 4a)
     spans = res.held_spans([cycle(1, 3, holds), cycle(4, 6, weak), cycle(7, 9, holds)], 0, 10)
-    assert spans == ((0.0, 3.0), (7.0, 10.0))
+    assert spans == ((1.0, 3.0), (7.0, 9.0))
+    # two holding revolutions on each side reach their side's bound
+    two = [cycle(1, 2, holds), cycle(2, 3, holds), cycle(4, 6, weak), cycle(7, 8, holds), cycle(8, 9, holds)]
+    assert res.held_spans(two, 0, 10) == ((0.0, 3.0), (7.0, 10.0))
     assert res.held_spans([cycle(1, 3, weak)], 0, 10) == ()
 
 
@@ -131,13 +146,13 @@ def test_certified_cycles_count_the_holding_loops_of_psi():
         False,
         np.arange(1.0, 9.0),
         np.zeros(8),
-        (replace(cycle(1, 3, ''), first_tp=0), replace(cycle(2, 4, ''), first_tp=1), replace(cycle(6, 8, ''), first_tp=5)),
+        (cycle(1, 3, '', 0), cycle(2, 4, '', 2), cycle(6, 8, '', 10)),
     )
     sigma, a = libration(90.0, T)
     found = measured(sigma, a)
     episode = res.residence_episode(found.residences[0], WINDOW, found.track, T, sigma, 0, WINDOW, WINDOW, 0.1, S)
     episode = replace(episode, well_residence=residence, well_span=(0.0, 10.0))
-    # TPs 0-3 (two overlapping cycles: 1.5 cycles) and TPs 5-7 (one cycle)
+    # events 0-6 (two witnesses half a revolution apart: 1.5 revolutions) and events 10-14 (one revolution)
     assert res.certified_cycles(episode) == pytest.approx(2.5)
 
 
@@ -278,14 +293,27 @@ def test_a_passage_over_the_barrier_and_back_keeps_the_run():
     assert out[0].accepted and found.rejected == 0
 
 
+def test_overlapping_revolutions_count_once_between_turning_points():
+    # X T X T X T X: the type-A revolution (events 1-5) and the type-B ones on either side (0-4, 2-6) are one cycle,
+    # (3 TPs - 1) / 2, as a sigma episode of three turning points; a lone type B (two TPs) counts 1, as a 2-TP cycle
+    # closed by its return; T X T X T X T X T (five turning points) counts 2
+    b = res.KIND_B
+    flanked = [replace(cycle(0, 1, '', 0), kind=b), cycle(0, 1, '', 1), replace(cycle(0, 1, '', 2), kind=b)]
+    assert res.counted_revolutions(flanked) == pytest.approx(1.0)
+    assert res.counted_revolutions([replace(cycle(0, 1, '', 0), kind=b)]) == pytest.approx(1.0)
+    assert res.counted_revolutions([replace(cycle(0, 1, '', k), kind=res.KIND_A if k % 2 == 0 else b) for k in range(5)]) == pytest.approx(
+        2.0
+    )
+
+
 def test_certified_cycles_do_not_join_blocks_that_only_touch():
     sigma, a = libration(90.0, T)
     found = measured(sigma, a)
     episode = res.residence_episode(found.residences[0], WINDOW, found.track, T, sigma, 0, WINDOW, WINDOW, 0.1, S)
-    cycles = (replace(cycle(1, 3, ''), first_tp=0), replace(cycle(4, 6, ''), first_tp=3))  # TPs 0-2 and 3-5
+    cycles = (cycle(1, 3, '', 0), cycle(4, 6, '', 5))  # events 0-4 and 5-9
     residence = res.WellResidence(0.0, 10.0, False, False, np.arange(1.0, 9.0), np.zeros(8), cycles)
     episode = replace(episode, well_residence=residence, well_span=(0.0, 10.0))
-    assert res.certified_cycles(episode) == pytest.approx(2.0)  # two loops, the half-swing 2-3 is no cycle
+    assert res.certified_cycles(episode) == pytest.approx(2.0)  # two revolutions, the quarter-turn 4-5 is no cycle
 
 
 # --- round 3b: P3 never degrades a sigma episode -------------------------------------------------------------------
@@ -363,9 +391,9 @@ class ShapeOnlyWell(CosineWell):
     cycle's centre lies: every pendulum cycle holds (period law and a swing), so the cycle tests alone cannot tell where
     the centre is (the synthetic w18 record held 36 of 46 cycles with its centre running against the well)."""
 
-    def loop(self, t0, t1, starts):
-        amplitude = abs(float(starts[0]) - float(starts[1])) / 2
-        return res.LoopTheory(pendulum_period(amplitude), 2 * W0 * math.sin(amplitude / 2), self.overlap)
+    def legs(self, t0, t1, starts):
+        amplitude = (max(float(s) for s in starts) - min(float(s) for s in starts)) / 2
+        return pendulum_legs([amplitude] * len(starts), self.overlap)
 
 
 def drifting_libration(t_yr, offset_rad):
@@ -414,7 +442,7 @@ def test_a_residence_whose_centre_runs_against_the_well_is_not_lifted():
 def test_a_contradicted_cycle_cuts_the_span_but_not_the_run_of_psi():
     holds, contradicted = '', res.CYCLE_CONTRADICTED
     cycles = [cycle(1, 3, holds), cycle(4, 6, contradicted), cycle(7, 9, holds)]
-    assert res.held_spans(cycles, 0, 10) == ((0.0, 3.0), (7.0, 10.0))
+    assert res.held_spans(cycles, 0, 10) == ((1.0, 3.0), (7.0, 9.0))  # lone revolutions: their own spans
     # the run of psi whose centre `psi_centre_holds` reads is cut by untested cycles only
     assert res.held_spans(cycles, 0, 10, res.UNTESTED) == ((0.0, 10.0),)
 
@@ -448,3 +476,307 @@ def test_a_returning_centre_in_a_well_never_left_is_lifted():
     assert centres.max() - centres[0] > math.radians(100.0) and centres.max() - centres[-1] > math.radians(100.0)
     assert found.lifted == 1 and found.centre_moved == 0
     assert any(episode.accepted and episode.frame == 'psi' for episode in out)
+
+
+# --- round 9 step 4a: revolutions about the moving well's bottom (types A and B), legs, the phase return, F in psi ---
+
+
+def quarter_time(amplitude_rad: float) -> float:
+    """The cosine pendulum's time from a turning point at A down to the bottom: K(sin^2(A/2)) / w0, a quarter of
+    `pendulum_period` (the well is symmetric)."""
+    return ellipk(math.sin(amplitude_rad / 2) ** 2) / W0
+
+
+def test_a_leg_of_the_profile_is_the_time_from_the_turning_point_down_to_the_bottom():
+    from scipy.integrate import solve_ivp
+    from scipy.optimize import minimize_scalar
+
+    from resonances.resonance.analysis.mmr.averaged_potential import leg_in_profile
+
+    # the cosine pendulum: a leg is K(sin^2(A/2)) / w0, the bottom speed 2 w0 sin(A/2) (energy conservation)
+    grid = np.linspace(-3 * math.pi, 3 * math.pi, 769)
+    for amplitude in (math.radians(60.0), math.radians(150.0)):
+        period, leg, rate = leg_in_profile(grid, W0**2 * (1 - np.cos(grid)), amplitude)
+        assert period == pytest.approx(pendulum_period(amplitude), rel=1e-5)
+        assert leg == pytest.approx(quarter_time(amplitude), rel=1e-5) and rate == pytest.approx(2 * W0 * math.sin(amplitude / 2), rel=1e-5)
+
+    # an asymmetric well V = w0^2 (1 - cos x + 0.3 sin 2x): the leg from each side, against an integration of
+    # x'' = -V'(x) from rest to the bottom (solve_ivp, an event at the minimum)
+    def potential(x):
+        return W0**2 * (1 - np.cos(x) + 0.3 * np.sin(2 * x))
+
+    bottom = minimize_scalar(potential, bounds=(-1.5, 1.5), method='bounded', options={'xatol': 1e-12}).x
+    for start in (bottom + 1.2, bottom - 1.0):
+        _, leg, rate = leg_in_profile(grid, potential(grid), start)
+
+        def force(_, y):
+            return [y[1], -(W0**2) * (math.sin(y[0]) + 0.6 * math.cos(2 * y[0]))]
+
+        def at_bottom(_, y):
+            return y[0] - bottom
+
+        at_bottom.terminal = True
+        flight = solve_ivp(force, (0, 1e5), [start, 0.0], events=at_bottom, rtol=1e-11, atol=1e-13)
+        assert leg == pytest.approx(float(flight.t_events[0][0]), rel=1e-4)
+        assert rate == pytest.approx(abs(float(flight.y_events[0][0][1])), rel=1e-4)
+    # the two legs at one energy make half its loop
+    period, upper_leg, _ = leg_in_profile(grid, potential(grid), bottom + 1.2)
+    _, lower, _ = averaging_orbit(grid, potential(grid), bottom + 1.2)
+    _, lower_leg, _ = leg_in_profile(grid, potential(grid), lower)
+    assert upper_leg + lower_leg == pytest.approx(period / 2, rel=1e-4)
+
+
+def averaging_orbit(grid, values, start):
+    from resonances.resonance.analysis.mmr.averaged_potential import orbit_in_profile
+
+    return orbit_in_profile(grid, values, start)
+
+
+def one_revolution(t_yr, amplitude_deg, t1, centre=None):
+    """A circulation of psi upwards that enters the well over its barrier, makes ONE revolution about the bottom (a
+    pendulum-period sine from the bottom crossing at t1 to the next upward one) and leaves over the barrier on the
+    other side: two turning points of psi, bracketed by three crossings of the bottom (type B, 189880 9J-4's events);
+    sigma = c(t) + psi with the well's track `centre` (CosineWell's by default), a from the identity a - a* =
+    psi_dot / c."""
+    amplitude = math.radians(amplitude_deg)
+    period = pendulum_period(amplitude)
+    rate = amplitude * 2 * math.pi / period  # the sine's rate at its crossings: the circulation joins it smoothly
+    psi = np.where(
+        t_yr < t1,
+        rate * (t_yr - t1),
+        np.where(t_yr > t1 + period, rate * (t_yr - t1 - period), amplitude * np.sin(2 * math.pi * (t_yr - t1) / period)),
+    )
+    sigma = (RATE * t_yr if centre is None else centre(t_yr)) + psi
+    return sigma, np.gradient(psi, t_yr) / C_IDENTITY, period
+
+
+def test_one_revolution_between_two_barrier_crossings_is_a_type_b_cycle_and_is_lifted_alone():
+    from resonances.resonance.analysis import geometry as g
+
+    t1 = 8000.0
+    sigma, a, period = one_revolution(T, 120.0, t1)
+    found = measured(sigma, a)
+    (residence,) = [r for r in found.residences if r.cycles]
+    assert residence.start_crossed and residence.end_crossed
+    # the events: bottom up, turn above, bottom down, turn below, bottom up
+    assert [(e.turn, e.side) for e in residence.events] == [(False, 1), (True, 1), (False, -1), (True, -1), (False, 1)]
+    (cycle,) = residence.cycles
+    assert cycle.kind == res.KIND_B and cycle.holds
+    assert (cycle.t0_yr, cycle.t1_yr) == (pytest.approx(t1, abs=6.0), pytest.approx(t1 + period, abs=6.0))
+    # the frozen well's time: four legs of a 120-deg pendulum, each K(sin^2 60 deg) / w0
+    assert cycle.theory_period_yr == pytest.approx(4 * quarter_time(math.radians(120.0)), rel=1e-4)  # TPs on a 5-yr grid
+    assert cycle.period_ratio == pytest.approx(1.0, abs=0.01)
+    # the a swing: a sine's 2 A (2 pi / P) / |c| against the pendulum's 2 x 2 w0 sin(A / 2) / |c|
+    expected = (math.radians(120.0) * 2 * math.pi / period) / (2 * W0 * math.sin(math.radians(60.0)))
+    assert cycle.a_ratio == pytest.approx(expected, rel=0.02)
+    assert found.to_columns()['res_n_rev_b'] == 1
+    # a lone revolution is its own span, not stretched to the barrier crossings
+    assert residence.spans == ((cycle.t0_yr, cycle.t1_yr),)
+    tp = g.find_turning_points(T, sigma, math.radians(5.0), WINDOW)
+    runs = res.apply(found, [], T, sigma, WINDOW, WINDOW, math.radians(5.0), S, 0, tp)
+    (episode,) = runs
+    assert episode.accepted and episode.frame == g.FRAME_PSI and episode.n_tp == 2
+    assert episode.period_med_yr == pytest.approx(period, abs=12.0)  # crossing to crossing, not nan
+    assert res.certified_cycles(episode) == pytest.approx(1.0)
+
+
+def leg_wise_libration(amplitudes_deg, t_yr):
+    """psi from a turning point at -A0 through the bottom to +A1, back through the bottom to -A2 (each quarter-turn a
+    quarter sine lasting the pendulum's leg of its own turning point), starting and ending a quarter-leg off the turns
+    without reaching the bottom: three turning points, two crossings, one type-A revolution of period
+    q(A0) + 2 q(A1) + q(A2)."""
+    a0, a1, a2 = (math.radians(x) for x in amplitudes_deg)
+    q0, q1, q2 = quarter_time(a0), quarter_time(a1), quarter_time(a2)
+    start = 0.5 * q0
+    marks = np.cumsum([start, q0, q1, q1, q2])  # TP0, bottom, TP1, bottom, TP2
+    s = t_yr
+    psi = np.select(
+        [s < marks[0], s < marks[1], s < marks[2], s < marks[3], s < marks[4]],
+        [
+            -a0 * np.cos(np.pi / 2 * (marks[0] - s) / q0),
+            -a0 * np.cos(np.pi / 2 * (s - marks[0]) / q0),
+            a1 * np.sin(np.pi / 2 * (s - marks[1]) / q1),
+            a1 * np.cos(np.pi / 2 * (s - marks[2]) / q1),
+            -a2 * np.sin(np.pi / 2 * (s - marks[3]) / q2),
+        ],
+        -a2 * np.cos(np.pi / 2 * (s - marks[4]) / q2),
+    )
+    return psi, marks, (q0, q1, q2)
+
+
+def test_a_type_a_revolution_is_timed_leg_by_leg():
+    amplitudes = (145.0, 147.0, 165.0)  # 466855 11J-5's turning points of psi, -145, +147, -165 deg
+    psi, marks, (q0, q1, q2) = leg_wise_libration(amplitudes, T)
+    keep = T < marks[4] + 0.5 * q2  # the record ends on the way back from the last turn, before the bottom
+    t, psi = T[keep], psi[keep]
+    sigma = RATE * t + psi
+    window = (0.0, float(t[-1]))
+    found = res.measure(CosineWell(t), t, sigma, np.gradient(psi, t) / C_IDENTITY, C_IDENTITY, math.radians(5.0), window, S)
+    (residence,) = found.residences
+    assert [(e.turn, e.side) for e in residence.events] == [(True, -1), (False, 1), (True, 1), (False, -1), (True, -1)]
+    (cycle,) = residence.cycles
+    assert cycle.kind == res.KIND_A and cycle.holds
+    # weights 1:2:1 on the three turning points' legs, independently from K(sin^2(A/2)) / w0
+    assert cycle.theory_period_yr == pytest.approx(q0 + 2 * q1 + q2, rel=1e-4)
+    assert cycle.period_ratio == pytest.approx(1.0, abs=0.01)
+    # the loop through the first two turning points alone (P3 before 4a) would be 2 q0 + 2 q1: 7.6 % short
+    assert (q0 + 2 * q1 + q2) / (2 * q0 + 2 * q1) > 1.07
+
+
+def test_a_slow_circulation_and_a_back_step_through_the_bottom_make_no_revolution_that_holds():
+    from resonances.resonance.analysis import geometry as g
+
+    # psi rotates downwards just above the separatrix (E = 2 w0^2 (1 + 1e-6)): at the top its speed falls to
+    # 2 w0 sqrt(1e-6) = 6.3e-6 rad/yr, below the well's own rate 1.7e-4 rad/yr, so sigma = c + psi turns back there
+    # (a slow circulation near a*) while psi never does: turning points of sigma without turning points of psi
+    grid = np.linspace(0.0, -6 * math.pi, 300001)
+    speed = np.sqrt(2 * (2 * W0**2 * (1 + 1e-6) - W0**2 * (1 - np.cos(grid))))
+    times = np.concatenate([[0.0], np.cumsum(np.diff(-grid) / ((speed[1:] + speed[:-1]) / 2))])
+    t = np.arange(0.0, float(times[-1]), 5.0)
+    psi = np.interp(t, times, grid)
+    sigma = RATE * t + psi
+    window = (0.0, float(t[-1]))
+    found = res.measure(CosineWell(t), t, sigma, np.gradient(psi, t) / C_IDENTITY, C_IDENTITY, math.radians(5.0), window, S)
+    tp = g.find_turning_points(t, sigma, math.radians(1.0), window)
+    assert len(tp) >= 2 and len(found.crossings_yr) >= 2  # sigma turns, psi crosses the barrier every rotation
+    assert not any(r.cycles for r in found.residences) and not found.held
+    assert res.apply(found, [], t, sigma, window, window, math.radians(5.0), S, 0, tp) == []
+    # a circulation upwards (a turn in 1.5 kyr) that steps back as it passes the bottom, psi = rate (t - t0) -
+    # 30 deg (tanh((t - t0) / 20 yr) / 2): it turns at about +7 and -7 deg, 44 yr apart, bracketed by three crossings
+    # of the bottom, a type-B window, but ~90 yr against the 2-kyr loop of a 7-deg swing in this well: contradicted,
+    # never a revolution that holds (1864 3E-5S-5's back-step of a circulation)
+    rate = 2 * math.pi / 1500.0
+    psi = rate * (T - 9000.0) - math.radians(30.0) * np.tanh((T - 9000.0) / 20.0) / 2
+    found = measured(RATE * T + psi, np.gradient(psi, T) / C_IDENTITY)
+    stepped = [c for r in found.residences for c in r.cycles]
+    assert stepped and all(c.kind == res.KIND_B for c in stepped)
+    assert not any(c.holds for c in stepped) and all(c.failed == res.CYCLE_CONTRADICTED for c in stepped)
+
+
+class StillCosineWell(CosineWell):
+    """A cosine well whose centre `centre(t)` and validity at the nodes are given."""
+
+    def __init__(self, t_yr, centre, valid=None):
+        super().__init__(t_yr)
+        self.centre = centre
+        self.valid = np.ones(len(self.nodes), dtype=bool) if valid is None else valid(self.nodes)
+
+    def record_track(self, t0, t1, t_yr, angle_f):
+        nodes = self.nodes
+        centre = self.centre(nodes)
+        n = len(nodes)
+        return res.RecordWell(nodes, centre, centre + math.pi, np.full(n, W0), self.valid.copy(), np.ones(n, dtype=int))
+
+    def legs(self, t0, t1, starts):
+        middle = (t0 + t1) / 2
+        amplitudes = [abs(math.remainder(float(s) - float(self.centre(np.array([middle]))[0]), 2 * math.pi)) for s in starts]
+        return pendulum_legs(amplitudes, self.overlap)
+
+
+def test_a_revolution_in_a_well_that_is_not_adiabatic_or_not_valid_is_not_read():
+    from resonances.resonance.analysis import geometry as g
+
+    t1 = 8000.0
+    # the centre accelerates: eps_c = K / w0^2 = 0.2 > MMR_WELL_ADIABATIC_EPS (0.1); sigma follows that well
+    k = 0.2 * W0**2
+
+    def accelerating(times):
+        return RATE * times + 0.5 * k * (times - t1) ** 2
+
+    sigma, a, _ = one_revolution(T, 120.0, t1, accelerating)
+    found = measured(sigma, a, StillCosineWell(T, accelerating))
+    (cycle,) = [c for r in found.residences for c in r.cycles]
+    assert cycle.kind == res.KIND_B and cycle.failed == res.CYCLE_ADIABATIC and cycle.eps_c == pytest.approx(0.2, rel=0.01)
+    tp = g.find_turning_points(T, sigma, math.radians(5.0), WINDOW)
+    assert res.apply(found, [], T, sigma, WINDOW, WINDOW, math.radians(5.0), S, 0, tp) == []
+    # the steady well, but one node inside the revolution invalid (no minimum there): the revolution is not measured
+    sigma, a, _ = one_revolution(T, 120.0, t1)
+    found = measured(sigma, a, StillCosineWell(T, lambda x: RATE * x, lambda nodes: np.abs(nodes - (t1 + 600.0)) > 70.0))
+    (cycle,) = [c for r in found.residences for c in r.cycles]
+    assert cycle.failed == res.CYCLE_NOT_MEASURED and not cycle.holds
+
+
+def test_a_two_tp_run_the_moving_well_reads_is_closed_by_its_revolution_not_by_the_phase_return():
+    from resonances.resonance.analysis.filtering import edge_window, lowpass
+    from resonances.resonance.analysis import geometry as g
+
+    # one revolution of a 120-deg pendulum in a cosine well that stands still (`one_revolution`), sigma filtered as
+    # the MMR geometry reads it, with the phase return on (`return_closure`)
+    still = StillCosineWell(T, lambda times: 0.0 * times)
+    sigma, a, period = one_revolution(T, 120.0, 8000.0, still.centre)
+    cutoff = 100.0
+
+    def angle(record_well):
+        sigma_f = lowpass(T, sigma, cutoff, 2)
+        return g.FilteredAngle(
+            t_yr=T,
+            angle_raw=sigma,
+            angle_f=sigma_f,
+            rate_f=np.gradient(sigma_f, T),
+            angle_f_half=lowpass(T, sigma, cutoff / 2, 2),
+            angle_f_double=lowpass(T, sigma, 2 * cutoff, 2),
+            slow_f=lowpass(T, a, cutoff, 2),
+            identity_coefficient=C_IDENTITY,
+            cutoff_yr=cutoff,
+            step_yr=5.0,
+            window=edge_window(T, cutoff),
+            return_closure=True,
+            record_well=record_well,
+        )
+
+    # without the moving well (a co-orbital, three-body or member row) sigma's own phase return closes the run
+    plain = g.measure_geometry(angle(None), math.radians(5.0), S)
+    (returned,) = [run for run in plain.runs if run.accepted]
+    assert returned.closed_by_return and returned.well_residence is None
+    # with it the run is the well's: no phase return; the type-B revolution is lifted in its place, one cycle
+    read = g.measure_geometry(angle(still), math.radians(5.0), S)
+    (episode,) = [run for run in read.runs if run.accepted]
+    assert not episode.closed_by_return and episode.well_residence is not None and episode.frame == g.FRAME_PSI
+    assert episode.period_med_yr == pytest.approx(period, rel=0.03)
+    assert res.certified_cycles(episode) == pytest.approx(1.0)
+    # in the moving cosine well (10 deg/kyr) sigma does not come back to its state (its rate at the down-crossing is
+    # not minus that at the up-crossing: 189880 9J-4), so its phase return closes nothing; the revolution still holds
+    sigma, a, period = one_revolution(T, 120.0, 8000.0)
+    plain = g.measure_geometry(angle(None), math.radians(5.0), S)
+    assert not any(run.accepted for run in plain.runs)
+    read = g.measure_geometry(angle(CosineWell(T)), math.radians(5.0), S)
+    (episode,) = [run for run in read.runs if run.accepted]
+    assert episode.well_residence is not None and res.certified_cycles(episode) == pytest.approx(1.0)
+
+
+def test_f_reads_the_swing_of_psi_about_the_well_for_an_episode_accepted_in_psi():
+    from resonances.resonance.analysis import geometry as g
+    from resonances.resonance.analysis.mmr import strength as st
+    from tests.resonances.analysis.builders import make_episode
+
+    # psi = 20 deg + 60 deg cos(2 pi t / 2 kyr) about a well whose centre runs at 0.9 of psi's top speed: sigma =
+    # c + psi turns (c_dot + psi_dot changes sign) only on short half-cycles about c + 20 deg, 26 deg wide: none holds
+    # the well's centre, while psi swings through it from -40 to +80 deg
+    t = np.arange(0.0, 12000.0, 2.0)
+    amplitude, omega, offset = math.radians(60.0), 2 * math.pi / 2000.0, math.radians(20.0)
+    c_rate = 0.9 * amplitude * omega
+    psi = offset + amplitude * np.cos(omega * t)
+    sigma = c_rate * t + psi
+    tp = g.find_turning_points(t, sigma, math.radians(1.0), (0.0, float(t[-1])))
+    well = g.MovingWell(g.WELL_OK, t[::50], c_rate * t[::50])
+    episode = make_episode(
+        tp_times_yr=np.asarray(tp.times_yr),
+        tp_values_rad=np.asarray(tp.values_rad),
+        frame=g.FRAME_PSI,
+        well=well,
+        tp_prominence_rad=math.radians(1.0),
+        tp_step_max_yr=float(np.max(np.diff(tp.times_yr))),
+    )
+    frame = st.well_frame(episode, t, sigma)
+    assert frame is not None and np.allclose(np.abs(frame.psi_rad - offset), amplitude, atol=1e-4)  # psi's own turns
+    snapshots = (2500.0, 4500.0, 6500.0)  # the middles of sigma's short half-cycles
+    for snapshot in snapshots:
+        centre = c_rate * snapshot
+        assert st.observed_centre(episode, snapshot, frame) == pytest.approx(math.fmod(centre, 2 * math.pi), abs=1e-9)
+        lo, hi = st.observed_swing(episode, snapshot, frame)
+        assert lo < centre < hi and hi - lo == pytest.approx(2 * amplitude, abs=1e-3)  # psi's swing about c(t)
+    # sigma's own half-cycles: none of the three contains the well's centre at its snapshot
+    swings = [st.observed_swing(episode, x) for x in snapshots]
+    assert all(not lo <= c_rate * x <= hi for (lo, hi), x in zip(swings, snapshots))
+    # an episode accepted in sigma keeps sigma's reading
+    assert st.well_frame(replace(episode, frame=g.FRAME_SIGMA), t, sigma) is None
