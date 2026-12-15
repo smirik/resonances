@@ -903,3 +903,7 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   the outcome (episode, verdict), not the jump locator's jumps (the locator joins reversals 250 yr apart; the verdicts
   are right). 2003 TX9: resonant over the whole record (or two episodes), the p_c fragility deferred unless simple
   (dev/status.md).
+- **Dec 15 (the author on 56232 2(g-g6)+(s-s6) at 40 Myr).** The two libration-like stretches of the wrapped angle
+  (16.5-22.4 and 32.3-37.6 Myr) are half-swings of a circulating angle near the separatrix of 7343's libration (each
+  followed by ~2.9 turns the other way; Codex and a Claude analyst agree): non_resonant/high, benchmark example c0852
+  and episode case E135 (no accepted episode). Cost: 1 s of the 6-s secular/ZLK reclassification.

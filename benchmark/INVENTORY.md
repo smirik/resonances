@@ -100,6 +100,7 @@ Keep the clusters together (split train/validation **by body**, not by window): 
 | secular references | `.../output/secular-reference-10myr[-astdys\|-literature-z]/` | 10 Myr, 100 yr | 9 angles; **the statuses in summary.csv are old: reclassify** | 33 |
 | secular 20 Myr | `.../output/test-v5-20myr/` | 20 Myr, measured phases, planets saved | 21 angles | 2 |
 | secular pairs, wave 1 | `experiments/2026-11-pairs-secular-zlk/output/secular-w1[-ias15-p12]/data/data-<name>.csv` | 20 Myr, SABA dt 0.5 (ias15 for pair 12), 500 yr (40001), measured phases | `<res>_angle*`, planets in `data/`; SAVE=review: 31 of 186 bodies | 11 (W36) |
+| secular pairs, pair 53 at 40 Myr | `experiments/2026-11-pairs-secular-zlk/output/secular-p53-40myr/data/data-<name>.csv` | 40 Myr, SABA dt 0.5, 500 yr (80001), measured phases, Jacobi, package f590782 | `<res>_angle*`, planets in `data/` | 1 (56232 z2, 2026-12-15) |
 | ZLK fixtures | `tests/fixtures/free-omega/{3040,4257,162474,591986}.csv.gz` | 500 kyr, 100 yr (5001) | times,a,e,inc,Omega,omega,LK_angle_unwrapped | 5 |
 | LK scan | `<external>/lkr-ias15/output_*/data-<name>.csv` | 100 kyr, ias15, about 16 yr (6283) | + LK_angle*; statuses from before the free-omega gate | 12 |
 | 2nu6-nu5 | `output/batch_mmr_test/data-<name>-g-2g6+g5.csv` | 100 kyr, SABA dt 1 | angle, `_osculating`, `_proper` | 5 |

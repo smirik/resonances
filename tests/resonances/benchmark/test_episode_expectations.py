@@ -57,7 +57,7 @@ def test_the_cases_are_well_formed():
     # 2026-11-28: E57 (zlk__162474__LK, 270° over the first 0.5 Myr) removed with its record (fixture-free-omega); E56
     # checks the same 270° episode from the start on the 1500-kyr record; E30, E31, E59, E87 retired by the author
     # (the Jacobi records: 385266's frame reading accepted, the other three records left the cases' trajectories)
-    assert len(names) == len(set(names)) == 183
+    assert len(names) == len(set(names)) == 184
     assert {case.tier for case in CASES} <= set(ee.TIERS)
     assert {case.scope for case in CASES} <= set(ee.SCOPES)
     for case in CASES:
