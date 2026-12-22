@@ -171,14 +171,20 @@ def lowpass(
 
     `butter(order, 1/cutoff_yr, fs=1/dt, output='sos')` + `sosfiltfilt`; with `detrend` the least-squares
     line is removed first and added back (angles, slow drifts). Same length and unit as the input.
+    A cutoff at two steps (the Nyquist period) to within the grid's tolerance returns a copy of the series: the
+    Butterworth tends to the identity there, and a sampled series holds nothing shorter (a band edge at P/f = 2 dt,
+    a period of 4 steps, lands a rounding error below it: 31.83701836630098 against 31.8370183663028 yr).
     Raises ValueError for a non-uniform grid (a step off the median by more than `grid_rtol`, default
-    FILTER_GRID_RTOL) or a cutoff shorter than two steps.
+    FILTER_GRID_RTOL) or a cutoff shorter than two steps beyond that tolerance.
     """
     t = np.asarray(t_yr, dtype=float)
     x = np.asarray(series, dtype=float)
     if x.shape != t.shape:
         raise ValueError('series and times differ in length')
-    step = _uniform_step(t, DEFAULT_GRID_RTOL if grid_rtol is None else grid_rtol)
+    rtol = DEFAULT_GRID_RTOL if grid_rtol is None else grid_rtol
+    step = _uniform_step(t, rtol)
+    if np.isfinite(cutoff_yr) and 2 * step * (1 - rtol) <= cutoff_yr <= 2 * step:
+        return x.copy()
     if not np.isfinite(cutoff_yr) or cutoff_yr <= 2 * step:
         raise ValueError(f'cutoff {cutoff_yr} yr is not longer than two steps ({2 * step} yr)')
     sos = signal.butter(order, 1.0 / cutoff_yr, btype='low', fs=1.0 / step, output='sos')
@@ -212,7 +218,7 @@ def lowpass_with(t_yr: np.ndarray, series: np.ndarray, cutoff_yr: float, setting
 
 
 def lowpass_or_none(t_yr: np.ndarray, series: np.ndarray, cutoff_yr: float, settings: AnalysisSettings) -> Optional[np.ndarray]:
-    """`lowpass_with`; None where it raises (a grid that is not uniform, a cutoff not longer than two steps)."""
+    """`lowpass_with`; None where it raises (a grid that is not uniform, a cutoff shorter than two steps)."""
     try:
         return lowpass_with(t_yr, series, cutoff_yr, settings)
     except ValueError:
