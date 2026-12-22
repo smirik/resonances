@@ -61,8 +61,8 @@ def test_lowpass_at_two_steps_is_the_identity():
     y = lowpass(t, x, period / 2.0, 2)
     assert np.array_equal(y, x) and y is not x
     assert np.array_equal(lowpass(t, x, 2 * step, 2), x)
-    # rounding only: a few ULPs below two steps is two steps; 1e-6 below, or 2.5e-4 below (a median period of the
-    # failed 100-body run of 2026-12-10, 31.829 against 31.837 yr, caught by its caller), still raises
+    # rounding only: a few ULPs below two steps is two steps; 1e-6 below, or 2.5e-4 below (a stall-diagnostic cutoff
+    # of the 100-body check run, 31.829 against 31.837 yr, which its caller catches), still raises
     assert np.array_equal(lowpass(t, x, float(np.nextafter(2 * step, 0.0)), 2), x)
     for below in (1e-6, 2.5e-4):
         with pytest.raises(ValueError):

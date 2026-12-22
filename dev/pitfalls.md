@@ -78,8 +78,10 @@ Things that cost a session hours. Each says what happens and what to do instead.
   31.8370183663028 yr. `lowpass` now returns the series itself for a cutoff within rounding (`NYQUIST_ROUNDING_RTOL`,
   1e-9) below 2 dt (the Butterworth's limit there; a sampled series holds nothing faster) and still raises beyond
   it. Not a wider tolerance: many callers catch the error as "not measured" (`lowpass_or_none` and others), and the
-  same run met a median period 2.5e-4 below 4 steps that a caller caught (a grid-sized 1e-3 tolerance turned it into
-  an unfiltered series). Do not loosen the
+  same run met a stall-diagnostic cutoff 2.5e-4 below two steps (`stall.stall_columns` through `lowpass_or_none`;
+  a grid-sized 1e-3 tolerance turned it into an unfiltered series). What rounding does change: an episode of exactly
+  4 samples per period now gets B1 in its band (`response.b1_in_band` fell back to the fixed-frequency B1) and the
+  background-wave and owner band passes. Do not loosen the
   strict `> 2 dt` decisions elsewhere (`preprocess`, `response` onset, G0): they choose, they do not crash.
 - **`np.unwrap` aliases the trend.** The predictive unwrap is valid while |δν|Δt < π, and wrapped residuals cannot
   expose every extra-turn error. Do not certify an alias from a turn count the predictive unwrap itself inserted.
