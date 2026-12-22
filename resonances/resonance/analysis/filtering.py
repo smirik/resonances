@@ -185,10 +185,10 @@ def lowpass(
     if x.shape != t.shape:
         raise ValueError('series and times differ in length')
     step = _uniform_step(t, DEFAULT_GRID_RTOL if grid_rtol is None else grid_rtol)
-    if np.isfinite(cutoff_yr) and 2 * step * (1 - NYQUIST_ROUNDING_RTOL) <= cutoff_yr <= 2 * step:
-        return x.copy()
-    if not np.isfinite(cutoff_yr) or cutoff_yr <= 2 * step:
+    if not np.isfinite(cutoff_yr) or cutoff_yr < 2 * step * (1 - NYQUIST_ROUNDING_RTOL):
         raise ValueError(f'cutoff {cutoff_yr} yr is not longer than two steps ({2 * step} yr)')
+    if cutoff_yr <= 2 * step:
+        return x.copy()
     sos = signal.butter(order, 1.0 / cutoff_yr, btype='low', fs=1.0 / step, output='sos')
     # the default padding needs more samples than a very short record has
     padlen = min(3 * (2 * len(sos) + 1), len(x) - 1)

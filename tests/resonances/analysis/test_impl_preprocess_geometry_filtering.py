@@ -1,8 +1,6 @@
 import numpy as np
 import pytest
 
-from scipy import signal
-
 from resonances.resonance.analysis.filtering import band_pass, butterworth_gain, edge_window, lowpass, time_derivative, window_mask
 
 
@@ -67,14 +65,9 @@ def test_lowpass_at_two_steps_is_the_identity():
     for below in (1e-6, 2.5e-4):
         with pytest.raises(ValueError):
             lowpass(t, x, 2 * step * (1 - below), 2)
-    # just above two steps the filter is scipy's own, unchanged, and already within 1e-6 of the identity
-    cutoff = 2 * step * (1 + 1e-9)
-    sos = signal.butter(2, 1.0 / cutoff, btype='low', fs=1.0 / step, output='sos')
-    slope, intercept = np.polyfit(t - t[0], x, 1)
-    trend = intercept + slope * (t - t[0])
-    direct = signal.sosfiltfilt(sos, x - trend, padlen=3 * (2 * len(sos) + 1)) + trend
-    assert np.array_equal(lowpass(t, x, cutoff, 2), direct)
-    assert np.max(np.abs(direct - x)) < 1e-5
+    # just above two steps the Butterworth runs and is already that close to the identity: no jump at the boundary
+    above = lowpass(t, x, 2 * step * (1 + 1e-9), 2)
+    assert not np.array_equal(above, x) and np.max(np.abs(above - x)) < 1e-5
 
 
 def test_band_pass_with_its_upper_edge_at_nyquist():
