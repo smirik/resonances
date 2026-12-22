@@ -35,7 +35,7 @@ tree: `docs/physics/` (one home per topic; the rule IDs with their settings and 
   `docs/config.md` line. `settings_hash` goes into simulation.json and summary.csv. Trap: `settings_from_config()`
   without a source returns the dataclass defaults, so environment variables do not reach the MMR reclassification
   (`benchmark/tools/reclassify.py`); the secular/ZLK one builds a `Simulation` and does read the configuration.
-- `filtering` (`resonance/analysis/filtering.py`): Butterworth in second-order sections, forward-backward (never (b, a) form). A cutoff within `FILTER_GRID_RTOL` below two steps is the identity (a 4-step band edge rounds below 2 dt; `dev/pitfalls.md`). W23 memo: `record_memo` /
+- `filtering` (`resonance/analysis/filtering.py`): Butterworth in second-order sections, forward-backward (never (b, a) form). A cutoff within rounding (`NYQUIST_ROUNDING_RTOL`) below two steps is the identity (a 4-step band edge rounds below 2 dt; `dev/pitfalls.md`). W23 memo: `record_memo` /
   `memoised` memoise `band_pass` (6 entries: the owner search returns to earlier (x, P)), `response.smoothed_series`
   and the multiplet law's varpi offset (`response._offset_and_rate`) per `analyse_mmr` record (2 entries, keyed by
   object identity plus scalars, read-only arrays; never unscoped: a session-wide memo raised one worker from 1280 to

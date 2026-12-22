@@ -61,8 +61,12 @@ def test_lowpass_at_two_steps_is_the_identity():
     y = lowpass(t, x, period / 2.0, 2)
     assert np.array_equal(y, x) and y is not x
     assert np.array_equal(lowpass(t, x, 2 * step, 2), x)
-    # the numbers of a failed 100-body main-belt run (2026-12-10): within the grid's rounding of 2 steps
-    assert 31.83701836630098 < 31.8370183663028 and 31.83701836630098 > 31.8370183663028 * (1 - 1e-3)
+    # rounding only: a few ULPs below two steps is two steps; 1e-6 below, or 2.5e-4 below (a median period of the
+    # failed 100-body run of 2026-12-10, 31.829 against 31.837 yr, caught by its caller), still raises
+    assert np.array_equal(lowpass(t, x, float(np.nextafter(2 * step, 0.0)), 2), x)
+    for below in (1e-6, 2.5e-4):
+        with pytest.raises(ValueError):
+            lowpass(t, x, 2 * step * (1 - below), 2)
     # just above two steps the filter is scipy's own, unchanged, and already within 1e-6 of the identity
     cutoff = 2 * step * (1 + 1e-9)
     sos = signal.butter(2, 1.0 / cutoff, btype='low', fs=1.0 / step, output='sos')

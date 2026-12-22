@@ -75,8 +75,11 @@ Things that cost a session hours. Each says what happens and what to do instead.
   stamps (4 steps: `t[i+4] - t[i]`), the filter's step the median of `np.diff(t)`; P/f = 2 dt then lands up to a few
   ULPs on either side of 2 dt, and scipy refuses a cutoff below it (`Wn < fs/2`). On 2026-12-10 the 100-body
   main-belt run of a timing study crashed in the background-wave band pass on 31.83701836630098 against
-  31.8370183663028 yr. `lowpass` now returns the series itself for a cutoff within `FILTER_GRID_RTOL` below 2 dt (the
-  Butterworth's limit there; a sampled series holds nothing faster) and still raises beyond it. Do not loosen the
+  31.8370183663028 yr. `lowpass` now returns the series itself for a cutoff within rounding (`NYQUIST_ROUNDING_RTOL`,
+  1e-9) below 2 dt (the Butterworth's limit there; a sampled series holds nothing faster) and still raises beyond
+  it. Not a wider tolerance: many callers catch the error as "not measured" (`lowpass_or_none` and others), and the
+  same run met a median period 2.5e-4 below 4 steps that a caller caught (a grid-sized 1e-3 tolerance turned it into
+  an unfiltered series). Do not loosen the
   strict `> 2 dt` decisions elsewhere (`preprocess`, `response` onset, G0): they choose, they do not crash.
 - **`np.unwrap` aliases the trend.** The predictive unwrap is valid while |δν|Δt < π, and wrapped residuals cannot
   expose every extra-turn error. Do not certify an alias from a turn count the predictive unwrap itself inserted.
