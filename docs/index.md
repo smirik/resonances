@@ -44,7 +44,7 @@ each.
 --8<-- "getting_started.py:index"
 ```
 
-What changed in 1.0.0, and how to update code written for 0.5.x: [Changelog](changelog.md).
+What changed in each version (1.1.0: the Jacobi frame by default, node terms, the moving well), and how to update code written for 0.5.x: [Changelog](changelog.md).
 
 ## Citing
 

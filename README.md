@@ -14,6 +14,10 @@ For more information, [read the documentation](https://smirik.github.io/resonanc
 
 Working with a coding agent? `resonances skill install` puts the package's agent skill (how to set up runs and read the verdicts) into `.claude/skills/` of your project ([Using the package with AI agents](https://smirik.github.io/resonances/agents/)).
 
+## What's new in 1.1.0
+
+The saved elements and every angle are now read in the hierarchical (Jacobi) frame by default (`ELEMENTS_FRAME`; `heliocentric` reproduces earlier runs, and a run saved before 1.1.0 without the frame is refused on restore). MMR arguments may carry node (Ω) terms (`3J-1+0+0-1-1`). A two-body mean-motion angle is also read in the moving well of its resonance: the stays between crossings of the well's outer barrier, tested against the theory's loop, lift or reject episodes, so a slow circulation near the separatrix is no longer taken for a libration. See [CHANGELOG.md](https://github.com/smirik/resonances/blob/main/CHANGELOG.md) for the full list.
+
 ## What's new in 1.0.0
 
 Version 1.0.0 is a major release with breaking changes. One libration analysis now classifies mean-motion, secular and Lidov–Kozai angles. Statuses are strings (`resonant`, `transient`, `near_separatrix`, `non_resonant`, `uncertain`, `invalid`) instead of integers, and each verdict has a confidence level and a next action. The release also adds clones, the Minor Planet Center as a data source, a dry-run, a command line, the one-page verdict figure and an agent skill. See [CHANGELOG.md](https://github.com/smirik/resonances/blob/main/CHANGELOG.md) for what changed and how to update code written for 0.5.x.
