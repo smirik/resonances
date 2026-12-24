@@ -4,7 +4,7 @@ All notable changes to `resonances` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-24
 
 ### Added
 
@@ -113,6 +113,15 @@ All notable changes to `resonances` are listed here. The format follows
   insufficient_time with the window as the candidate arc, and the extension reads the slow swing; the status stays
   uncertain. Without G5w (a libration about the top of the potential) P2's word stays.
   523683 2U−9 over 100 kyr: uncertain/episodic/review → uncertain/insufficient_time, extend to 400 kyr.
+- MMR rule G2u: the outer episodes of a union also reach the record's edge by a bounded continuation, where σ_f
+  stays inside the episode's band from its last turning point to the edge of the window, with no turn, exit or entry
+  there, for at most one cycle at the episode's slowest pace. 709123 2J−1 over 20 kyr (the last turning point 1.14
+  periods before the end): transient → resonant/high. A stall does not continue an episode.
+- MMR rule G1w (`MMR_FORCED_WAVE_SCALE`, on by default): a two-body angle (not 1:1) that the minimal policy vetoes as
+  the background's forced wave is analyzed once more at the cutoff of the shortest libration its own directly
+  averaged potential admits; that reading replaces the vetoed one only when it is resonant or transient, carries no
+  veto and F passes (new columns `geo_forced_wave_scale_*`). 523616 5M−4 over 20 kyr: non_resonant → transient/high
+  (a 1.4-kyr libration at 1.1–8.4 kyr under the 155-yr forced wave). Three-body angles are unchanged.
 - When the libration ended before a jump of a, the jump's caveat names the exit: where σ last librates and where a
   leaves that episode's well (new columns `geo_well_exit_*`, display only). 1580 4M−7J−5: exit at 6.3 kyr, jump at
   17.7 kyr.
@@ -140,6 +149,9 @@ All notable changes to `resonances` are listed here. The format follows
 
 ### Fixed
 
+- The low-pass filter raised on a band edge of exactly two steps that rounding put a hair below it (a 100-body
+  main-belt run crashed in the background-wave band pass); within `FILTER_GRID_RTOL` of two steps it now returns
+  the series unchanged. Inputs that ran before give the same results.
 - `resonances check --resonances=4E-15` (and any Earth resonance such as `1E-2`) failed: the CLI read the key as the
   number 4e-15. `--resonances` values are now kept as text.
 
@@ -310,6 +322,7 @@ Code and scripts written for 0.5.x must be updated for these changes:
 
 See "Changes before 1.0.0" in the [README](https://github.com/smirik/resonances#changes-before-100).
 
+[1.1.0]: https://github.com/smirik/resonances/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/smirik/resonances/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/smirik/resonances/compare/v0.5.0...v1.0.0
 [0.5.0]: https://github.com/smirik/resonances/releases/tag/v0.5.0
