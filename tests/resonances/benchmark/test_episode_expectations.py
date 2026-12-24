@@ -57,7 +57,8 @@ def test_the_cases_are_well_formed():
     # 2026-11-28: E57 (zlk__162474__LK, 270° over the first 0.5 Myr) removed with its record (fixture-free-omega); E56
     # checks the same 270° episode from the start on the 1500-kyr record; E30, E31, E59, E87 retired by the author
     # (the Jacobi records: 385266's frame reading accepted, the other three records left the cases' trajectories)
-    assert len(names) == len(set(names)) == 184
+    # 2026-12-15: E135 (56232 z2 40 Myr); 2026-12-24: E136 (269363 2J-1 20 kyr, the author's 'just pauses' of 2026-12-17)
+    assert len(names) == len(set(names)) == 185
     assert {case.tier for case in CASES} <= set(ee.TIERS)
     assert {case.scope for case in CASES} <= set(ee.SCOPES)
     for case in CASES:
@@ -89,7 +90,9 @@ def test_the_cases_are_well_formed():
     # 2026-11-28 (the benchmark on the Jacobi records): E30 (385266: the author accepts the frame's circulation), E31
     # (1997 GK3), E59 (2002 XA) and E87 (5026: the records left the heliocentric trajectories the cases describe) retired
     # by the author; E76 (523683) cleared the same day by P2's arc word (MMR_OUTSIDE_WELL_ARC): no known failure left
-    assert [case.case for case in CASES if case.known_fail] == []
+    # 2026-12-24: E136 (269363 2J-1, five pauses of a circulation): one weak loop in a residence the angle passes
+    # through keeps G4w few_cycles; no criterion tried excludes a one-cycle capture, a question to the author
+    assert [case.case for case in CASES if case.known_fail] == ["E136"]
 
 
 LOCAL_QUOTE_FILES = ("tmp/", "benchmark/DECISIONS.md", "benchmark/local/")  # the maintainer's local files, not in git

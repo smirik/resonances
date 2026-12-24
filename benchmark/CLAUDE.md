@@ -37,17 +37,18 @@ overridable by `RESONANCES_BENCHMARK_DATA`) and the runs' package output stay ou
   `open_question` 1 (315180 11J-5, the four-band gap of the run-2 review), `unreviewed` test-first 2 (1036 3M-8J-4,
   165548 s-g5+g6-s6: the author's new labels, the approved fixes to come); round 4 cleared 1036 and 165548; the author's
   answers of 16:18 cleared 138537 and 385266 (relabelled), round 5 cleared 315180 (`union_gap_in_well`) and 523683
-  (`MMR_OUTSIDE_WELL_ARC`): the list empty again).
-- `EPISODE_EXPECTATIONS.csv`: 184 episode cases (E57 removed 2026-11-28 with its record zlk__162474__LK; E30, E31, E59, E87 retired by the author the same day, E56 checks its 270° episode on the 1500-kyr record; E100-E105: the author's episode notes of 2026-11-02; E107-E117 and C55-C60:
+  (`MMR_OUTSIDE_WELL_ARC`): the list empty again; 2026-12-24: 269363 2J-1 20-kyr record (c0853) status `open_question`,
+  the author's non-resonant against the package's uncertain, open in dev/status.md).
+- `EPISODE_EXPECTATIONS.csv`: 185 episode cases (E57 removed 2026-11-28 with its record zlk__162474__LK; E30, E31, E59, E87 retired by the author the same day, E56 checks its 270° episode on the 1500-kyr record; E100-E105: the author's episode notes of 2026-11-02; E107-E117 and C55-C60:
   his review of the pairs secular wave 1, 2026-11-07; C61: Codex's reading of 455327 g-s-g5+s6, the W36 F2 guard; E118: 485 Genua
   3J-1S-1, the author 2026-11-14; E119-E122: Earth co-orbital clones 2003 YN107 c027/c032 and 2024 JR16 c005/c010, the
   author 2026-11-14, `known_fail` test-first, cleared the same day by rules coorbital_well_core and
   coorbital_pair_loop_floor; E123: 2022 RD2 c075, turns inside 1-3 r_H, the author 2026-11-15; E124-E126: 709123 2J-1 20 kyr, 523683 2U-9 50 kyr, 523616 5M-4, the author's FAIR stage-1 notes 2026-11-21; E127-E134 the FAIR
-  stage-2 cases of 2026-11-27; E135: 56232 2(g-g6)+(s-s6) at 40 Myr, two over-the-top half-swings are no episode, the review the author accepted 2026-12-15; known_fail since round 3, P3: E40, E78, E131; E40 and E131 cleared in round 3b, E78 31935 in round 3c: the author accepts the lifted episode; no known_fail left; 2026-11-28, Jacobi records: E30
+  stage-2 cases of 2026-11-27; E135: 56232 2(g-g6)+(s-s6) at 40 Myr, two over-the-top half-swings are no episode, the review the author accepted 2026-12-15; E136: 269363 2J-1 20 kyr (FAIR stage 1), five pauses of a circulation are no episode, the author 2026-12-17, `known_fail` (an open question, dev/status.md); known_fail since round 3, P3: E40, E78, E131; E40 and E131 cleared in round 3b, E78 31935 in round 3c: the author accepts the lifted episode; no known_fail left; 2026-11-28, Jacobi records: E30
   385266 and E76 523683 known_fail (the frame, same trajectory), E31 1997 GK3, E59 2002 XA, E87 5026 known_fail (the
   record left the trajectory the case describes); E30, E31, E59, E87 retired by the author, E76 cleared in round 5:
-  no known_fail left) from the
-  author's history (tier A 79 his words, B 36 a review he accepted, C 63 old verdicts or provisional readings), checks
+  no known_fail left until E136) from the
+  author's history (tier A 80 his words, B 39 a review he accepted, C 66 old verdicts or provisional readings), checks
   as JSON ops of `benchmark/tools/episode_expectations.py`, verbatim quotes with file:line in `benchmark/EPISODE_QUOTES.json`;
   `known_fail`/`known_reason` are Claude's reading (W28: only E67, 2007 VU6, the edge-turn threshold; W29: 13 more
   where the minimal policy counts differently, e.g. a vetoed episode is a candidate, not counted). W28 F3

@@ -907,3 +907,15 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   (16.5-22.4 and 32.3-37.6 Myr) are half-swings of a circulating angle near the separatrix of 7343's libration (each
   followed by ~2.9 turns the other way; Codex and a Claude analyst agree): non_resonant/high, benchmark example c0852
   and episode case E135 (no accepted episode). Cost: 1 s of the 6-s secular/ZLK reclassification.
+- **Dec 24 (the author 2026-12-17 on 269363 2J-1, FAIR stage 1, 20 kyr: "just pauses", non-resonant; open).** The
+  package reads uncertain/baseline_needed: sigma goes round 49 times with five short pauses, each one type-B revolution
+  of psi of ~306 yr; four are contradicted or miss the period law, the fifth (11.8-12.6 kyr) is weak (eps_w 0.14 >
+  MMR_WELL_ADIABATIC_EPS), so G4w reads its residence as untested (few_cycles) and the end witness (0.88 rev after the
+  last pause) keeps the row uncertain. Three criteria for "a loop passed through is a pause" were tried and none was
+  kept (Codex's review): one untested revolution alone (a one-cycle capture at the well's own period becomes
+  circulation); plus a miss of the frozen period law (a frozen law read on the cycles the model calls not frozen; an
+  integrated time-dependent pendulum's captured loop passes it); plus a loop faster than any libration of the wells it
+  passes (the Sturm comparison bound 2 pi / sqrt(max V'/psi): on the real 2J-1 profile V'/psi exceeds V''(c) by up to
+  5x, and the loop is only 13 % faster, inside the grid's error). The record is benchmark example c0853 with the
+  author's label; the disagreement is listed (`KNOWN_DISAGREEMENTS.csv`, open_question) and episode case E136 is
+  `known_fail` until the author decides (dev/status.md).

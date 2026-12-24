@@ -42,6 +42,12 @@ other hand-written thin bands (`policy._near`, `_gate_cycles_thin`, `_long_margi
   the signed restoring response (a rising and falling with the bottom crossings) would be the stronger test of a lone
   revolution. 15874 5N-23 (scattered, a a staircase of kicks) is the case: a holding type-B revolution moves it
   against the author's non_resonant label.
+- **269363 2J-1 FAIR stage 1, 20 kyr (the author 2026-12-17: non-resonant, "just pauses"; c0853, E136
+  known_fail).** One weak type-B revolution (306 yr, eps_w 0.14) in a residence the angle passes through keeps G4w's
+  few_cycles and the row uncertain/baseline_needed. Tried and not kept (dev/decisions.md, Dec 24): a lone untested
+  revolution as a pause; plus a frozen period-law miss; plus a Sturm bound on the loop's period. Needs the author's
+  choice of what may count as evidence that a lone untested loop is not a one-cycle capture (the phase-resolved
+  restoring test above is a candidate).
 - **6489 3J-1**: P3 sees no revolution over 40 kyr (749 crossings, a constant track); its return-closed episodes are
   before the last jump, so the phase return stays there (unchanged).
 
