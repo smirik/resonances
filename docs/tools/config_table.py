@@ -64,6 +64,7 @@ def clean(text: str) -> str:
     text = text.replace(' (B9, A-FW)', '').replace('the single-leg rule of C6', 'the single-leg rule G4c')
     text = DATED.sub('', text)
     text = re.sub(r',?\s*as before W\d{1,2}[a-z]?', '', text)
+    text = re.sub(r',?\s*\bv\d+\.\d+\.\d+(?:\s+20\d\d-\d\d-\d\d)?:?', '', text)  # the release a setting came with
     text = re.sub(r'\.?\s*Question [A-Z0-9]+ to the author \(W\d+\)', '', text)
     text = PAREN_WITH_TAG.sub('', text)
     text = BARE_TAG.sub(' ', text)

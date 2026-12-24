@@ -122,6 +122,17 @@ All notable changes to `resonances` are listed here. The format follows
   averaged potential admits; that reading replaces the vetoed one only when it is resonant or transient, carries no
   veto and F passes (new columns `geo_forced_wave_scale_*`). 523616 5M−4 over 20 kyr: non_resonant → transient/high
   (a 1.4-kyr libration at 1.1–8.4 kyr under the 155-yr forced wave). Three-body angles are unchanged.
+- MMR rule G4w: a pause of a circulation is not a stay the moving well cannot test. A residence the angle passes
+  through (it crosses the outer barrier on entry and on exit the same way), with no holding cycle and untested cycles
+  of at most `MMR_WELL_PAUSE_REVOLUTIONS` (1) revolution, no longer keeps the row uncertain (`few_cycles`); a
+  one-cycle capture the well cannot test reads the same (a convention). 269363 2J−1 over 20 kyr (five single
+  306-yr loops between 49 crossings): uncertain/baseline_needed → non_resonant/circulation.
+- The secular e-response (`check_secular_e_response`, a column) is read at its own cutoff, 3 × P_c but at most the
+  libration period / 1.5 (`SECULAR_RESPONSE_CUTOFF_FACTOR`, `SECULAR_RESPONSE_LIBRATION_CUTOFFS`, new column
+  `rsp_cutoff_yr`). At P_c the forced waves the filter lets through filled ė, since the derivative multiplies each by
+  its frequency: 7343 2(g−g6)+(s−s6) R² 0.03 → 0.97. It passes 25 of 26 resonant benchmark rows (was 9). A window
+  shorter than one response cutoff is `not_measured` (`SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS`). It says whether the term
+  drives e, not whether σ librates: a circulation near the resonance passes too. No status changes.
 - When the libration ended before a jump of a, the jump's caveat names the exit: where σ last librates and where a
   leaves that episode's well (new columns `geo_well_exit_*`, display only). 1580 4M−7J−5: exit at 6.3 kyr, jump at
   17.7 kyr.

@@ -90,9 +90,9 @@ def test_the_cases_are_well_formed():
     # 2026-11-28 (the benchmark on the Jacobi records): E30 (385266: the author accepts the frame's circulation), E31
     # (1997 GK3), E59 (2002 XA) and E87 (5026: the records left the heliocentric trajectories the cases describe) retired
     # by the author; E76 (523683) cleared the same day by P2's arc word (MMR_OUTSIDE_WELL_ARC): no known failure left
-    # 2026-12-24: E136 (269363 2J-1, five pauses of a circulation): one weak loop in a residence the angle passes
-    # through keeps G4w few_cycles; no criterion tried excludes a one-cycle capture, a question to the author
-    assert [case.case for case in CASES if case.known_fail] == ["E136"]
+    # 2026-12-24: E136 (269363 2J-1, five pauses of a circulation) known_fail until the author's answer the same day: a
+    # lone loop in a residence the angle passes through is a pause (MMR_WELL_PAUSE_REVOLUTIONS): no known failure left
+    assert [case.case for case in CASES if case.known_fail] == []
 
 
 LOCAL_QUOTE_FILES = ("tmp/", "benchmark/DECISIONS.md", "benchmark/local/")  # the maintainer's local files, not in git

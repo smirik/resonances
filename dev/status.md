@@ -41,13 +41,9 @@ other hand-written thin bands (`policy._near`, `_gate_cycles_thin`, `_long_margi
 - **Phase-resolved restoring test (Codex, not part of 4a).** Period and peak-to-peak a can match a forced oscillation;
   the signed restoring response (a rising and falling with the bottom crossings) would be the stronger test of a lone
   revolution. 15874 5N-23 (scattered, a a staircase of kicks) is the case: a holding type-B revolution moves it
-  against the author's non_resonant label.
-- **269363 2J-1 FAIR stage 1, 20 kyr (the author 2026-12-17: non-resonant, "just pauses"; c0853, E136
-  known_fail).** One weak type-B revolution (306 yr, eps_w 0.14) in a residence the angle passes through keeps G4w's
-  few_cycles and the row uncertain/baseline_needed. Tried and not kept (dev/decisions.md, Dec 24): a lone untested
-  revolution as a pause; plus a frozen period-law miss; plus a Sturm bound on the loop's period. Needs the author's
-  choice of what may count as evidence that a lone untested loop is not a one-cycle capture (the phase-resolved
-  restoring test above is a candidate).
+  against the author's non_resonant label. Measured 2026-12-24 for 269363 (dev/decisions.md): who turns psi (the
+  mean-motion part, a, against the perihelion term) does not tell a pause from a capture: 17346 2J-1's transient
+  episodes are turned by varpi as 269363's loops are.
 - **6489 3J-1**: P3 sees no revolution over 40 kyr (749 crossings, a constant track); its return-closed episodes are
   before the last jump, so the phase return stays there (unchanged).
 
@@ -426,9 +422,9 @@ disagreement page (`tmp/.../w30/disagreements/`).
     turn of the center; 42946's G4h edge reading is a bug (S1 above).
 - **Physical evidence behind positive statuses (W28 D9, g09-2, Codex audit).** MMR:
   a positive status needs a measured force (L4, R0 or F). Secular: no physical status condition; the response column
-  (`check_secular_e_response`) passes 11 of 27 positive rows (every ν6/ν5/ν16-type row and 518; 1 of 7 z1, 0 of 6
-  z2, not 21028, 4305, 155) and 0 of 9 non-resonant rows. Its failure on z-type rows is not a measurement of absence
-  (1020: R²_e 0.002, R²_i 0.012: other waves dominate ė and di/dt). Candidate checks, not built: the action response
+  (`check_secular_e_response`) passed 11 of 27 positive rows at P_c; since 2026-12-24 it is read at its own cutoff
+  (3 P_c, at most P/1.5) and passes 31 of 37 resonant and transient rows and 4 of 11 non-resonant ones (circulations
+  near the resonance): it tells whether the term drives e, not whether sigma librates (dev/decisions.md). Candidate checks, not built: the action response
   on the Poincaré actions Γ = L − G, Z = G − H with the trade ΔΓ:ΔZ = p:q of the angle (q Γ − p Z conserved), and an
   independent averaged secular torque (the analogue of MMR's F). ZLK: resonant needs the gate confirmed (6/6, each
   with e-i zlk); 8 transients need no physical pass (gate without verdict; 1866 kinematic but not pinned).

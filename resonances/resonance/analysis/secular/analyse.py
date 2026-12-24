@@ -195,10 +195,10 @@ def analyse_long_period(
     swing = decide.phase_swing_rad(angle_decision, geometry) if np.isfinite(delta_phi) else float('nan')
     angle_decision = decide.phase_check(angle_decision, geometry, delta_phi, settings, ledger)
 
-    response = analyse_response(series, angle, settings) if series.resonance_type == ResonanceType.SECULAR else None
+    period = decide.decisive_period_yr(geometry, angle_decision.decisive_episode_id)
+    response = analyse_response(series, angle, settings, period) if series.resonance_type == ResonanceType.SECULAR else None
     gate_result = gate(angle_decision, geometry) if gate is not None else None
     status = decide.decide_status(series.resonance_type, angle_decision, gate_result, ledger)
-    period = decide.decisive_period_yr(geometry, angle_decision.decisive_episode_id)
     # F is read at the cutoff of the decisive angle (the centre scale's when it decided)
     margins, caps, flags = decide.margins_and_caps(angle_decision, geometry, angle.cutoff_yr, gate_result, settings, ledger)
     assessment = confidence_module.assess(

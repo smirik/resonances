@@ -716,10 +716,17 @@ $\sqrt{L}$, $R \approx e$ (or $2\sin\frac i2$) for small $e$ and $i$. These pane
 
 **(g) for a secular angle.** Black is $\dot e_f$ for an angle with $\varpi$, or ${\rm d}\sin(i_f/2)/{\rm d}t$ for an
 angle of $\Omega$ alone (both, $i$ dashed on a right axis, when the angle has both); blue is the fit
-$A\sin\sigma_f + B\cos\sigma_f + C$, with its $R^2$ written in blue. That $R^2$ is a column of the output and changes
-no status. Black, blue and $R^2$ are one fit, the analysis' own: the element and $\sigma_f$ filtered at the decisive
-cutoff, on its window. When the center scale decided (header `scale center`) that cutoff is the center's, longer
-than the $P_c$ of (e) and (f), and the panel says `at the center scale … kyr` after the $R^2$.
+$A\sin\sigma_f + B\cos\sigma_f + C$, with its $R^2$ and the response cutoff written in blue. That $R^2$ is a column of
+the output and changes no status. Black, blue and $R^2$ are one fit, the analysis' own: the element and $\sigma$
+filtered at the response cutoff, `SECULAR_RESPONSE_CUTOFF_FACTOR` (3) × the decisive cutoff but at most the
+libration period / `SECULAR_RESPONSE_LIBRATION_CUTOFFS` (1.5), on the window trimmed for it. It is longer than the
+$P_c$ of (e) and (f) because the derivative multiplies every forced wave $P_c$ lets through by its frequency: at
+$P_c$ itself a 300-kyr $g - g_6$ wave fills $\dot e$ of a 5-Myr libration (7343 $2(g-g_6)+(s-s_6)$: $R^2$ 0.03 at
+$P_c$, 0.97 at the response cutoff). A high $R^2$ says the term drives $e$ (or $i$), not that the angle librates: a
+circulation near the resonance passes too (56232), a kinematic libration (the $e$ vector on a circle of constant
+radius) does not. A window shorter than `SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS` (1) response cutoff is not measured:
+there any slow sine fits the smoothed element. When the center scale decided, the panel adds `(center scale)` after
+the cutoff.
 
 **(g) for Lidov-Kozai.** The drift of $\omega$ from its first value, in turns (as the standalone
 [free-ω drift](#free_omega-lidov-kozai) figure), with a legend: gray the osculating $\omega$, blue the free $\omega$
@@ -794,8 +801,8 @@ differences:
     - a failed e–i exchange that the level does not read;
     - a forcing fitted as a cluster of modes.
 
-    The secular e-response check ($e$ or $\sin(i/2)$ against the angle, panel (g)) is not a caveat. Until its role is
-    decided, it appears only in Numbers and in the footer.
+    The secular e-response check ($e$ or $\sin(i/2)$ against the angle, panel (g)) is not a caveat: it tells whether the
+    term drives the element, not whether the angle librates, and appears only in Numbers and in the footer.
 
 - **Numbers.** The groups are, in the MMR column's order:
     - LIBRATION OF σ (or ω), for the deciding episode;

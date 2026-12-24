@@ -383,7 +383,13 @@ are read in that moving well, `residence.py` (rule `well_residence`, `MMR_WELL_R
   itself (482824 19N−32: that libration is about the theory's top, so the theory's well is not its well).
 - **No episode** (G4w, `mmr/decide.py`): the barrier never crossed → `insufficient_time`/`arc`, never a drift or a
   circulation; a residence with weak cycles only → `insufficient_time`/`few_cycles` (a failed gate means the model
-  is unavailable, not that circulation is proved: 500732 11J−5 0–17 kyr); the record ending in a residence at least
+  is unavailable, not that circulation is proved: 500732 11J−5 0–17 kyr), except a pause: a residence the angle
+  passes through (it crosses the barrier on entry and on exit the same way, one net revolution relative to the well),
+  where no cycle holds and the untested cycles make at most `MMR_WELL_PAUSE_REVOLUTIONS` (1) revolution, is a loop of
+  the circulation, not a stay (269363 2J−1, FAIR stage 1: five 306-yr loops between 49 crossings, four contradicted
+  or off the period law, one in too fast a well to test; the loops are turned by the perihelion term at e ≈ 0.06,
+  as are the episodes of 17346 2J−1, which make four or five loops each). A one-cycle capture the well cannot test
+  reads the same and goes with it: one loop is no stay (a convention); the record ending in a residence at least
   half the loop's period long, whose first half-swing goes through the well's minimum (psi changes sign strictly
   inside the cell it turns in; a swing that turns back on the barrier's side is the circulation's next passage, and
   a flip of sign where $\sigma$ jitters back over the barrier is no passage), with $a$ answering → `insufficient_time`, flag

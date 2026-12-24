@@ -919,3 +919,28 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   5x, and the loop is only 13 % faster, inside the grid's error). The record is benchmark example c0853 with the
   author's label; the disagreement is listed (`KNOWN_DISAGREEMENTS.csv`, open_question) and episode case E136 is
   `known_fail` until the author decides (dev/status.md).
+- **Dec 24, later (the author's answer on 269363 2J-1: a lone loop is a pause; and on the secular e-response).**
+  - *The pause* (`residence.is_pause`, `MMR_WELL_PAUSE_REVOLUTIONS` = 1, a convention). A residence the angle passes
+    through (crossed at both sides the same way), with no holding cycle and untested cycles of at most one counted
+    revolution, is a pause of the circulation, not a stay G4w reads as few_cycles. A one-cycle capture the well cannot
+    test reads the same and goes with it; that is the author's choice over Codex's objection above. The
+    phase-resolved restoring test was measured first and does not separate the two: over every cycle of the 334
+    two-body benchmark rows, the share of psi_dot's swing that the mean-motion part (a) carries is 0.93 or more on 99 %
+    of holding cycles, but about 0.2 on 269363's five loops, which the perihelion term turns (varpi fast at e 0.06).
+    17346 2J-1's episodes (the author's transient/high, e 0.04, four or five loops each) are turned by varpi the same
+    way (a share 0.11-0.16). So varpi-turned loops can be a resonance; what sets 269363 apart is one loop per pause.
+    Moves: 269363 uncertain/baseline_needed -> non_resonant/circulation/medium (extend), the author's label; 598244
+    11J-5's tree word (insufficient_time -> circulation), status unchanged. E136 passes; the known disagreement is
+    cleared.
+  - *The secular e-response* (`check_secular_e_response`, a column). It is read at its own cutoff,
+    `SECULAR_RESPONSE_CUTOFF_FACTOR` (3) x P_c, at most the decisive libration period /
+    `SECULAR_RESPONSE_LIBRATION_CUTOFFS` (1.5) (column `rsp_cutoff_yr`). At P_c, the forced waves the filter lets through
+    (gain 1/17 at P_c/2) fill e_dot, because the derivative multiplies each wave by its frequency: 7343 2(g-g6)+(s-s6),
+    R^2 0.03 at P_c and 0.97 at 3 P_c. On the secular benchmark it now passes 25 of 26 resonant rows (was 9), 6 of 11
+    transient (was 4), 4 of 11 non-resonant (was 0) and 1 of 17 uncertain (was 0). A window shorter than
+    `SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS` (1) response cutoff is not measured (Codex: 9068 s-2s3+s4 and 313701
+    g-g4+s4-s6, windows of 0.1 and 0.4 cutoffs, fitted R^2 0.99-1.00 on nothing): not_measured 5 -> 7. The
+    non-resonant rows that pass are circulations near the resonance: the column says whether the term drives e, not
+    whether sigma librates (Lagrange's equation holds on both sides of the separatrix); a kinematic libration (e on a
+    circle of constant radius) fails at any cutoff. It changes no status, level or episode. The panel (g) and the
+    footer say so; it stays out of Caveats.

@@ -250,9 +250,17 @@ $\dot e \propto p\sin\sigma$ and $\frac{d}{dt}\sin\frac i2 \propto q\sin\sigma$ 
 1999, eqs. 6.146 and 6.150, pp. 251–252). At finite inclination the equation for $i$ also contains the perihelion
 derivative, so even $q = 0$ need not give a zero response of $\sin\frac i2$. The package fits
 $\dot x = A\sin\sigma_f + B\cos\sigma_f + C$ for $x = e$ and/or $x = \sin\frac i2$, whichever the angle contains, with
-free amplitudes: a phase and shape diagnostic that does not enforce the theoretical coefficient. It is reported as
-`check_secular_e_response` (pass at $R^2 \ge$ `SECULAR_RESPONSE_R2_MIN` = 0.5), a column only: it changes no status
-and no confidence.
+free amplitudes: a phase and shape diagnostic that does not enforce the theoretical coefficient. Both $x$ and $\sigma$
+are low-passed at the response cutoff, `SECULAR_RESPONSE_CUTOFF_FACTOR` (3) × $P_c$ but at most the libration period /
+`SECULAR_RESPONSE_LIBRATION_CUTOFFS` (1.5) (column `rsp_cutoff_yr`): the derivative multiplies every forced wave $P_c$
+lets through by its frequency, so at $P_c$ a combination angle's forced waves fill $\dot x$ (7343
+$2(g-g_6)+(s-s_6)$: $R^2$ 0.03 at $P_c$, 0.97 at $3P_c$). A window shorter than
+`SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS` (1) response cutoff is `not_measured`: the smoothed series holds less than one
+independent value there, and any slow sine fits it. It is reported as `check_secular_e_response` (pass at
+$R^2 \ge$ `SECULAR_RESPONSE_R2_MIN` = 0.5), a column only: it changes no status and no confidence. It tells whether
+the term drives $e$ (or $i$), not whether $\sigma$ librates: the equation holds on both sides of the separatrix, so
+a circulation near the resonance passes too (56232), while a kinematic libration, the $e$ vector on a circle of
+constant radius, does not.
 
 **How long to integrate.** An `uncertain` verdict names the next check in `extend_to_years`: the baseline
 $\tfrac32 P + 2P_c$ with $P$ at least the shortest libration (500 kyr for a secular angle at the defaults), capped at

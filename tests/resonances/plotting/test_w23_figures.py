@@ -141,7 +141,7 @@ def test_an_s_term_figure_draws_the_inclination_response():
     fig = draw_long_period_combined(analysis)
     panel_f, portrait = fig.axes[6], fig.axes[8]
     assert 'sin(i/2)' in panel_f.get_ylabel()
-    assert f'R² {response.r2_i:.3g}' in [text.get_text() for text in panel_f.texts]
+    assert any(text.get_text().startswith(f'R² {response.r2_i:.3g}   cutoff ') for text in panel_f.texts)
     assert portrait.get_xlabel() == 'sin(i/2) cos σ' and portrait.get_ylabel() == 'sin(i/2) sin σ'
     bar = next(ax for ax in fig.axes if ax.get_title(loc='left').startswith('t, '))
     assert bar.get_ylabel() == ''

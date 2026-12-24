@@ -150,7 +150,8 @@ at the turn of a 281° slow swing → `uncertain` / `insufficient_time` (`arc`),
 *The moving well holds the angle* (rule G4w, P3, `MMR_WELL_RESIDENCES`; [geometry](geometry.md#residences-in-the-moving-well)).
 A two-body angle without an episode is no circulation or drift while the outer barrier of its moving well is never
 crossed (`insufficient_time`/`arc`: 435092 1M−2 before its episode was found), while a residence holds closed cycles of
-$\psi$ the well cannot test (`few_cycles`, 500732 11J−5), or when the record ends in a residence the length of half the
+$\psi$ the well cannot test (`few_cycles`, 500732 11J−5; a pause the angle passes through with one untested loop
+(`MMR_WELL_PAUSE_REVOLUTIONS`) does not count: 269363 2J−1), or when the record ends in a residence the length of half the
 loop with $a$ answering (flag `terminal_capture`, extend: 259636 1M−2).
 
 *A slow swing in the resonance's own well* (rule G5w, `slow_swing_in_well`, `MMR_SLOW_SWING_IN_WELL`).

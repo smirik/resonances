@@ -46,7 +46,10 @@ top of a double well, never an inner top that a horseshoe-like swing passes). In
   when psi's centre turns back at least once (a modulation, not a drift: 435092 1M-2+0+1), else it is no libration
   about that well (`WellResidences.centre_moved`);
 - a residence with weak cycles only is unresolved (`WellResidences.unresolved`): the decision reads it as a stretch
-  the model could not test, never as circulation (500732 0-17 kyr, 755047).
+  the model could not test, never as circulation (500732 0-17 kyr, 755047); but not a pause (`is_pause`, 2026-12-24,
+  the author's 269363 2J-1): a residence passed through, crossed at both sides the same way, with no holding cycle
+  and untested cycles of one revolution at most is a loop of a circulation, not a stay (a one-cycle capture the
+  well cannot test goes with it, the author's choice).
 
 The geometry (`geometry._measure` through `apply`) lifts and rejects only (Codex P3; the first version replaced the
 runs of sigma and moved some 70 benchmark checks of stationary records): a holding span where no accepted run of
@@ -197,6 +200,21 @@ class WellCycle:
         return self.failed in UNTESTED
 
 
+def is_pause(cycles: Sequence[WellCycle], passed_through: bool, settings: AnalysisSettings) -> bool:
+    """A residence the angle passes through (`WellResidence.passed_through`) is a pause of its circulation, not a
+    stay the well cannot test, when no cycle holds and its untested cycles make at most MMR_WELL_PAUSE_REVOLUTIONS
+    counted revolutions (`counted_revolutions`; 1: one loop on the way round; 0: off). A one-cycle capture the well cannot test reads the same and
+    goes with it (the author's choice, 2026-12-24: one loop is no stay; the best it could give is a transient of one
+    cycle). 269363 2J-1 FAIR stage 1, 20 kyr: five 306-yr loops between 49 crossings, turned by the perihelion term
+    (varpi fast at e 0.06), four contradicted or off the period law, the fifth weak at eps_w 0.14."""
+    return (
+        passed_through
+        and any(cycle.untested for cycle in cycles)
+        and not any(cycle.holds for cycle in cycles)
+        and counted_revolutions([cycle for cycle in cycles if cycle.untested]) <= settings.mmr_well_pause_revolutions
+    )
+
+
 def counted_revolutions(cycles: Sequence[WellCycle]) -> float:
     """The cycles `cycles` certify, overlapping witnesses counted once, in the convention of every episode
     ((n_TP - 1) / 2 between turning points; a 2-TP cycle closed by its return counts 1, `policy.episode_cycles`): blocks
@@ -264,6 +282,8 @@ class WellResidence:
     events: Tuple[WellEvent, ...] = ()  # its quarter-turn marks in time order (`_events`); the revolutions index them
     merged: int = 0  # crossings inside it where the well was not valid
     well_valid: bool = True  # the well is valid at every node inside it (no gap where P3 can say nothing)
+    passed_through: bool = False  # crossed at both sides the same way: one net revolution relative to the well
+    pause: bool = False  # a loop of a circulation, not a stay (`is_pause`)
 
     @property
     def holds(self) -> bool:
@@ -284,8 +304,9 @@ class WellResidence:
     @property
     def unresolved(self) -> bool:
         """Weak cycles only, the well valid throughout and no crossing merged in it: a stretch where the well exists
-        and holds the angle but cannot test its cycles."""
-        return self.well_valid and not self.merged and not self.holds and any(cycle.weak for cycle in self.cycles)
+        and holds the angle but cannot test its cycles. Not a pause of a circulation (`is_pause`)."""
+        weak = any(cycle.weak for cycle in self.cycles)
+        return self.well_valid and not self.merged and not self.holds and weak and not self.pause
 
     @property
     def spans(self) -> Tuple[Tuple[float, float], ...]:
@@ -383,6 +404,7 @@ def measure(
     crossing_times = (tw[steps] + tw[steps + 1]) / 2
     valid = track.valid_at(crossing_times) if len(steps) else np.zeros(0, dtype=bool)
     crossings = tuple(float(x) for x, ok in zip(crossing_times, valid) if ok)
+    ways = np.sign(np.diff(cells)[steps])[valid] if len(steps) else np.zeros(0)  # the direction of each valid crossing
     merged = tuple(float(x) for x, ok in zip(crossing_times, valid) if not ok)
     psi = np.where(np.isfinite(sigma), sigma - track.centre_at(t), 0.0)
     tp = geo.find_turning_points(t, psi, prominence_rad, (float(tw[0]), float(tw[-1])))
@@ -411,6 +433,7 @@ def measure(
             cycles = tuple(_revolutions(model, track, t, slow_f, identity_coefficient, events, settings))
         n_merged = int(np.searchsorted(merged_sorted, hi, 'left') - np.searchsorted(merged_sorted, lo, 'right'))
         n_invalid = int(np.searchsorted(invalid_nodes, hi + step, 'right') - np.searchsorted(invalid_nodes, lo - step, 'left'))
+        through = bool(0 < k < len(edges) - 2 and ways[k - 1] == ways[k])
         residences.append(
             WellResidence(
                 t0_yr=lo,
@@ -423,6 +446,8 @@ def measure(
                 events=events,
                 merged=n_merged,
                 well_valid=n_invalid == 0,
+                passed_through=through,
+                pause=is_pause(cycles, through, settings),
             )
         )
     return WellResidences('ok', tuple(residences), crossings, merged, track)

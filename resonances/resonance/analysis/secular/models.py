@@ -145,7 +145,8 @@ class Response:
     R = K e^|p| sin^|q|(i/2) cos(sigma), sigma = p varpi + q Omega + ..., give e_dot ~ -(p / (n a^2 e)) dR/dsigma
     ~ p sin(sigma) and the same for sin(i/2) with q: a resonant angle drives e (g-terms) and i (s-terms) at its own
     phase; a bounded angle that is only geometry does not. A column only (SECULAR_RESPONSE_R2_MIN): it changes no
-    status and no confidence (author, Q11).
+    status and no confidence (author, Q11). Read at its own cutoff, 3 P_c at most the libration period / 1.5
+    (`response.response_cutoff_yr`): it tells whether the term drives e, and a circulation near the resonance passes.
     """
 
     variables: Tuple[str, ...]  # 'e' and/or 'i': the body's elements the angle contains
@@ -156,6 +157,8 @@ class Response:
     amplitude_i_per_kyr: float = float('nan')
     phase_i_deg: float = float('nan')
     check: str = ''
+    cutoff_yr: float = float('nan')  # the response's own cutoff (`response.response_cutoff_yr`)
+    window_yr: Tuple[float, float] = (float('nan'), float('nan'))  # the window it is fitted on (`response.response_window`)
 
     def to_columns(self) -> Dict[str, Any]:
         return {
@@ -166,6 +169,7 @@ class Response:
             'rsp_i_R2': self.r2_i,
             'rsp_i_amp_per_kyr': self.amplitude_i_per_kyr,
             'rsp_i_phase_deg': self.phase_i_deg,
+            'rsp_cutoff_yr': self.cutoff_yr,
         }
 
 

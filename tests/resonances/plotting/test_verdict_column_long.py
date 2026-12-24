@@ -414,7 +414,8 @@ def test_2306_is_an_unfinished_slow_swing():
     assert column.header.chip.text == 'extend to 20 Myr'
     assert column.decided_rule == 'G5s' and _decides(column).number == '0'
     assert 'turned back' in _decides(column).answer and 'one full slow swing' in column.confidence.because
-    assert 'e-response fail' in ' · '.join(column.footer) and column.caveats == ()  # D7
+    # D7; the footer names the elements the angle contains (Codex F6): e and i for g-g6+s-s6
+    assert 'e/i-response fail (does the term drive e and i; a column)' in ' · '.join(column.footer) and column.caveats == ()
 
 
 @pytest.mark.benchmark

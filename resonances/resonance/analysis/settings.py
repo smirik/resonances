@@ -1657,6 +1657,16 @@ class AnalysisSettings:
         "centre that only drifts never turns back (convention)",
         convention=True,
     )
+    mmr_well_pause_revolutions: float = _setting(
+        1.0,
+        'MMR_WELL_PAUSE_REVOLUTIONS',
+        'float',
+        'P3, G4w: a residence the angle passes through (crossed at both sides the same way) with no holding cycle and '
+        'untested cycles of at most this many counted revolutions is a pause of its circulation, not a stay the well '
+        'cannot test (269363 2J-1, FAIR stage 1: five single 306-yr loops between 49 crossings); a one-cycle capture the '
+        "well cannot test reads the same and goes with it, the author's choice 2026-12-24; 0 = off (convention)",
+        convention=True,
+    )
     mmr_well_adiabatic_eps: float = _setting(
         0.1,
         'MMR_WELL_ADIABATIC_EPS',
@@ -1798,7 +1808,8 @@ class AnalysisSettings:
         0.2,
         'MMR_SUBRESONANCE_TIE_FRACTION',
         'float',
-        'test C: center ranges within this fraction tie; also the tie band of the theory choice (A6b: theoretical center ranges within it, W decides)',
+        'test C: center ranges within this fraction tie; also the tie band of the theory choice (A6b: theoretical center '
+        'ranges within it, W decides)',
     )
     mmr_subresonance_theory: bool = _setting(
         True,
@@ -1810,7 +1821,8 @@ class AnalysisSettings:
         20.0,
         'MMR_SUBRESONANCE_THEORY_RMS_DEG',
         'float',
-        'test D: RMS of the center about pi - arg P(beta); the theory chooses the member (A6b) only when the measured center follows it this closely',
+        'test D: RMS of the center about pi - arg P(beta); the theory chooses the member (A6b) only when the measured '
+        'center follows it this closely',
         unit='deg',
     )
     mmr_subresonance_theory_single_ratio: float = _setting(
@@ -2593,6 +2605,34 @@ class AnalysisSettings:
         '+ C with R^2 >= this; a column only, it changes no status and no confidence',
         convention=True,
     )
+    secular_response_cutoff_factor: float = _setting(
+        3.0,
+        'SECULAR_RESPONSE_CUTOFF_FACTOR',
+        'float',
+        "check_secular_e_response reads e and sigma (and sin(i/2)) low-passed at this x the angle's cutoff P_c, so that "
+        'the forced waves P_c lets through (down to P_c/2: 1/17 of their amplitude at P_c, ~1/1300 at 3 P_c) do not fill '
+        'e_dot, which multiplies each wave by its frequency (7343 2(g-g6)+(s-s6): R^2 0.03 at P_c, 0.97 at 3 P_c); never '
+        'longer than the libration period / SECULAR_RESPONSE_LIBRATION_CUTOFFS, never shorter than P_c (the author '
+        '2026-12-24) (convention)',
+        convention=True,
+    )
+    secular_response_libration_cutoffs: float = _setting(
+        1.5,
+        'SECULAR_RESPONSE_LIBRATION_CUTOFFS',
+        'float',
+        'check_secular_e_response: the response cutoff stays at most the decisive libration period / this, so that the '
+        'filter keeps the resonant term it reads (gain 0.84 at 1.5) (convention)',
+        convention=True,
+    )
+    secular_response_min_window_cutoffs: float = _setting(
+        1.0,
+        'SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS',
+        'float',
+        'check_secular_e_response is not measured when its window spans less than this x the response cutoff: shorter, '
+        'the low-passed e and sigma hold less than one independent value and any slow sine fits them (9068 s-2s3+s4, '
+        '313701 g-g4+s4-s6: windows of 0.1 and 0.4 cutoffs gave R^2 0.99-1.00) (convention)',
+        convention=True,
+    )
     secular_phase_uncertainty_factor: float = _setting(
         1.0,
         'SECULAR_PHASE_UNCERTAINTY_FACTOR',
@@ -3089,6 +3129,9 @@ POSITIVE = (
     'mmr_kin_b1_clear',
     'mmr_owner_identity_resid_max',
     'mmr_owner_identity_span_max_deg',
+    'secular_response_cutoff_factor',  # the response's cutoff is P_c times it, at most P / the next (a divisor)
+    'secular_response_libration_cutoffs',
+    'secular_response_min_window_cutoffs',
 )
 
 

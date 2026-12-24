@@ -242,7 +242,7 @@ LONG_PERIOD_LEGEND = (
     'spread, not analyzed.  (d, e, f) gray band: osculating a, e, i; black: filtered at P_c, min – max; (d) a co-orbital: '
     "dashed the planet's a, dotted the Hill-zone edges (± ZLK_COORBITAL_HILL_FACTOR r_H).",
     '(g) secular: black the rate of the element σ contains (de_f/dt for ϖ, d sin(i_f/2)/dt for Ω; both, i dashed on the '
-    'right axis), blue: A sin σ_f + B cos σ_f + C (R² written; a column, no status). ZLK: the drift of ω from its first '
+    'right axis), blue: A sin σ + B cos σ + C at the cutoff written (R²: does the term drive it; a column). ZLK: the drift of ω from its first '
     'value in turns, gray osculating, blue free (forced terms removed; net turns written): a free ω that winds makes the '
     'libration kinematic.',
     '(h) gray: σ_f; red: its center; ▼▲ turns of the center; shaded: its largest monotone pass, when ≥ 1 rev.',
@@ -737,8 +737,9 @@ def _draw_physics(ax, frame, layout, free_elements):
             target.tick_params(labelsize=layout.font_ticks_pt, length=2.5, pad=1.5)
         r2 = r2_of(analysis.response) if analysis.response is not None else float('nan')
         texts.append(f'R² {r2:.3g}' if len(names) == 1 else f'R² {name} {r2:.3g}')
-    if analysis.scale == 'centre':  # the fit of the decisive scale: the centre's cutoff, not P_c of panels (e), (f)
-        texts.append(f'at the center scale {analysis.angle.cutoff_yr / KYR:.4g} kyr')
+    cutoff = analysis.response.cutoff_yr if analysis.response is not None else float('nan')
+    if np.isfinite(cutoff):  # the response's own cutoff (3 P_c at most P/1.5), not P_c of panels (e), (f)
+        texts.append(f'cutoff {cutoff / KYR:.4g} kyr' + (' (center scale)' if analysis.scale == 'centre' else ''))
     ax.text(0.99, 0.92, '   '.join(texts), transform=ax.transAxes, ha='right', va='top', fontsize=layout.font_note_pt, color=MODEL)
 
 
@@ -775,14 +776,17 @@ def _draw_free_omega_drift(ax, frame, layout, free_elements):
 
 def _response_fit(analysis, frame, name: str):
     """The response fit of `name` ('e' or 'i') exactly as the analysis made it (`secular.response.fit_response`: the
-    decisive angle's cutoff and window, the run's filter order), so the curve of panel (g) is the fit of its R²."""
+    response's cutoff and window, the run's filter order), so the curve of panel (g) is the fit of its R²."""
     from resonances.resonance.analysis.secular.response import fit_response, response_series
     from resonances.resonance.analysis.settings import AnalysisSettings
 
     if analysis.angle is None:
         return None
     settings = replace(frame.settings if frame.settings is not None else AnalysisSettings(), filter_order=analysis.filter_order)
-    return fit_response(frame.t_yr, response_series(analysis.series, name), analysis.angle, settings)
+    response = analysis.response
+    cutoff, window = (response.cutoff_yr, response.window_yr) if response is not None else (float('nan'), None)
+    window = window if window is not None and np.all(np.isfinite(window)) else None  # not fitted: the default window
+    return fit_response(frame.t_yr, response_series(analysis.series, name), analysis.angle, settings, cutoff, window)
 
 
 # The response variables of a secular angle (`secular.response`): label of panel (g), the series, its R² on the Response

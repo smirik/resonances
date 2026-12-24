@@ -566,14 +566,14 @@ def averaging_orbit(grid, values, start):
     return orbit_in_profile(grid, values, start)
 
 
-def one_revolution(t_yr, amplitude_deg, t1, centre=None):
+def one_revolution(t_yr, amplitude_deg, t1, centre=None, speed=1.0):
     """A circulation of psi upwards that enters the well over its barrier, makes ONE revolution about the bottom (a
     pendulum-period sine from the bottom crossing at t1 to the next upward one) and leaves over the barrier on the
     other side: two turning points of psi, bracketed by three crossings of the bottom (type B, 189880 9J-4's events);
     sigma = c(t) + psi with the well's track `centre` (CosineWell's by default), a from the identity a - a* =
-    psi_dot / c."""
+    psi_dot / c. `speed` > 1 runs the loop that many times faster than the well's own loop."""
     amplitude = math.radians(amplitude_deg)
-    period = pendulum_period(amplitude)
+    period = pendulum_period(amplitude) / speed
     rate = amplitude * 2 * math.pi / period  # the sine's rate at its crossings: the circulation joins it smoothly
     psi = np.where(
         t_yr < t1,
@@ -814,3 +814,86 @@ def test_f_reads_the_swing_of_psi_about_the_well_for_an_episode_accepted_in_psi(
     assert all(not lo <= c_rate * x <= hi for (lo, hi), x in zip(swings, snapshots))
     # an episode accepted in sigma keeps sigma's reading
     assert st.well_frame(replace(episode, frame=g.FRAME_SIGMA), t, sigma) is None
+
+
+def test_a_loop_the_angle_passes_through_is_a_pause_of_the_circulation_not_an_unresolved_residence():
+    """`residence.is_pause` (2026-12-24, the author's 269363 2J-1, FAIR stage 1): a residence entered and left over the
+    barrier the same way, no cycle holding, whose untested cycles make at most MMR_WELL_PAUSE_REVOLUTIONS (1) revolution,
+    is a loop of a circulation; G4w does not read it as a stretch the well cannot test. A loop at the well's own period
+    (a one-cycle capture the well cannot test, Codex's objection) goes with it: the author's choice. A reflection (in
+    and out on one side), two untested revolutions, a residence from the window's start (500732 11J-5 0-17 kyr) and
+    the setting at 0 stay unresolved."""
+    from resonances.resonance.analysis.verdict import AngleStatus, AngleSubtype
+
+    t1 = 8000.0
+    k = 0.2 * W0**2  # eps_c = 0.2 > MMR_WELL_ADIABATIC_EPS: the revolution is weak (`CYCLE_ADIABATIC`)
+
+    def accelerating(times):
+        return RATE * times + 0.5 * k * (times - t1) ** 2
+
+    # twice as fast as the frozen 120-deg loop: period ratio 1/2, off the law (|1/2 - 1| > SEPARATRIX_PERIOD_TOL 0.2),
+    # inside the contradiction bound 1/sqrt(10); the a swing 2 x 0.88 (a sine's against the pendulum's) inside sqrt(10)
+    sigma, a, _ = one_revolution(T, 120.0, t1, accelerating, speed=2.0)
+    found = measured(sigma, a, StillCosineWell(T, accelerating))
+    (residence,) = [r for r in found.residences if r.cycles]
+    (loop,) = residence.cycles
+    assert loop.failed == res.CYCLE_ADIABATIC and loop.period_ratio == pytest.approx(0.5, abs=0.02)
+    # psi runs upwards before and after the loop: every crossing goes the same way, so every interior residence is
+    # passed through, and the first and last (bounded by the window) are not
+    assert residence.start_crossed and residence.end_crossed and residence.passed_through
+    assert all(r.passed_through for r in found.residences[1:-1])
+    assert not found.residences[0].passed_through and not found.residences[-1].passed_through
+    assert residence.pause and not residence.unresolved and not found.unresolved
+    assert g4w(found) is None  # G4 reads the circulation
+
+    # the same loop at the well's own period (ratio 1), a one-cycle capture the well cannot test: one loop is no stay
+    sigma, a, _ = one_revolution(T, 120.0, t1, accelerating)
+    found = measured(sigma, a, StillCosineWell(T, accelerating))
+    (residence,) = [r for r in found.residences if r.cycles]
+    assert residence.passed_through and residence.cycles[0].period_ratio == pytest.approx(1.0, abs=0.01)
+    assert residence.pause and not residence.unresolved and g4w(found) is None
+    # with the rule off (MMR_WELL_PAUSE_REVOLUTIONS = 0) the loop is a stretch the well cannot test again
+    off = replace(S, mmr_well_pause_revolutions=0.0)
+    (residence,) = [r for r in measured(sigma, a, StillCosineWell(T, accelerating), settings=off).residences if r.cycles]
+    assert not residence.pause and residence.unresolved
+    decision = g4w(res.WellResidences('ok', (residence,), crossings_yr=(residence.t0_yr, residence.t1_yr)))
+    assert decision.angle_status == AngleStatus.INSUFFICIENT_TIME and decision.subtype == AngleSubtype.FEW_CYCLES
+
+    def fast(t0, t1, failed, first_event=None):
+        return replace(cycle(t0, t1, failed, first_event), period_ratio=0.5)
+
+    weak = res.CYCLE_ADIABATIC
+    lone = (fast(1, 3, weak),)
+    two = (fast(1, 3, weak), fast(2, 4, weak))  # sharing an event: five turning points, two counted revolutions
+    apart = (fast(1, 3, weak), fast(5, 7, res.CYCLE_SMALL))  # a weak loop, then a small one: two revolutions
+    assert res.counted_revolutions(lone) == 1 and res.counted_revolutions(two) == res.counted_revolutions(apart) == 2
+    assert res.is_pause(lone, True, S)
+    assert not res.is_pause(lone, False, S)  # entered and left on one side: the well turned the angle back
+    assert not res.is_pause(two, True, S) and not res.is_pause(apart, True, S)  # more than a loop on the way round
+    assert res.is_pause((cycle(1, 3, weak),), True, S)  # the well's own period too (the author's choice)
+    # a lone small loop is a pause as well (Codex F5); it never made a residence unresolved (no weak cycle)
+    assert res.is_pause((fast(1, 3, res.CYCLE_SMALL),), True, S)
+    assert not res.is_pause(lone + (fast(5, 7, ''),), True, S)  # a holding cycle: no pause
+    base = dict(t0_yr=0.0, t1_yr=10.0, start_crossed=True, end_crossed=True, tp_times_yr=np.zeros(0), tp_psi_rad=np.zeros(0))
+    longer = res.WellResidence(**base, cycles=two, passed_through=True, pause=res.is_pause(two, True, S))
+    assert longer.unresolved
+    decision = g4w(res.WellResidences('ok', (longer,), crossings_yr=(0.0, 10.0)))
+    assert decision.angle_status == AngleStatus.INSUFFICIENT_TIME and decision.subtype == AngleSubtype.FEW_CYCLES
+
+
+def test_passed_through_pairs_each_residence_with_the_directions_of_its_own_valid_crossings():
+    """psi climbs over the barrier twice, falls back over it twice and climbs once more; the first crossing is where
+    the well is not valid (merged). The valid crossings go +, -, -, +: only the residence between the two falls is
+    passed through; the one between a climb and a fall (a reflection), the one between a fall and a climb and the two
+    bounded by the window are not (Codex review 2026-12-24: the directions must pair with the valid crossings only)."""
+    top = 4 * math.pi + 0.5  # psi from 0 up over pi and 3 pi, down over 3 pi and pi to -0.5, up over pi again
+    psi = np.interp(T, [0.0, 6000.0, 12000.0, float(T[-1])], [0.0, top, -0.5, 2 * math.pi])
+    first = 6000.0 * math.pi / top  # the first crossing of the barrier at pi
+
+    def invalid_near_first(nodes):
+        return np.abs(nodes - first) > 300.0
+
+    found = measured(psi, np.gradient(psi, T) / C_IDENTITY, StillCosineWell(T, lambda times: 0.0 * times, invalid_near_first))
+    assert len(found.merged_yr) == 1 and found.merged_yr[0] == pytest.approx(first, abs=10.0)
+    assert len(found.crossings_yr) == 4
+    assert [r.passed_through for r in found.residences] == [False, False, True, False, False]
