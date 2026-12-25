@@ -1,4 +1,6 @@
+import filecmp
 import os
+import shutil
 import ssl
 import uuid
 from contextlib import contextmanager
@@ -124,23 +126,41 @@ def _layout_problem(sim, names):
 
 
 def _move_aside(path: Path, reason) -> None:
-    """Move an unusable cache to `<name>.unreadable[.k]` (never overwritten: a hard link that fails on an existing
-    name, then the old name removed) and say so; a file another process moved first is left alone."""
+    """Move an unusable cache to `<name>.unreadable[.k]` (never overwritten: a hard link, or on a file system without
+    hard links (FAT, exFAT) an exclusive copy, each failing on an existing name; then the old name removed, unless
+    another process has meanwhile put a new cache there) and say so; a file another process moved first is left alone."""
     index = 0
     while True:
         aside = path.with_name(path.name + '.unreadable' + (f'.{index}' if index else ''))
         try:
-            os.link(path, aside)
+            _backup(path, aside)
             break
         except FileExistsError:
             index += 1
         except FileNotFoundError:
             return
-    path.unlink(missing_ok=True)
+    try:
+        if os.path.samefile(path, aside) or filecmp.cmp(path, aside, shallow=False):
+            path.unlink()
+    except FileNotFoundError:
+        pass
     logger.warning(
         f"Solar-system cache {path} cannot be used with REBOUND {rebound.__version__} ({reason}); moved to {aside}. "
         "The planets are fetched from Horizons again at the same date (docs/config.md, SOLAR_SYSTEM_FILE)."
     )
+
+
+def _backup(path: Path, aside: Path) -> None:
+    """`aside` as a copy of `path`; FileExistsError when `aside` exists, FileNotFoundError when `path` is gone."""
+    try:
+        os.link(path, aside)
+        return
+    except (FileExistsError, FileNotFoundError):
+        raise
+    except OSError:  # no hard links on this file system
+        pass
+    with open(path, 'rb') as source, open(aside, 'xb') as target:
+        shutil.copyfileobj(source, target)
 
 
 def _read_cache(path: Path, names):
@@ -163,10 +183,16 @@ def load_solar_cache(path: Path, names=None):
     i.e. resonances 1.1.0 and earlier, or a damaged one) or it is not the engine's system `names` (`_layout_problem`).
     Such a file is read once more (another process may have replaced it) and then moved aside (`_move_aside`); the
     caller builds the system again from Horizons at the same date. A file that cannot be opened (an I/O or encoding
-    error) is not touched: the error is raised."""
-    sim, problem = _read_cache(path, names)
+    error) is not touched: the error is raised; a file that is gone is a cache miss."""
+    try:
+        sim, problem = _read_cache(path, names)
+    except FileNotFoundError:  # moved aside by another process meanwhile: a cache miss
+        return None
     if sim is None:
-        sim, problem = _read_cache(path, names) if path.exists() else (None, None)
+        try:  # another process may have replaced or moved it meanwhile
+            sim, problem = _read_cache(path, names)
+        except FileNotFoundError:
+            sim, problem = None, None
         if sim is None:
             if problem is not None:
                 _move_aside(path, problem)

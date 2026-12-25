@@ -120,10 +120,10 @@ def layout_sim(names):
     planet at its mean distance (what `data.solar_layout` checks). For tests that stand in a cache."""
     from rebound.simulation import Simulation  # the class itself: tests patch rebound.Simulation
 
-    from resonances.data.const import PLANETS_AXIS
+    from resonances.data.const import PLANETS_AXIS, PLANETS_MASS
 
     sim = Simulation()
     sim.add(m=1.0, name=names[0])
     for name in names[1:]:
-        sim.add(m=1e-9, a=PLANETS_AXIS[name], primary=sim.particles[0], name=name)
+        sim.add(m=PLANETS_MASS[name], a=PLANETS_AXIS[name], primary=sim.particles[0], name=name)
     return sim

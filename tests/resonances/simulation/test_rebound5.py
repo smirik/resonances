@@ -1,6 +1,7 @@
 """REBOUND 5: the package's integrator names, integrator options that survive setup, and old (REBOUND 4) caches."""
 
 import logging
+import os
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ import pytest
 import rebound
 
 from resonances.resonance.analysis.mmr.io import PLANET_NAMES_ORDER, solar_system_longitudes
-from resonances.data.const import PLANETS_AXIS, SOLAR_SYSTEM_WITH_SUN
+from resonances.data.const import PLANETS_AXIS, PLANETS_MASS, SOLAR_SYSTEM_WITH_SUN
 from resonances.data.solar_layout import layout_problem
 from resonances.simulation.integration import IntegrationEngine, load_solar_cache, saba_type, set_integrator
 from tests.tools import TEST_CACHE, layout_sim
@@ -155,7 +156,7 @@ def _layout(path, names, axes=None):
     sim.add(m=1.0, name=names[0])
     for index, name in enumerate(names[1:]):
         a = PLANETS_AXIS[name] if axes is None else axes[index]
-        sim.add(m=1e-9, a=a, primary=sim.particles[0], name=name)
+        sim.add(m=PLANETS_MASS[name], a=a, primary=sim.particles[0], name=name)
     sim.save_to_file(str(path))
 
 
@@ -203,9 +204,19 @@ def test_cache_of_wrong_states_units_or_epoch_is_moved_aside():
     sim = layout_sim(names)
     sim.particles[9].vx = float('nan')
     cases['nan-pluto'] = sim
-    sim = layout_sim(names)
-    sim.G = 4 * np.pi**2
+    sim = rebound.Simulation()
+    sim.G = 4 * np.pi**2  # a consistent system in au, solar masses and years: every orbit as in the package's units
+    sim.add(m=1.0)
+    for name in names[1:]:
+        sim.add(m=PLANETS_MASS[name], a=PLANETS_AXIS[name], primary=sim.particles[0])
+    assert layout_problem(sim, names) is None  # only the units tell it apart
     cases['units'] = sim
+    sim = layout_sim(names)
+    sim.particles[5].m = 0.0
+    cases['massless-jupiter'] = sim
+    sim = layout_sim(names)
+    sim.particles[1].m, sim.particles[5].m = sim.particles[5].m, sim.particles[1].m
+    cases['mercury-jupiter-masses'] = sim
     sim = layout_sim(names)
     sim.t = 0.1
     cases['epoch'] = sim
@@ -223,13 +234,22 @@ def test_cache_of_wrong_states_units_or_epoch_is_moved_aside():
     earth = swapped.particles[3]
     swapped.add(m=earth.m / 0.0123, x=earth.x + 0.00257, y=earth.y, z=earth.z, vx=earth.vx, vy=earth.vy, vz=earth.vz)
     assert 'not the Moon' in layout_problem(swapped, moon_names)
+    coincident = layout_sim(moon_names[:-1])
+    earth = coincident.particles[3]
+    coincident.add(m=earth.m * 0.0123, x=earth.x, y=earth.y, z=earth.z, vx=earth.vx, vy=earth.vy, vz=earth.vz)
+    assert 'not the Moon' in layout_problem(coincident, moon_names)  # a singular pair, NaN after one IAS15 step
 
 
-def test_a_cache_that_cannot_be_opened_is_not_moved():
+def test_a_cache_that_cannot_be_opened_is_not_moved(monkeypatch):
     """An I/O failure is not a bad archive: a directory in the cache's place raises and stays where it is."""
     folder = Path(TEST_CACHE) / 'unopenable'
     shutil.rmtree(folder, ignore_errors=True)
     (folder / 'solar-0.bin').mkdir(parents=True)
+
+    def no_move(*args):
+        raise AssertionError('an I/O failure must not move the cache aside')
+
+    monkeypatch.setattr('resonances.simulation.integration._move_aside', no_move)
     with pytest.raises(OSError):
         load_solar_cache(folder / 'solar-0.bin', list(SOLAR_SYSTEM_WITH_SUN))
     assert (folder / 'solar-0.bin').is_dir() and not (folder / 'solar-0.bin.unreadable').exists()
@@ -253,6 +273,81 @@ def test_move_aside_never_overwrites_a_backup():
     _move_aside(path, 'test')  # gone already (another process moved it): nothing happens
 
 
+def test_move_aside_without_hard_links_copies(monkeypatch):
+    """On a file system without hard links (FAT, exFAT: OSError ENOTSUP) the backup is an exclusive copy, which still
+    never replaces an existing backup."""
+    import errno
+
+    from resonances.simulation.integration import _move_aside
+
+    def unsupported(*args):
+        raise OSError(errno.ENOTSUP, 'hard links not supported')
+
+    monkeypatch.setattr('resonances.simulation.integration.os.link', unsupported)
+    folder = Path(TEST_CACHE) / 'no-links'
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    path = folder / 'solar-0.bin'
+    (folder / 'solar-0.bin.unreadable').write_bytes(b'older')
+    path.write_bytes(b'old')
+    _move_aside(path, 'test')
+    assert (folder / 'solar-0.bin.unreadable').read_bytes() == b'older'
+    assert (folder / 'solar-0.bin.unreadable.1').read_bytes() == b'old' and not path.exists()
+
+
+def test_move_aside_keeps_a_cache_published_meanwhile(monkeypatch):
+    """Another process publishes a new cache (os.replace) after the backup is made: the new file is not removed."""
+    from resonances.simulation import integration
+
+    folder = Path(TEST_CACHE) / 'published-meanwhile'
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    path = folder / 'solar-0.bin'
+    path.write_bytes(b'old')
+    backup = integration._backup
+
+    def backup_then_publish(source, aside):
+        backup(source, aside)
+        (folder / 'new.tmp').write_bytes(b'new')
+        os.replace(folder / 'new.tmp', path)
+
+    monkeypatch.setattr(integration, '_backup', backup_then_publish)
+    integration._move_aside(path, 'test')
+    assert path.read_bytes() == b'new' and (folder / 'solar-0.bin.unreadable').read_bytes() == b'old'
+
+
+def test_catalogue_needs_the_package_units_and_checks_the_moon(caplog):
+    """The catalogue reads longitudes only from a system in the package's units (G = 1, a finite t) and checks a Moon
+    system whole: a Moon on top of the Earth (a singular pair) gives no catalogue."""
+    from resonances.data.const import SOLAR_SYSTEM_WITH_MOON
+
+    folder = Path(TEST_CACHE) / 'catalogue-units'
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    names = list(SOLAR_SYSTEM_WITH_SUN)
+    cases = {}
+    sim = layout_sim(names)
+    sim.G = 4 * np.pi**2
+    cases['units'] = sim
+    sim = layout_sim(names)
+    sim.t = float('nan')
+    cases['nan-epoch'] = sim
+    moon = list(SOLAR_SYSTEM_WITH_MOON)
+    sim = layout_sim(moon[:-1])
+    earth = sim.particles[3]
+    sim.add(m=earth.m * 0.0123, x=earth.x + 0.00257, y=earth.y, z=earth.z, vx=earth.vx, vy=earth.vy + 6e-3, vz=earth.vz, name='Moon')
+    assert layout_problem(sim, moon) is None
+    _saved(folder / 'moon.bin', sim)
+    assert solar_system_longitudes(folder / 'moon.bin') is not None
+    sim.particles[10].xyz, sim.particles[10].vxyz = sim.particles[3].xyz, sim.particles[3].vxyz
+    cases['moon-on-the-earth'] = sim  # the first nine pass; only the whole Moon system's check sees it
+    for case, sim in cases.items():
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            assert solar_system_longitudes(_saved(folder / f'{case}.bin', sim)) is None, case
+        assert 'no catalogue' in caplog.text, case
+
+
 def test_force_keeps_an_unreadable_cache(monkeypatch):
     """create_solar_system(force=True) over a REBOUND 4 cache moves the old file aside before writing the new one."""
     original = rebound.Simulation.add
@@ -262,7 +357,7 @@ def test_force_keeps_an_unreadable_cache(monkeypatch):
             index = SOLAR_SYSTEM_WITH_SUN.index(particle)
             if index == 0:
                 return original(self, m=1.0)
-            return original(self, m=1e-9, a=PLANETS_AXIS[particle], primary=self.particles[0])
+            return original(self, m=PLANETS_MASS[particle], a=PLANETS_AXIS[particle], primary=self.particles[0])
         return original(self, particle, **kwargs)
 
     monkeypatch.setattr(rebound.Simulation, 'add', from_horizons)
@@ -320,7 +415,9 @@ def test_named_cache_gives_catalogue_longitudes():
     for index, name in enumerate(PLANET_NAMES_ORDER):
         # M away from 0: REBOUND <5.2 (as 4.x) takes E from acos, ~sqrt(eps)/e rad off at the pericentre
         M, omega, Omega = 0.4 + 0.3 * index, 0.2 + 0.1 * index, 1.0 + 0.05 * index
-        sim.add(m=1e-9, a=PLANETS_AXIS[name], e=0.01, inc=0.01, M=M, omega=omega, Omega=Omega, name=name, primary=sim.particles[0])
+        sim.add(
+            m=PLANETS_MASS[name], a=PLANETS_AXIS[name], e=0.01, inc=0.01, M=M, omega=omega, Omega=Omega, name=name, primary=sim.particles[0]
+        )
         expected[name] = (M + omega + Omega) % (2 * np.pi)
     path = folder / 'solar-named.bin'
     sim.save_to_file(str(path))
@@ -332,7 +429,7 @@ def test_named_cache_gives_catalogue_longitudes():
     unnamed = rebound.Simulation()
     unnamed.add(m=1.0)
     for index in range(len(PLANET_NAMES_ORDER)):
-        unnamed.add(m=1e-9, a=PLANETS_AXIS[PLANET_NAMES_ORDER[index]], primary=unnamed.particles[0])
+        unnamed.add(m=PLANETS_MASS[PLANET_NAMES_ORDER[index]], a=PLANETS_AXIS[PLANET_NAMES_ORDER[index]], primary=unnamed.particles[0])
     path = folder / 'solar-unnamed.bin'
     unnamed.save_to_file(str(path))
     assert solar_system_longitudes(path) is None
@@ -340,28 +437,32 @@ def test_named_cache_gives_catalogue_longitudes():
 
 def test_catalogue_reads_positions_not_names(caplog):
     """REBOUND 5 can restore names wrongly (dev/pitfalls.md), so the catalogue reads Mercury..Neptune by position:
-    names in another order change nothing, a body that is not its position's planet (Saturn's a where Jupiter's should
-    be) gives no catalogue."""
+    names in another order change nothing; a body that is not its position's planet gives no catalogue, also when the
+    file is still ordered outward (Pluto's orbit in Neptune's place: an outward-order test passes it)."""
     folder = Path(TEST_CACHE) / 'positions'
     shutil.rmtree(folder, ignore_errors=True)  # a fresh folder: files left by an earlier test would be appended to
     folder.mkdir(parents=True)
     order = list(PLANET_NAMES_ORDER)
     order[4], order[5] = order[5], order[4]
-    for case, names, axes in (
-        ('relabelled', order, [PLANETS_AXIS[name] for name in PLANET_NAMES_ORDER]),
-        ('reordered', order, [PLANETS_AXIS[name] for name in order]),
+    pluto_for_neptune = list(PLANET_NAMES_ORDER[:-1]) + ['Pluto']
+    for case, names, bodies in (
+        ('relabelled', order, PLANET_NAMES_ORDER),
+        ('reordered', order, order),
+        ('pluto-for-neptune', PLANET_NAMES_ORDER, pluto_for_neptune),
     ):
         sim = rebound.Simulation()
         sim.add(m=1.0, name='Sun')
-        for index, (name, a) in enumerate(zip(names, axes)):
-            sim.add(m=1e-9, a=a, M=0.4 + 0.3 * index, name=name, primary=sim.particles[0])
+        for index, (name, body) in enumerate(zip(names, bodies)):
+            sim.add(m=PLANETS_MASS[body], a=PLANETS_AXIS[body], M=0.4 + 0.3 * index, name=name, primary=sim.particles[0])
         sim.save_to_file(str(folder / f'{case}.bin'))
     _, longitudes = solar_system_longitudes(folder / 'relabelled.bin')
     for index, name in enumerate(PLANET_NAMES_ORDER):
         assert longitudes[name] % (2 * np.pi) == pytest.approx(0.4 + 0.3 * index, abs=1e-9)
-    with caplog.at_level(logging.WARNING):
-        assert solar_system_longitudes(folder / 'reordered.bin') is None
-    assert 'no catalogue' in caplog.text
+    for case in ('reordered', 'pluto-for-neptune'):
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            assert solar_system_longitudes(folder / f'{case}.bin') is None, case
+        assert 'no catalogue' in caplog.text, case
 
 
 def test_names_can_come_back_wrong_in_the_writers_process():
@@ -379,7 +480,7 @@ def test_names_can_come_back_wrong_in_the_writers_process():
         writer = rebound.Simulation()
         writer.add(m=1.0, name='Sun')
         for name in PLANET_NAMES_ORDER:
-            writer.add(m=1e-9, a=PLANETS_AXIS[name], name=name, primary=writer.particles[0])
+            writer.add(m=PLANETS_MASS[name], a=PLANETS_AXIS[name], name=name, primary=writer.particles[0])
         states = [(p.m, p.x, p.vy) for p in writer.particles]
         path.unlink(missing_ok=True)
         writer.save_to_file(str(path))
@@ -402,7 +503,15 @@ def test_cache_is_written_anew_never_appended(monkeypatch):
                 fetches.append(particle)
                 return original(self, m=1.0, name='Sun (10)')
             M = 0.1 * len(fetches)
-            return original(self, m=1e-9, a=PLANETS_AXIS[particle], e=0.05, M=M, primary=self.particles[0], name=f'{particle} Barycenter')
+            return original(
+                self,
+                m=PLANETS_MASS[particle],
+                a=PLANETS_AXIS[particle],
+                e=0.05,
+                M=M,
+                primary=self.particles[0],
+                name=f'{particle} Barycenter',
+            )
         return original(self, particle, **kwargs)
 
     original = rebound.Simulation.add

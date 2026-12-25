@@ -24,6 +24,7 @@ import functools
 import gzip
 import json
 import logging
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -208,13 +209,18 @@ def _read_solar_system(path: str, mtime: float, frame: str = 'heliocentric') -> 
     import rebound
 
     from resonances.data.frames import ElementsFrame
+    from resonances.data.const import SOLAR_SYSTEM_WITH_MOON
     from resonances.data.solar_layout import layout_problem
 
     try:
         sim = rebound.Simulation(path)
         orbits = ElementsFrame(sim, sim.N, frame=frame).orbits()
         named = any(sim.particles[i].name for i in range(sim.N))
-        problem = layout_problem(sim, ('Sun', *PLANET_NAMES_ORDER))
+        # a Moon system (option solar_system_moon) is checked whole, the Moon included; the catalogue reads the first nine
+        names = SOLAR_SYSTEM_WITH_MOON if sim.N == len(SOLAR_SYSTEM_WITH_MOON) else ('Sun', *PLANET_NAMES_ORDER)
+        problem = layout_problem(sim, names)
+        if not problem and (sim.G != 1.0 or not math.isfinite(sim.t)):
+            problem = f'G = {sim.G}, t = {sim.t}: not the package units'
     except Exception as error:  # noqa: BLE001 - a REBOUND 4 cache or an unreadable file: no catalogue
         logger.warning(f'solar-system cache {path} not read ({type(error).__name__}: {error}): no catalogue longitudes')
         return None

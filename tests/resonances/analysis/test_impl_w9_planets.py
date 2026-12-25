@@ -276,12 +276,12 @@ def test_without_lambda_j0_there_is_no_search():
 def _write_solar_system(path, longitudes, t=0.0):
     import rebound
 
-    from resonances.data.const import PLANETS_AXIS
+    from resonances.data.const import PLANETS_AXIS, PLANETS_MASS
 
     sim = rebound.Simulation()
     sim.add(m=1.0, name='Sun')
     for name in ('Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'):
-        sim.add(m=1e-9, a=PLANETS_AXIS[name], e=0.01, l=longitudes[name], name=name, primary=sim.particles[0])
+        sim.add(m=PLANETS_MASS[name], a=PLANETS_AXIS[name], e=0.01, l=longitudes[name], name=name, primary=sim.particles[0])
     sim.t = t * TWO_PI
     sim.save_to_file(str(path))
 

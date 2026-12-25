@@ -45,7 +45,7 @@ Things that cost a session hours. Each says what happens and what to do instead.
   that address was used by the writer (its simulation freed in the same process) or an archive holds several
   snapshots, a name is matched again under another planet: about 1 read in 3000 in one process, 38 of 300 appended
   writes. States and order are never touched. So the package reads the solar-system cache by position and checks each
-  position from the states (`data.solar_layout.layout_problem`: heliocentric a within 10 % of the planet's, the Moon
+  position from the states (`data.solar_layout.layout_problem`: heliocentric a within 10 % and mass within a factor 2 of the planet's, the Moon
   beside the Earth; an ordered-outward test alone let Neptune and Pluto swap),
   writes it as one snapshot (tmp file + `os.replace`), and tests never assert names read back in the writer's process.
 - **REBOUND 5.2.0-5.2.5 anomalies**: E is taken from asin(v_r d / (n a^2 e)); rounding past 1 near E = +-pi/2 gives

@@ -3,17 +3,20 @@
 REBOUND 5 can restore particle names wrongly after a read (dev/pitfalls.md), so the engine and the MMR catalogue read
 the planets by position (Sun, Mercury..Neptune, Pluto, then the Moon when it is a separate body) and check here that
 each position holds that body: every heliocentric a within `AXIS_TOLERANCE` of its mean value (the caches of 1990-2027
-are within 1 %; the bands do not overlap, Neptune and Pluto included), the Moon lighter than the Earth and within
-`MOON_MAX_DISTANCE_AU` of it, finite states and masses.
+are within 1 %; the bands do not overlap, Neptune and Pluto included) and every mass within a factor `MASS_FACTOR` of
+its value (a massless or exchanged planet fails), the Moon at its distance from the Earth (`MOON_DISTANCE_AU`) with
+its mass ratio, finite states.
 """
 
 import math
 from typing import Optional, Sequence
 
-from resonances.data.const import PLANETS_AXIS
+from resonances.data.const import PLANETS_AXIS, PLANETS_MASS
 
 AXIS_TOLERANCE = 0.1  # relative; measured: at most 0.0094 over the 44 caches of 2026-12-25
-MOON_MAX_DISTANCE_AU = 0.01  # the Moon is 0.00257 au from the Earth
+MASS_FACTOR = 2.0  # measured: 1.00-1.012 (the Earth-Moon barycentre), Pluto 1.12 (Pluto-Charon)
+MOON_DISTANCE_AU = (0.0015, 0.004)  # the Moon's orbit: 0.0024-0.0027 au from the Earth
+MOON_MASS_RATIO = 0.0123  # Moon / Earth
 
 
 def _state_problem(sim, names: Sequence[str]) -> Optional[str]:
@@ -31,16 +34,23 @@ def _body_problem(sim, names: Sequence[str], i: int) -> Optional[str]:
     if name == 'Moon':
         earth = sim.particles[names.index('Earth')]
         distance = math.dist(p.xyz, earth.xyz)
-        if p.m < earth.m and distance < MOON_MAX_DISTANCE_AU:
+        ratio = p.m / earth.m if earth.m > 0 else math.inf
+        if MOON_DISTANCE_AU[0] < distance < MOON_DISTANCE_AU[1] and _within_factor(ratio, MOON_MASS_RATIO):
             return None
         return f'particle {i} is not the Moon (m = {p.m:.3e}, {distance:.4f} au from the Earth)'
     try:
         a = p.orbit(primary=sun).a
     except ValueError as error:  # coincident with the Sun, ...
         return f'particle {i} ({name}): {error}'
-    if abs(a / PLANETS_AXIS[name] - 1) <= AXIS_TOLERANCE:
-        return None
-    return f'particle {i} has a = {a:.3f} au, not {name} ({PLANETS_AXIS[name]:.3f} au)'
+    if abs(a / PLANETS_AXIS[name] - 1) > AXIS_TOLERANCE:
+        return f'particle {i} has a = {a:.3f} au, not {name} ({PLANETS_AXIS[name]:.3f} au)'
+    if not _within_factor(p.m / sun.m, PLANETS_MASS[name]):
+        return f'particle {i} has m = {p.m / sun.m:.3e} solar masses, not {name} ({PLANETS_MASS[name]:.3e})'
+    return None
+
+
+def _within_factor(value: float, expected: float) -> bool:
+    return expected / MASS_FACTOR <= value <= expected * MASS_FACTOR
 
 
 def layout_problem(sim, names: Sequence[str]) -> Optional[str]:

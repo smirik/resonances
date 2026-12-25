@@ -24,7 +24,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 
 import resonances
-from resonances.simulation.integration import set_integrator
+from resonances.simulation.integration import integrator_name, is_saba, set_integrator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
@@ -50,10 +50,10 @@ def integrate(args):
     # The results in results/ were measured with REBOUND 4 (sim.ri_whfast / sim.ri_saba); REBOUND 5 spells it so.
     set_integrator(sim, args.integrator)
     sim.dt = args.dt if args.dt is not None else args.dt_days / 365.25 * 2 * np.pi
-    if args.integrator.lower() == "whfast":
+    if integrator_name(args.integrator) == "whfast":
         sim.integrator.safe_mode = 0
         sim.integrator.corrector = 11
-    elif "saba" in args.integrator.lower():
+    elif is_saba(args.integrator):
         sim.integrator.safe_mode = 0
     if args.gr:
         # Post-Newtonian precession of the planets (needs REBOUNDx: uv run --with reboundx ...).
