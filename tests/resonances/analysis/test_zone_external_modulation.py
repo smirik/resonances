@@ -114,7 +114,7 @@ def test_a_record_too_short_for_the_cutoff_has_a_standing_separatrix():
     assert zone.eccentricity_modulation(series, slow, context, t).eq_dk_over_k > 0.05  # the old reading
     new = zone.eccentricity_modulation(series, slow, context, t, 200.0, S)
     assert new.external_unresolved
-    assert new.eq_dk_over_k == 0.0
+    assert new.eq_dk_over_k == pytest.approx(0.0, abs=1e-12)  # a constant up to rounding (1e-16 on Linux)
     assert np.allclose(new.omega_rel, 1.0)
     # 2 x 3 x 160 yr = 960 yr < 1000 yr: resolved again
     assert not zone.eccentricity_modulation(series, slow, context, t, 160.0, S).external_unresolved
