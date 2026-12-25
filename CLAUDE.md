@@ -129,6 +129,15 @@ For tests:
 - The maintainer's visual verdict overrides old labels and algorithmic statuses. Labels produced by Claude or by an LLM judge are marked as such and never count as the maintainer's.
 - The category and reason in `KNOWN_DISAGREEMENTS.csv` and `known_fail`/`known_reason` in `EPISODE_EXPECTATIONS.csv` are Claude's reading, not labels; a change that makes an episode case pass or fail updates its flag with a reason.
 
+## Releases
+
+- A release PR (into `main`) is public: write only what any reader needs, in this order: key features in plain words;
+  upgrade notes; a table of new or changed settings with links to their docs sections; benchmark changes as "object,
+  resonance and record: before → after, why" (no label provenance); fixes; checks; known limitations.
+- The maintainer's own steps (tag, `make publish`, `make publish-docs`, tokens) are given to the maintainer in the chat, never put into the PR.
+- The squash commit gets a short summary with one `Co-Authored-By` line (`gh pr merge --squash --body-file`), not the
+  concatenated commit messages.
+
 ## Code style
 
 - Formatting: `black` (default settings). Linting: `flake8`.
