@@ -39,6 +39,19 @@ Things that cost a session hours. Each says what happens and what to do instead.
   with `tests.tools.same_values`; the package's own comparisons are list membership and dict keys, where identity decides first (probed on
   test-fast 2026-11-16: no decision reads `==` of two nan-holding dataclasses).
 
+- **REBOUND 5 particle names are not reliable after a read** (5.1.1 and 5.2.5, `src/binarydata.c`, "Restore
+  names"): each particle's stored name pointer is matched against every original pointer of the archive's name list
+  without stopping at the first match, and the match replaces the pointer by the address of the string just read. When
+  that address was used by the writer (its simulation freed in the same process) or an archive holds several
+  snapshots, a name is matched again under another planet: about 1 read in 3000 in one process, 38 of 300 appended
+  writes. States and order are never touched. So the package reads the solar-system cache by position and checks its
+  layout from the states (`integration._same_layout`, `mmr.io._read_solar_system`: planets 1-8 ordered outward),
+  writes it as one snapshot (tmp file + `os.replace`), and tests never assert names read back in the writer's process.
+- **REBOUND 5.2.0-5.2.5 anomalies**: E is taken from asin(v_r d / (n a^2 e)); rounding past 1 near E = +-pi/2 gives
+  M = l = NaN (a = 1, e = 0.01, M = pi/2 - e), and v_r = 0 gives M = 0 at the apocentre. Pinned `rebound<5.2`; the test
+  `test_anomalies_are_finite_at_quadrature_and_pi_at_apocentre` fails on a version that still has it. 5.1.1 (like 4.x)
+  takes E from acos and loses ~sqrt(eps)/e rad at the pericentre.
+
 ## Units, epochs, data
 
 - **`INTEGRATION_DT` is in REBOUND units:** 1.0 = 1/(2π) yr ≈ 58 d, not one year. A 33128 rerun with "1 yr" diverged

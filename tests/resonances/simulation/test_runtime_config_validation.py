@@ -16,6 +16,7 @@ These tests focus on:
 import pytest
 import tempfile
 import os
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from resonances.simulation import Simulation
@@ -64,8 +65,9 @@ class TestRuntimeConfigValidation:
 
         def track_integrator_set(self, value):
             parameter_history.append(('integrator', value))
-            # REBOUND 5: the name selects the integrator, whose options (type, safe_mode) are set on its state object
-            mock_sim._integrator = Mock()
+            # REBOUND 5: the name selects the integrator, whose options (type, safe_mode) are set on its state object;
+            # selecting it resets them, so the package selects it only once
+            mock_sim._integrator = SimpleNamespace(name=value.encode(), type='DEFAULT', safe_mode=1)
 
         def track_dt_set(self, value):
             parameter_history.append(('dt', value))
@@ -93,8 +95,7 @@ class TestRuntimeConfigValidation:
         integrator_sets = [p for p in parameter_history if p[0] == 'integrator']
         dt_sets = [p for p in parameter_history if p[0] == 'dt']
 
-        assert len(integrator_sets) == 3
-        assert all(p[1] == 'saba' for p in integrator_sets)
+        assert integrator_sets == [('integrator', 'saba')]  # never reselected: that would reset the options
         assert mock_sim.integrator.type == '10_6_4'
 
         assert len(dt_sets) == 3

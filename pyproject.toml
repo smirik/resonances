@@ -27,7 +27,7 @@ dependencies = [
     # Astronomy specific
     "astropy>=7.1.0",
     "astroquery>=0.4.10",
-    "rebound>=5.2.5,<6",
+    "rebound>=5.1.1,<5.2",  # 5.2.0-5.2.5 compute E with asin: M, l = NaN at E = +-pi/2 (rounding), 0 at apocentre
     "astdys>=1.0.2",
     # Utilities
     "tqdm>=4.67.1",

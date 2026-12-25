@@ -8,28 +8,31 @@ All notable changes to `resonances` are listed here. The format follows
 
 ### Changed
 
-- Requires REBOUND 5 (`rebound>=5.2.5,<6`). The integrator names stay REBOUND 4's (`SABA(10,6,4)` by default,
-  `SABA(8,6,4)`, `SABACM4`, `whfast`, `ias15`, ...) and select the same method; options set on
-  `sim.integration_engine.sim.integrator` before `run()` (IAS15's `epsilon`, ...) are kept, as before. Particles are
-  named (`name=`) instead of hashed.
-- The solar-system cache is written as a new file (a temporary file, then renamed), never appended to: REBOUND 5.2.5
-  can restore the particle names of an archive written several times wrongly. The MMR catalogue reads the planets'
-  longitudes only from a cache whose names are in the expected order; otherwise it reads none and logs a warning.
-- Integrations are not bit-identical to REBOUND 4: the same state and settings differ at round-off from the first step
-  (4·10⁻¹⁶ AU), ~5·10⁻⁸ AU after 1 kyr with SABA(10,6,4) or WHFast at dt = 1. Chaotic and planet-crossing orbits
-  therefore diverge from runs made with 1.1.0, as between any two machines.
-- Saved series: `Omega` is in [0, 2π) (REBOUND 5.2 wraps the node there; it was (−π, π]) and `varpi` = Ω + ω in
-  [0, 4π). Every angle is built from integer combinations and read modulo 2π, so no analysis changes.
+- Requires REBOUND 5.1 (`rebound>=5.1.1,<5.2`; 5.2.0 to 5.2.5 compute the eccentric anomaly with an arcsine that gives
+  NaN for the mean anomaly and longitude near E = ±π/2 and 0 at the apocentre). The integrator names stay REBOUND 4's
+  (`SABA(10,6,4)` by default, `SABA(8,6,4)`, `SABACM4`, `whfast`, `whc`, `ias15`, ...; spaces and case ignored) and
+  select the same method; options set on `sim.integration_engine.sim.integrator` before `run()` (IAS15's `epsilon`,
+  ...) are kept, as before. Particles are named (`name=`) instead of hashed; a numeric body name becomes a string.
+- The solar-system cache is written as a new file (a temporary file, then renamed), never appended to, and read by
+  position: REBOUND 5 can restore particle names wrongly (an appended archive, or a read in the process that wrote
+  the file). A cache of another set of bodies, or whose planets are not ordered outward, is moved aside and fetched
+  again; the MMR catalogue reads no longitudes from such a file and logs a warning.
+- Integrations are not bit-identical to REBOUND 4: the same state and settings differ at round-off from the first step,
+  ~3·10⁻⁶ AU after 2 kyr with SABA(10,6,4) or WHFast at dt = 1 (IAS15 7·10⁻⁹ AU). Chaotic and planet-crossing orbits
+  therefore diverge from runs made with 1.1.0, as between any two machines. Orbital elements of the same state equal
+  REBOUND 4's to 4·10⁻¹³, in the same ranges.
 - All other dependencies are updated to their latest versions (astropy 8.0.3, astroquery 0.4.12, pyarrow 27,
   cryptography 51, ...).
 
 ### Upgrade notes
 
 - Solar-system caches written by 1.1.0 and earlier (`cache/solar-*.bin`, REBOUND 4 archives) cannot be read by
-  REBOUND 5. On the first run such a file is renamed to `<file>.rebound4` and the planets are fetched from Horizons
+  REBOUND 5. On the first run such a file is renamed to `<file>.unreadable` and the planets are fetched from Horizons
   again at the same date, with a warning ([Configuration](docs/config.md#integration-options), `SOLAR_SYSTEM_FILE`).
   A run that must start from exactly the old states rebuilds the cache from them with REBOUND 4.
-- Runs and checkpoints saved by earlier versions are read as before: they hold CSV series and JSON, no REBOUND archive.
+- Finished runs (CSV series and JSON, no REBOUND archive) are read and restored as before. An interrupted batch run of
+  1.1.0 resumes its remaining batches on REBOUND 5, so its bodies come from two REBOUND versions; rerun it from the
+  start to keep one. An interrupted clone run is refused (its checkpoint records the REBOUND version).
 
 ## [1.1.0] - 2026-12-25
 

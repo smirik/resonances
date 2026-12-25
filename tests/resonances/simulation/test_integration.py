@@ -9,8 +9,9 @@ This module tests the IntegrationEngine class.
 import pytest
 from unittest.mock import MagicMock, Mock, patch
 
+from resonances.data.const import SOLAR_SYSTEM_WITH_SUN
 from resonances.simulation import SimulationConfig, IntegrationEngine
-from tests.tools import assert_com_at_origin, integrator_of, rebound_test_sim
+from tests.tools import assert_com_at_origin, integrator_of, layout_sim, rebound_test_sim
 
 
 class TestIntegrationEngine:
@@ -51,7 +52,7 @@ class TestIntegrationEngine:
     def test_create_solar_system_load(self, mock_simulation):
         """Test loading existing solar system."""
         # Mock the simulation
-        mock_sim = Mock()
+        mock_sim = layout_sim(SOLAR_SYSTEM_WITH_SUN)  # a cache of the expected layout
         mock_simulation.return_value = mock_sim
 
         # Mock file existing
@@ -61,6 +62,7 @@ class TestIntegrationEngine:
         # Verify simulation was loaded from file
         mock_simulation.assert_called_once()
         assert mock_simulation.call_args.args[0].endswith('.bin')
+        assert self.engine.sim is mock_sim
 
     def test_setup_integrator_saba_alternative(self):
         """Test integrator setup for SABA with different parameters."""

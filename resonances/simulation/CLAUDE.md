@@ -71,7 +71,7 @@ User docs: `docs/output.md`, `docs/dry-run.md`, `docs/serialization.md`, `docs/c
 - `mpc_getorb.py`: `MPC_LOOKUP=file_then_api`, the get-orb nominal (KEP, else CAR; no covariance) of an identifier the
   snapshot lacks, through the clones' cache; called from `BodyManager.mpc_elements` in the parent only.
 - `integration.py`: rebound 5; planets from Horizons (`cache/solar-<timestamp>.bin`, a REBOUND 5 archive with named
-  particles; a REBOUND 4 one is moved aside to `.rebound4` and fetched again, `load_solar_cache`; integrator names
+  particles; one snapshot written to a tmp file and renamed, never appended; read by position, its layout checked from the states (`_same_layout`), never by name: REBOUND 5 can restore names wrongly, dev/pitfalls.md; an unreadable one (REBOUND 4) or one of another layout is moved aside to `.unreadable` and fetched again, `load_solar_cache`, also under force=True; rebound pinned <5.2 (5.2.x: NaN M at E = pi/2); integrator names
   through `set_integrator`, which never reselects the current integrator: REBOUND 5 would reset its options), the asteroid added with
   `primary=Sun` (catalogue elements are heliocentric); clones and asteroids are test particles (`N_active` = the
   massive bodies). Every output element is read through `resonances/data/frames.py` (`engine_frame`, `ElementsFrame`; in `data/`

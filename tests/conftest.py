@@ -125,7 +125,11 @@ def epoch_solar_cache(monkeypatch):
     solar.add(m=1.0, name='Sun')
     for index, (name, longitude) in enumerate(EPOCH_2020_LONGITUDES.items()):
         solar.add(m=1e-9, a=0.4 + index, e=0.01, l=longitude, name=name, primary=solar.particles[0])
-    solar.save_to_file(str(folder / f'solar-{int(datetime.datetime(2020, 1, 1).timestamp())}.bin'))
+    path = folder / f'solar-{int(datetime.datetime(2020, 1, 1).timestamp())}.bin'
+    # A new file: save_to_file appends to an existing one, and REBOUND 5 can restore the names of a multi-snapshot
+    # archive mixed up (the catalogue then reads none)
+    path.unlink(missing_ok=True)
+    solar.save_to_file(str(path))
 
 
 @pytest.hookimpl(hookwrapper=True)

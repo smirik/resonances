@@ -212,16 +212,19 @@ def _read_solar_system(path: str, mtime: float, frame: str = 'heliocentric') -> 
     try:
         sim = rebound.Simulation(path)
         orbits = ElementsFrame(sim, sim.N, frame=frame).orbits()
-        names = [sim.particles[i].name for i in range(1, sim.N)]
+        named = any(sim.particles[i].name for i in range(sim.N))
+        axes = [sim.particles[i].orbit(primary=sim.particles[0]).a for i in range(1, min(sim.N, 9))]
     except Exception as error:  # noqa: BLE001 - a REBOUND 4 cache or an unreadable file: no catalogue
         logger.warning(f'solar-system cache {path} not read ({type(error).__name__}: {error}): no catalogue longitudes')
         return None
-    # The cache's layout (Sun, Mercury..Neptune, ...) must be read back by name: an unnamed cache, another layout, or
-    # names REBOUND 5.2.5 mixed up (an archive appended to several times restores names by matching their writers'
-    # memory addresses, which can repeat) give no catalogue rather than a planet's longitude under another name.
-    if names[: len(PLANET_NAMES_ORDER)] != list(PLANET_NAMES_ORDER):
-        if any(names):
-            logger.warning(f'solar-system cache {path}: particles {names} are not {PLANET_NAMES_ORDER}: no catalogue')
+    # The planets are read by position (Sun, Mercury..Neptune, ...: the layout IntegrationEngine writes), never by
+    # name: REBOUND 5 can restore the names of a cache wrongly (dev/pitfalls.md), the order and states never. An
+    # unnamed cache gives no catalogue, as with REBOUND 4; a cache whose particles 1-8 are not ordered outward is
+    # another layout and gives none either, rather than a planet's longitude under another planet's name.
+    if not named:
+        return None
+    if len(axes) < len(PLANET_NAMES_ORDER) or not all(0 < a < b for a, b in zip(axes, axes[1:])):
+        logger.warning(f'solar-system cache {path}: particles 1-8 are not Mercury..Neptune (a = {axes}): no catalogue')
         return None
     longitudes = {name: float(orbits[i].l) for i, name in enumerate(PLANET_NAMES_ORDER)}
     return float(sim.t / TWO_PI), longitudes

@@ -21,13 +21,12 @@ import sys
 import time
 
 import numpy as np
-import rebound
 from scipy.optimize import minimize_scalar
 
+import resonances
 from resonances.simulation.integration import set_integrator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
 ARCSEC_PER_TURN = 1_296_000.0
 EPOCH = datetime.datetime(2026, 9, 29)  # the asteroid-pairs epoch; cache/solar-1790632800.bin
@@ -44,7 +43,10 @@ LA90 = {
 
 
 def integrate(args):
-    sim = rebound.Simulation(os.path.join(REPO_ROOT, "cache", f"solar-{int(EPOCH.timestamp())}.bin"))
+    # The package's own cache of the epoch (fetched from Horizons, or an old REBOUND 4 one moved aside and refetched)
+    engine = resonances.Simulation(date=EPOCH, integrator=args.integrator).integration_engine
+    engine.create_solar_system()
+    sim = engine.sim
     # The results in results/ were measured with REBOUND 4 (sim.ri_whfast / sim.ri_saba); REBOUND 5 spells it so.
     set_integrator(sim, args.integrator)
     sim.dt = args.dt if args.dt is not None else args.dt_days / 365.25 * 2 * np.pi

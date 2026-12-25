@@ -3,9 +3,10 @@ import datetime  # noqa: F401 - used in patches
 import rebound  # noqa: F401 - used in patches
 import tests.tools as tools
 import pytest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import resonances
+from resonances.data.const import SOLAR_SYSTEM_WITH_SUN
 from resonances.simulation import Simulation
 
 
@@ -22,11 +23,11 @@ def test_create_solar_system_file_exists():
     sim = Simulation()
     with patch('pathlib.Path.exists', return_value=True):
         with patch('rebound.Simulation') as mock_sim:
-            mock_instance = Mock()
+            # A cache of the expected layout: Sun, the planets and Pluto, named, in the engine's order
+            mock_instance = tools.layout_sim(SOLAR_SYSTEM_WITH_SUN)
             mock_sim.return_value = mock_instance
-            mock_instance.load = Mock()
             sim.create_solar_system()
-            # Just verify no exception was raised
+            assert sim.integration_engine.sim is mock_instance  # loaded, not fetched again
 
 
 def test_integrator_safe_mode_default():

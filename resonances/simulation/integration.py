@@ -1,5 +1,6 @@
 import os
 import ssl
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from typing import List
@@ -63,47 +64,94 @@ def is_saba(integrator: str) -> bool:
     return str(integrator).lower().startswith('saba')
 
 
-def saba_type(integrator: str) -> str:
-    """REBOUND 5's `integrator.type` of a SABA name as REBOUND 4 spelled it: 'SABA(10,6,4)' -> '10_6_4',
-    'SABACM4' -> 'CM_4', 'SABAH(8,4,4)' -> 'H_8_4_4', 'SABA1' and 'SABA' -> 'DEFAULT' (SABA1)."""
-    rest = str(integrator).upper()[len('SABA') :].replace('(', '').replace(')', '').replace(',', '_')
+def saba_type(integrator: str):
+    """REBOUND 5's `integrator.type` of a SABA name as REBOUND 4 spelled it (spaces and case ignored):
+    'SABA(10,6,4)' -> '10_6_4', 'SABACM4' -> 'CM_4', 'SABAH(8,4,4)' -> 'H_8_4_4', 'SABA1' -> 'DEFAULT' (SABA1).
+    None for a bare 'SABA', which (as in REBOUND 4) keeps the type already set: SABA(10,6,4) on a new simulation."""
+    rest = ''.join(str(integrator).upper().split())[len('SABA') :]
+    rest = rest.replace('(', '').replace(')', '').replace(',', '_')
+    if not rest:
+        return None
     for family in ('CM', 'CL', 'H'):
         if rest.startswith(family):
             return f'{family}_{rest[len(family):].lstrip("_")}'
-    return 'DEFAULT' if rest in ('', '1') else rest
+    return 'DEFAULT' if rest == '1' else rest
+
+
+# REBOUND's WHFast shortcuts: (corrector, kernel) on top of 'whfast'.
+WHFAST_SHORTCUTS = {
+    'wh': (0, 'default'),
+    'whc': (17, 'default'),
+    'whckl': (17, 'lazy'),
+    'whckm': (17, 'modifiedkick'),
+    'whckc': (17, 'composition'),
+}
 
 
 def set_integrator(sim, integrator: str):
-    """Select `integrator` (the package's spelling, REBOUND 4's: 'SABA(10,6,4)', 'whfast', 'ias15', ...) on a
+    """Select `integrator` (the package's spelling, REBOUND 4's: 'SABA(10,6,4)', 'whfast', 'whc', 'ias15', ...) on a
     REBOUND 5 simulation. REBOUND 5 reads a SABA name only as 'saba' + `integrator.type`. An integrator already
     selected is not selected again: in REBOUND 5 that resets its options (`epsilon`, `safe_mode`, ...) to their
     defaults, and options set on `sim.integration_engine.sim.integrator` before `run()` must survive, as they did
     in REBOUND 4."""
-    name = 'saba' if is_saba(integrator) else str(integrator).lower()
-    if sim.integrator.name.decode() != name:
-        sim.integrator = name
-    if name == 'saba' and sim.integrator.type != saba_type(integrator):
-        sim.integrator.type = saba_type(integrator)
+    name = ''.join(str(integrator).lower().split())
+    shortcut = WHFAST_SHORTCUTS.get(name)
+    target = 'saba' if is_saba(name) else 'whfast' if shortcut else name
+    if sim.integrator.name.decode() != target:
+        sim.integrator = target
+    if shortcut:
+        sim.integrator.corrector, sim.integrator.kernel = shortcut
+    kind = saba_type(name) if target == 'saba' else None
+    if kind is not None and sim.integrator.type != kind:
+        sim.integrator.type = kind
 
 
-def load_solar_cache(path: Path):
+def _move_aside(path: Path, error) -> None:
+    """Rename an unreadable cache to `<name>.unreadable[.k]` (never overwritten or deleted) and say so."""
+    aside = path.with_name(path.name + '.unreadable')
+    index = 1
+    while aside.exists():
+        aside = path.with_name(f'{path.name}.unreadable.{index}')
+        index += 1
+    try:
+        path.rename(aside)
+    except FileNotFoundError:  # another process moved it first
+        return
+    logger.warning(
+        f"Solar-system cache {path} cannot be used with REBOUND {rebound.__version__} ({error}); moved to {aside}. "
+        "The planets are fetched from Horizons again at the same date (docs/config.md, SOLAR_SYSTEM_FILE)."
+    )
+
+
+def _same_layout(sim, names) -> bool:
+    """Whether the cache holds `names` in the engine's order: the particle count, and Mercury..Neptune (particles 1-8)
+    ordered outward. Read from the states, not the names: REBOUND 5 can restore the names of an archive wrongly when
+    the memory of the simulation that wrote it was freed in the same process (dev/pitfalls.md)."""
+    if sim.N != len(names):
+        return False
+    sun = sim.particles[0]
+    axes = [sim.particles[i].orbit(primary=sun).a for i in range(1, min(sim.N, 9))]
+    return all(0 < a < b for a, b in zip(axes, axes[1:]))
+
+
+def load_solar_cache(path: Path, names=None):
     """The cached solar system, or None when REBOUND cannot read the file (a cache written by REBOUND 4, by resonances
-    1.1.0 and earlier, or a damaged one). The unreadable file is moved aside to
-    `<name>.rebound4` (never overwritten or deleted) and a warning names it; the caller then builds the system again
-    from Horizons at the same date."""
+    1.1.0 and earlier, or a damaged one) or it is not the layout `names` (`_same_layout`). Such a file is moved aside (`_move_aside`) and the caller
+    builds the system again from Horizons at the same date. A file that cannot be opened by its path (an I/O or
+    encoding error) is not touched: the error is raised."""
     try:
         sim = rebound.Simulation(str(path))
-    except (RuntimeError, ValueError) as error:
-        aside = path.with_name(path.name + '.rebound4')
-        index = 1
-        while aside.exists():
-            aside = path.with_name(f'{path.name}.rebound4.{index}')
-            index += 1
-        path.rename(aside)
-        logger.warning(
-            f"Solar-system cache {path} cannot be read by REBOUND {rebound.__version__} ({error}); moved to {aside}. "
-            "The planets are fetched from Horizons again at the same date (docs/config.md, SOLAR_SYSTEM_FILE)."
-        )
+    except RuntimeError as error:  # REBOUND's own refusal of the archive
+        if path.exists():
+            try:  # another process may have replaced it in the meantime
+                sim = rebound.Simulation(str(path))
+            except RuntimeError:
+                _move_aside(path, error)
+                return None
+        else:
+            return None
+    if names is not None and not _same_layout(sim, names):
+        _move_aside(path, f'{sim.N} particles, {len(names)} expected ({list(names)}), the planets ordered outward')
         return None
     logger.info(f"Loading solar system from cache: {path}")
     return sim
@@ -154,9 +202,10 @@ class IntegrationEngine:
         solar_file = Path(filename)
         self.massive_bodies = list(names)
 
-        if solar_file.exists() and not force:
-            self.sim = load_solar_cache(solar_file)
-            if self.sim is not None:
+        if solar_file.exists():
+            # force=True refetches, but an unreadable old cache is still moved aside first, never overwritten
+            self.sim = load_solar_cache(solar_file, names)
+            if self.sim is not None and not force:
                 return
 
         self.sim = rebound.Simulation()
@@ -169,8 +218,7 @@ class IntegrationEngine:
         # A new file, never appended to: REBOUND 5 can restore the names of an archive written several times wrongly
         # (mmr.io.solar_system_longitudes); os.replace also keeps a reader from seeing a half-written file.
         solar_file.parent.mkdir(parents=True, exist_ok=True)
-        partial = solar_file.with_name(f'{solar_file.name}.{os.getpid()}.tmp')
-        partial.unlink(missing_ok=True)
+        partial = solar_file.with_name(f'{solar_file.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp')
         self.sim.save_to_file(str(partial))
         os.replace(partial, solar_file)
 
