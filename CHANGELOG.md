@@ -164,8 +164,9 @@ All notable changes to `resonances` are listed here. The format follows
 ### Fixed
 
 - The low-pass filter raised on a band edge of exactly two steps that rounding put a hair below it (a 100-body
-  main-belt run crashed in the background-wave band pass); within `FILTER_GRID_RTOL` of two steps it now returns
-  the series unchanged. Inputs that ran before give the same results.
+  main-belt run crashed in the background-wave band pass); a cutoff within rounding (`NYQUIST_ROUNDING_RTOL`, 1e-9) of
+  two steps now returns the series unchanged, and a clearly shorter one still raises. Inputs that ran before give the
+  same results.
 - `resonances check --resonances=4E-15` (and any Earth resonance such as `1E-2`) failed: the CLI read the key as the
   number 4e-15. `--resonances` values are now kept as text.
 
