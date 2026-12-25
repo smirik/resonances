@@ -572,7 +572,9 @@ invariable-plane frame (every longitude, perihelion and node of the body and the
 plane). Since 2026-11-27 a nodal winner of a two- or three-body scan is accepted like a planar one (`MMR_SUBRESONANCE_NODAL_ACCEPT`, the author on
 462672 8J−3: its catalogue angle circulates while $8\lambda_J - 3\lambda - \varpi_J - 4\Omega$, key `8J-3-1+0+0-4`,
 librates over the whole 50 kyr): it gets a row of its own and, by rule C, gives the catalog row its status and
-`resonant_argument`. Test E reads the planar multiplet's strength, which holds no node terms: it rejects planar members
+`resonant_argument`. Since round 9 (2026-12-01) 462672's scan window is its lifted episode, which starts at 9.27
+instead of 8.26 kyr, and the scan of that window no longer accepts the nodal member: the row is transient/high on its
+own angle. Test E reads the planar multiplet's strength, which holds no node terms: it rejects planar members
 only, and the nodal row checks its strength by direct averaging, which holds them. A three-body nodal winner is accepted too
 (the author on 2003 UG22 8M−4S−7: $8\lambda_M - 4\lambda_S - 7\lambda + \varpi_S + \Omega_S + \Omega$, key
 `8M-4S-7+0+1+0+0+1+1`, librates near 200–220° for about 20 kyr: resonant/certain). With the setting off a nodal winner

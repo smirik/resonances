@@ -45,7 +45,7 @@ All notable changes to `resonances` are listed here. The format follows
 - A sigma run rejected `barrier_crossed` that stays a near-episode candidate has its own cap and flag
   `well_crossed_run` (ceiling medium, ledger line), instead of `near_episode` (a run short of turning points).
 - A nodal member that wins the multiplet scan of a two- or three-body angle is accepted (`MMR_SUBRESONANCE_NODAL_ACCEPT`): its own row, and by rule C
-  the catalogue row's status and resonant argument (462672 8J-3 -> resonant via 8J-3-1+0+0-4).
+  the catalogue row's status and resonant argument (2003 UG22 8M-4S-7 -> resonant/certain via 8M-4S-7+0+1+0+0+1+1).
 - The analysis converts a <-> n with the mu of the record's element frame (`MMRSeries.primary_mass_ratio`,
   `data.frames.primary_mass_ratio`): heliocentric records unchanged bit for bit.
 
@@ -146,10 +146,10 @@ All notable changes to `resonances` are listed here. The format follows
   only from motion slower than `LIBRATION_CENTRE_CYCLES` × the angle's own period; a record too short for that has a standing separatrix, zone [1, 1], flag
   `zone_external_unresolved`. The frames the potential is fitted in keep the members' own fit, so the pendulum test
   R0 is unchanged. The ×2 filter guard compares pattern B only on a record without librating episodes (else `stall`
-  is in `flt_unchecked_quantities`). Benchmark: 564160 3N-4 (100 kyr) near_separatrix → non_resonant, 145480 1N-4
-  (1 Myr) non_resonant → near_separatrix/medium; the author confirmed both verdicts, and 145480 is now the second
-  near_separatrix example of the gallery. The standing separatrix of a record too short to resolve external motion
-  is a documented convention.
+  is in `flt_unchecked_quantities`). Benchmark: 564160 3N-4 (100 kyr) near_separatrix → non_resonant. 145480 1N-4
+  (1 Myr) read near_separatrix on its heliocentric record; on the Jacobi record (the default frame since this release)
+  its top passages no longer slow to the separatrix and it stays non_resonant. The standing separatrix of a record too
+  short to resolve external motion is a documented convention.
 - Pattern B and the separatrix zone after an independent review of the change above. The energy of a turn's top
   passage is read on its own samples, from the observed speed and the potential at the measured phase (it was the
   branch's top speed scaled by the slowest rate, wrong when the turn does not last its branch's period, and signed,
