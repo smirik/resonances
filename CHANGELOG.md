@@ -15,6 +15,9 @@ All notable changes to `resonances` are listed here. The format follows
   only the distributed benchmark data (`examples`, `runs`, `fixtures`, `inputs`).
 - `dev/measurements/planetary-frequencies/`: the scripts and text results behind the secular frequencies and mode
   phases in `resonances/data/const.py` (formerly a local study, not in the repository).
+- Columns `stl_*`: the longest stall of a circulating MMR angle and what holds it, the mean-motion part (a answers
+  the perihelion term, as in a libration) or the perihelion term alone (a kinematic stall); `MMR_STALL_SMOOTHING_REV`.
+  The figure's Why reads them; no status does.
 
 - Node (Ω) terms in MMR arguments: after the λ part the ϖ and then the Ω coefficients, planets first
   (`3J-1+0+0-1-1` = 3λ_J − λ − Ω_J − Ω, `6J-2S-2+0+0+0+0-1-1`), or markers `p`/`n` (`3J-1n-1-1`, `5J-1p0-2n0-2`;

@@ -907,7 +907,7 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   (16.5-22.4 and 32.3-37.6 Myr) are half-swings of a circulating angle near the separatrix of 7343's libration (each
   followed by ~2.9 turns the other way; Codex and a Claude analyst agree): non_resonant/high, benchmark example c0852
   and episode case E135 (no accepted episode). Cost: 1 s of the 6-s secular/ZLK reclassification.
-- **Dec 24 (the author 2026-12-17 on 269363 2J-1, FAIR stage 1, 20 kyr: "just pauses", non-resonant; open).** The
+- **Dec 24 (the author 2026-12-17 on 269363 2J-1, FAIR stage 1, 20 kyr: a circulation that pauses, non-resonant; open).** The
   package reads uncertain/baseline_needed: sigma goes round 49 times with five short pauses, each one type-B revolution
   of psi of ~306 yr; four are contradicted or miss the period law, the fifth (11.8-12.6 kyr) is weak (eps_w 0.14 >
   MMR_WELL_ADIABATIC_EPS), so G4w reads its residence as untested (few_cycles) and the end witness (0.88 rev after the

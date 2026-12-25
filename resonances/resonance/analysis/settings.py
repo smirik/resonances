@@ -1664,7 +1664,7 @@ class AnalysisSettings:
         'P3, G4w: a residence the angle passes through (crossed at both sides the same way) with no holding cycle and '
         'untested cycles of at most this many counted revolutions is a pause of its circulation, not a stay the well '
         'cannot test (269363 2J-1, FAIR stage 1: five single 306-yr loops between 49 crossings); a one-cycle capture the '
-        "well cannot test reads the same and goes with it, the author's choice 2026-12-24; 0 = off (convention)",
+        "well cannot test reads the same and goes with it (a choice, 2026-12-24); 0 = off (convention)",
         convention=True,
     )
     mmr_well_adiabatic_eps: float = _setting(

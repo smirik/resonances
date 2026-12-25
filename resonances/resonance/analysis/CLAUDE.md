@@ -304,7 +304,7 @@ is certain, Q18), `PolicyResult` (counted and candidate episodes)
   `not_measured` loops and residences over an invalid well (29M+50, 258640 went uncertain). Their TPs are sigma's when sigma's reach the span's ends (the checks after
   the geometry read sigma TPs: R0's kinetic c_dot^2/2), else psi's; N = the holding psi cycles (`certified_cycles`).
   `mmr.decide._g4w` (G4w): no episode and the barrier never crossed -> insufficient_time/arc; weak-only residence ->
-  few_cycles, except a pause (`residence.is_pause`, 2026-12-24, the author's 269363 2J-1 'just pauses': crossed at
+  few_cycles, except a pause (`residence.is_pause`, 2026-12-24, 269363 2J-1, a circulation that pauses (the author): crossed at
   both sides the same way, no holding cycle, untested cycles <= MMR_WELL_PAUSE_REVOLUTIONS (1) counted revolution;
   a one-cycle capture the well cannot test goes with it, the author's choice after Codex's objection; the phase test
   (who turns psi: a or the perihelion term) does not separate it, 17346 2J-1's transient episodes are turned by
