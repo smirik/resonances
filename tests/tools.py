@@ -116,12 +116,14 @@ def assert_com_at_origin(sim):
 
 
 def layout_sim(names):
-    """A real REBOUND simulation laid out as IntegrationEngine writes its cache: `names` in order, the Sun first, the
-    others on orbits ordered outward (what `integration._same_layout` checks). For tests that stand in a cache."""
+    """A real REBOUND simulation laid out as IntegrationEngine writes its cache: `names` in order, the Sun first, each
+    planet at its mean distance (what `data.solar_layout` checks). For tests that stand in a cache."""
     from rebound.simulation import Simulation  # the class itself: tests patch rebound.Simulation
+
+    from resonances.data.const import PLANETS_AXIS
 
     sim = Simulation()
     sim.add(m=1.0, name=names[0])
-    for index, name in enumerate(names[1:]):
-        sim.add(m=1e-9, a=0.4 + index, primary=sim.particles[0], name=name)
+    for name in names[1:]:
+        sim.add(m=1e-9, a=PLANETS_AXIS[name], primary=sim.particles[0], name=name)
     return sim

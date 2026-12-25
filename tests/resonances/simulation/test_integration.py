@@ -7,7 +7,7 @@ This module tests the IntegrationEngine class.
 """
 
 import pytest
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, mock_open, patch
 
 from resonances.data.const import SOLAR_SYSTEM_WITH_SUN
 from resonances.simulation import SimulationConfig, IntegrationEngine
@@ -56,7 +56,8 @@ class TestIntegrationEngine:
         mock_simulation.return_value = mock_sim
 
         # Mock file existing
-        with patch('pathlib.Path.exists', return_value=True):
+        # the file is opened to tell an I/O error from a bad archive: a stand-in for the existing cache
+        with patch('pathlib.Path.exists', return_value=True), patch('resonances.simulation.integration.open', mock_open(), create=True):
             self.engine.create_solar_system()
 
         # Verify simulation was loaded from file

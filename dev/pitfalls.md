@@ -44,8 +44,9 @@ Things that cost a session hours. Each says what happens and what to do instead.
   without stopping at the first match, and the match replaces the pointer by the address of the string just read. When
   that address was used by the writer (its simulation freed in the same process) or an archive holds several
   snapshots, a name is matched again under another planet: about 1 read in 3000 in one process, 38 of 300 appended
-  writes. States and order are never touched. So the package reads the solar-system cache by position and checks its
-  layout from the states (`integration._same_layout`, `mmr.io._read_solar_system`: planets 1-8 ordered outward),
+  writes. States and order are never touched. So the package reads the solar-system cache by position and checks each
+  position from the states (`data.solar_layout.layout_problem`: heliocentric a within 10 % of the planet's, the Moon
+  beside the Earth; an ordered-outward test alone let Neptune and Pluto swap),
   writes it as one snapshot (tmp file + `os.replace`), and tests never assert names read back in the writer's process.
 - **REBOUND 5.2.0-5.2.5 anomalies**: E is taken from asin(v_r d / (n a^2 e)); rounding past 1 near E = +-pi/2 gives
   M = l = NaN (a = 1, e = 0.01, M = pi/2 - e), and v_r = 0 gives M = 0 at the apocentre. Pinned `rebound<5.2`; the test

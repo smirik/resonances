@@ -15,8 +15,10 @@ All notable changes to `resonances` are listed here. The format follows
   ...) are kept, as before. Particles are named (`name=`) instead of hashed; a numeric body name becomes a string.
 - The solar-system cache is written as a new file (a temporary file, then renamed), never appended to, and read by
   position: REBOUND 5 can restore particle names wrongly (an appended archive, or a read in the process that wrote
-  the file). A cache of another set of bodies, or whose planets are not ordered outward, is moved aside and fetched
-  again; the MMR catalogue reads no longitudes from such a file and logs a warning.
+  the file). Each position is checked from the states (the planet's distance, the Moon beside the Earth, finite
+  states, the units and epoch); a cache that fails is moved aside and fetched again, and the MMR catalogue reads no
+  longitudes from it and logs a warning. Integrator names are compared without spaces or case everywhere (dry-run
+  and orbit warnings included), and the WHFast shortcuts count as fixed-step.
 - Integrations are not bit-identical to REBOUND 4: the same state and settings differ at round-off from the first step,
   ~3·10⁻⁶ AU after 2 kyr with SABA(10,6,4) or WHFast at dt = 1 (IAS15 7·10⁻⁹ AU). Chaotic and planet-crossing orbits
   therefore diverge from runs made with 1.1.0, as between any two machines. Orbital elements of the same state equal

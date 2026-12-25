@@ -44,7 +44,7 @@ LA90 = {
 
 def integrate(args):
     # The package's own cache of the epoch (fetched from Horizons, or an old REBOUND 4 one moved aside and refetched)
-    engine = resonances.Simulation(date=EPOCH, integrator=args.integrator).integration_engine
+    engine = resonances.Simulation(date=EPOCH, integrator=args.integrator, solar_system_moon=False, source='nasa').integration_engine
     engine.create_solar_system()
     sim = engine.sim
     # The results in results/ were measured with REBOUND 4 (sim.ri_whfast / sim.ri_saba); REBOUND 5 spells it so.

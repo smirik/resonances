@@ -3,7 +3,7 @@ import datetime  # noqa: F401 - used in patches
 import rebound  # noqa: F401 - used in patches
 import tests.tools as tools
 import pytest
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 import resonances
 from resonances.data.const import SOLAR_SYSTEM_WITH_SUN
@@ -21,7 +21,7 @@ def test_solar_system_full_filename():
 def test_create_solar_system_file_exists():
     """Test solar system creation when file exists."""
     sim = Simulation()
-    with patch('pathlib.Path.exists', return_value=True):
+    with patch('pathlib.Path.exists', return_value=True), patch('resonances.simulation.integration.open', mock_open(), create=True):
         with patch('rebound.Simulation') as mock_sim:
             # A cache of the expected layout: Sun, the planets and Pluto, named, in the engine's order
             mock_instance = tools.layout_sim(SOLAR_SYSTEM_WITH_SUN)
