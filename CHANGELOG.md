@@ -4,6 +4,30 @@ All notable changes to `resonances` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Requires REBOUND 5 (`rebound>=5.2.5,<6`). The integrator names stay REBOUND 4's (`SABA(10,6,4)` by default,
+  `SABA(8,6,4)`, `SABACM4`, `whfast`, `ias15`, ...) and select the same method; options set on
+  `sim.integration_engine.sim.integrator` before `run()` (IAS15's `epsilon`, ...) are kept, as before. Particles are
+  named (`name=`) instead of hashed.
+- Integrations are not bit-identical to REBOUND 4: the same state and settings differ at round-off from the first step
+  (4·10⁻¹⁶ AU), ~5·10⁻⁸ AU after 1 kyr with SABA(10,6,4) or WHFast at dt = 1. Chaotic and planet-crossing orbits
+  therefore diverge from runs made with 1.1.0, as between any two machines.
+- Saved series: `Omega` is in [0, 2π) (REBOUND 5.2 wraps the node there; it was (−π, π]) and `varpi` = Ω + ω in
+  [0, 4π). Every angle is built from integer combinations and read modulo 2π, so no analysis changes.
+- All other dependencies are updated to their latest versions (astropy 8.0.3, astroquery 0.4.12, pyarrow 27,
+  cryptography 51, ...).
+
+### Upgrade notes
+
+- Solar-system caches written by 1.1.0 and earlier (`cache/solar-*.bin`, REBOUND 4 archives) cannot be read by
+  REBOUND 5. On the first run such a file is renamed to `<file>.rebound4` and the planets are fetched from Horizons
+  again at the same date, with a warning ([Configuration](docs/config.md#integration-options), `SOLAR_SYSTEM_FILE`).
+  A run that must start from exactly the old states rebuilds the cache from them with REBOUND 4.
+- Runs and checkpoints saved by earlier versions are read as before: they hold CSV series and JSON, no REBOUND archive.
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

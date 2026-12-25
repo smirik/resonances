@@ -58,6 +58,57 @@ def is_fixed_step(integrator: str) -> bool:
     return name.startswith('saba') or name in ('whfast', 'whfast512', 'leapfrog', 'janus', 'eos')
 
 
+def is_saba(integrator: str) -> bool:
+    """Whether the name is one of the SABA family ('SABA(10,6,4)', 'SABA4', 'SABACM4', 'SABAH(8,6,4)', ...)."""
+    return str(integrator).lower().startswith('saba')
+
+
+def saba_type(integrator: str) -> str:
+    """REBOUND 5's `integrator.type` of a SABA name as REBOUND 4 spelled it: 'SABA(10,6,4)' -> '10_6_4',
+    'SABACM4' -> 'CM_4', 'SABAH(8,4,4)' -> 'H_8_4_4', 'SABA1' and 'SABA' -> 'DEFAULT' (SABA1)."""
+    rest = str(integrator).upper()[len('SABA') :].replace('(', '').replace(')', '').replace(',', '_')
+    for family in ('CM', 'CL', 'H'):
+        if rest.startswith(family):
+            return f'{family}_{rest[len(family):].lstrip("_")}'
+    return 'DEFAULT' if rest in ('', '1') else rest
+
+
+def set_integrator(sim, integrator: str):
+    """Select `integrator` (the package's spelling, REBOUND 4's: 'SABA(10,6,4)', 'whfast', 'ias15', ...) on a
+    REBOUND 5 simulation. REBOUND 5 reads a SABA name only as 'saba' + `integrator.type`. An integrator already
+    selected is not selected again: in REBOUND 5 that resets its options (`epsilon`, `safe_mode`, ...) to their
+    defaults, and options set on `sim.integration_engine.sim.integrator` before `run()` must survive, as they did
+    in REBOUND 4."""
+    name = 'saba' if is_saba(integrator) else str(integrator).lower()
+    if sim.integrator.name.decode() != name:
+        sim.integrator = name
+    if name == 'saba' and sim.integrator.type != saba_type(integrator):
+        sim.integrator.type = saba_type(integrator)
+
+
+def load_solar_cache(path: Path):
+    """The cached solar system, or None when REBOUND cannot read the file (a cache written by REBOUND 4, by resonances
+    1.1.0 and earlier, or a damaged one). The unreadable file is moved aside to
+    `<name>.rebound4` (never overwritten or deleted) and a warning names it; the caller then builds the system again
+    from Horizons at the same date."""
+    try:
+        sim = rebound.Simulation(str(path))
+    except (RuntimeError, ValueError) as error:
+        aside = path.with_name(path.name + '.rebound4')
+        index = 1
+        while aside.exists():
+            aside = path.with_name(f'{path.name}.rebound4.{index}')
+            index += 1
+        path.rename(aside)
+        logger.warning(
+            f"Solar-system cache {path} cannot be read by REBOUND {rebound.__version__} ({error}); moved to {aside}. "
+            "The planets are fetched from Horizons again at the same date (docs/config.md, SOLAR_SYSTEM_FILE)."
+        )
+        return None
+    logger.info(f"Loading solar system from cache: {path}")
+    return sim
+
+
 class IntegrationEngine:
     """Handles the actual numerical integration logic."""
 
@@ -87,8 +138,8 @@ class IntegrationEngine:
     def create_solar_system_with_moon(self, force=False):
         """Create or load the Solar System with a separate Moon.
 
-        Sun, Mercury, Venus, Earth = the geocentre (Horizons 399, hash 'Earth'), Mars..Neptune, Pluto,
-        then the Moon (Horizons 301, hash 'Moon') last, so the planets keep their indices. Earth and Moon
+        Sun, Mercury, Venus, Earth = the geocentre (Horizons 399, name 'Earth'), Mars..Neptune, Pluto,
+        then the Moon (Horizons 301, name 'Moon') last, so the planets keep their indices. Earth and Moon
         together have the mass and the centre of mass of the barycentre that `create_solar_system` uses.
         Only ias15 is accepted (`check_integrator_with_moon`). A direct call also turns
         `config.solar_system_moon` on, so batch workers, simulation.json and the resume hash describe the
@@ -104,15 +155,15 @@ class IntegrationEngine:
         self.massive_bodies = list(names)
 
         if solar_file.exists() and not force:
-            logger.info(f"Loading solar system from cache: {solar_file}")
-            self.sim = rebound.Simulation(str(solar_file))
-            return
+            self.sim = load_solar_cache(solar_file)
+            if self.sim is not None:
+                return
 
         self.sim = rebound.Simulation()
         logger.info(f"Creating new solar system simulation. Date = {self.config.date.isoformat()}")
         with horizons_tls():
             for name in names:
-                self.sim.add(horizons_ids.get(name, name), date=self.config.date, hash=name)
+                self.sim.add(horizons_ids.get(name, name), date=self.config.date, name=name)
         self.sim.save_to_file(str(solar_file))
 
     def _solar_system_filename(self, moon=False) -> str:
@@ -130,7 +181,7 @@ class IntegrationEngine:
         """
         if MOON in self.massive_bodies:
             check_integrator_with_moon(self.config.integrator)
-        self.sim.integrator = self.config.integrator
+        set_integrator(self.sim, self.config.integrator)
         self.sim.dt = self.config.dt
         self.sim.N_active = len(self.massive_bodies) if N_active is None else N_active
 
@@ -138,11 +189,11 @@ class IntegrationEngine:
         # earlier versions used, so their runs are reproduced bit for bit; 0 and 1 differ at round-off.
         safe_mode = self.config.integration_safe_mode
         if 'whfast' == self.config.integrator.lower():
-            self.sim.ri_whfast.safe_mode = 0 if safe_mode is None else safe_mode
+            self.sim.integrator.safe_mode = 0 if safe_mode is None else safe_mode
             if self.config.integration_corrector is not None:
-                self.sim.ri_whfast.corrector = self.config.integration_corrector
-        elif 'SABA' in self.config.integrator:
-            self.sim.ri_saba.safe_mode = 1 if safe_mode is None else safe_mode
+                self.sim.integrator.corrector = self.config.integration_corrector
+        elif is_saba(self.config.integrator):
+            self.sim.integrator.safe_mode = 1 if safe_mode is None else safe_mode
 
         self.sim.move_to_com()
 

@@ -24,6 +24,8 @@ import numpy as np
 import rebound
 from scipy.optimize import minimize_scalar
 
+from resonances.simulation.integration import set_integrator
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
@@ -43,13 +45,14 @@ LA90 = {
 
 def integrate(args):
     sim = rebound.Simulation(os.path.join(REPO_ROOT, "cache", f"solar-{int(EPOCH.timestamp())}.bin"))
-    sim.integrator = args.integrator
+    # The results in results/ were measured with REBOUND 4 (sim.ri_whfast / sim.ri_saba); REBOUND 5 spells it so.
+    set_integrator(sim, args.integrator)
     sim.dt = args.dt if args.dt is not None else args.dt_days / 365.25 * 2 * np.pi
     if args.integrator.lower() == "whfast":
-        sim.ri_whfast.safe_mode = 0
-        sim.ri_whfast.corrector = 11
+        sim.integrator.safe_mode = 0
+        sim.integrator.corrector = 11
     elif "saba" in args.integrator.lower():
-        sim.ri_saba.safe_mode = 0
+        sim.integrator.safe_mode = 0
     if args.gr:
         # Post-Newtonian precession of the planets (needs REBOUNDx: uv run --with reboundx ...).
         import reboundx

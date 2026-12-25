@@ -11,9 +11,9 @@ through the refactored system.
 """
 
 import pytest
-from unittest.mock import Mock
 
 from resonances.simulation import Simulation
+from tests.tools import assert_com_at_origin, integrator_of, rebound_test_sim
 
 
 class TestCoreConfigValidation:
@@ -48,35 +48,33 @@ class TestCoreConfigValidation:
         sim_saba = Simulation(integrator='SABA(8,6,4)', dt=2.5, integration_safe_mode=1)
 
         # Mock REBOUND simulation
-        mock_sim_saba = Mock()
-        mock_sim_saba.ri_saba = Mock()
-        sim_saba.integration_engine.sim = mock_sim_saba
+        rebound_sim_saba = rebound_test_sim()
+        sim_saba.integration_engine.sim = rebound_sim_saba
 
         # Call setup_integrator
-        sim_saba.integration_engine.setup_integrator()
+        sim_saba.integration_engine.setup_integrator(N_active=2)
 
         # Verify REBOUND simulation received correct parameters
-        assert mock_sim_saba.integrator == 'SABA(8,6,4)'
-        assert mock_sim_saba.dt == 2.5
-        assert mock_sim_saba.ri_saba.safe_mode == 1
-        mock_sim_saba.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim_saba) == ('saba', '8_6_4')
+        assert rebound_sim_saba.dt == 2.5
+        assert rebound_sim_saba.integrator.safe_mode == 1
+        assert_com_at_origin(rebound_sim_saba)
 
         # Test SABA integrator (second instance)
         sim_saba2 = Simulation(integrator='SABA(10,6,4)', dt=0.01, integration_safe_mode=0)
 
         # Mock REBOUND simulation
-        mock_sim_saba2 = Mock()
-        mock_sim_saba2.ri_saba = Mock()
-        sim_saba2.integration_engine.sim = mock_sim_saba2
+        rebound_sim_saba2 = rebound_test_sim()
+        sim_saba2.integration_engine.sim = rebound_sim_saba2
 
         # Call setup_integrator
-        sim_saba2.integration_engine.setup_integrator()
+        sim_saba2.integration_engine.setup_integrator(N_active=2)
 
         # Verify SABA-specific parameters
-        assert mock_sim_saba2.integrator == 'SABA(10,6,4)'
-        assert mock_sim_saba2.dt == 0.01
-        assert mock_sim_saba2.ri_saba.safe_mode == 0
-        mock_sim_saba2.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim_saba2) == ('saba', '10_6_4')
+        assert rebound_sim_saba2.dt == 0.01
+        assert rebound_sim_saba2.integrator.safe_mode == 0
+        assert_com_at_origin(rebound_sim_saba2)
 
     def test_config_changes_propagate_to_integration_engine(self):
         """
@@ -151,16 +149,15 @@ class TestCoreConfigValidation:
         assert sim.integration_engine.config is sim.config
 
         # Test that integration engine actually uses these parameters
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify critical parameters were applied to REBOUND
-        assert mock_sim.integrator == config_params['integrator']
-        assert mock_sim.dt == config_params['dt']
-        assert mock_sim.ri_saba.safe_mode == config_params['integration_safe_mode']
+        assert integrator_of(rebound_sim) == ('saba', '10_6_4')
+        assert rebound_sim.dt == config_params['dt']
+        assert rebound_sim.integrator.safe_mode == config_params['integration_safe_mode']
 
     def test_config_parameter_types_preserved(self):
         """
@@ -188,20 +185,19 @@ class TestCoreConfigValidation:
         sim = Simulation(integrator='SABA(10,6,4)', dt=1.23, integration_safe_mode=0)
 
         # Track calls to verify consistency
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
         # Call setup multiple times
-        sim.integration_engine.setup_integrator()
-        sim.integration_engine.setup_integrator()
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
+        sim.integration_engine.setup_integrator(N_active=2)
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify parameters are consistently applied
-        assert mock_sim.integrator == 'SABA(10,6,4)'
-        assert mock_sim.dt == 1.23
-        assert mock_sim.ri_saba.safe_mode == 0
-        assert mock_sim.move_to_com.call_count == 3  # Called each time
+        assert integrator_of(rebound_sim) == ('saba', '10_6_4')
+        assert rebound_sim.dt == 1.23
+        assert rebound_sim.integrator.safe_mode == 0
+        assert_com_at_origin(rebound_sim)
 
     def test_demonstrable_configuration_issue(self):
         """
@@ -217,16 +213,15 @@ class TestCoreConfigValidation:
         assert sim.config.integration_safe_mode != 1  # Default would be 1
 
         # Integration engine should use the custom values
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # If config wasn't working, these would be default values
-        assert mock_sim.integrator == 'SABA(8,6,4)'  # Not default
-        assert mock_sim.dt == 7.5  # Not default
-        assert mock_sim.ri_saba.safe_mode == 0  # Not default
+        assert integrator_of(rebound_sim) == ('saba', '8_6_4')  # Not default
+        assert rebound_sim.dt == 7.5  # Not default
+        assert rebound_sim.integrator.safe_mode == 0  # Not default
 
 
 if __name__ == '__main__':

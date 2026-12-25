@@ -251,5 +251,5 @@ class BodyManager:
             omega=body.initial_data['omega'],
             M=body.initial_data['M'],
             primary=sim.particles[0],
-            hash=body.name,
+            name=body.name,
         )

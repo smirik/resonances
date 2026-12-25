@@ -18,6 +18,7 @@ import numpy as np
 from unittest.mock import Mock, patch
 
 from resonances.simulation import Simulation
+from tests.tools import assert_com_at_origin, integrator_of, rebound_test_sim
 
 
 class TestConfigurationPropagation:
@@ -83,49 +84,46 @@ class TestConfigurationPropagation:
         sim = Simulation(integrator='SABA(10,6,4)', dt=3.14, integration_safe_mode=1)
 
         # Create mock REBOUND simulation
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
         # Call setup_integrator
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify that the mock simulation received the correct parameters
-        assert mock_sim.integrator == 'SABA(10,6,4)'
-        assert mock_sim.dt == 3.14
-        assert mock_sim.ri_saba.safe_mode == 1
-        mock_sim.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim) == ('saba', '10_6_4')
+        assert rebound_sim.dt == 3.14
+        assert rebound_sim.integrator.safe_mode == 1
+        assert_com_at_origin(rebound_sim)
 
     def test_saba_integrator_config_usage(self):
         """Test that SABA integrator uses config parameters correctly."""
         sim = Simulation(integrator='SABA(10,6,4)', dt=0.123, integration_safe_mode=1)
 
         # Create mock REBOUND simulation
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
         # Call setup_integrator
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify SABA-specific settings
-        assert mock_sim.integrator == 'SABA(10,6,4)'
-        assert mock_sim.dt == 0.123
-        assert mock_sim.ri_saba.safe_mode == 1
-        mock_sim.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim) == ('saba', '10_6_4')
+        assert rebound_sim.dt == 0.123
+        assert rebound_sim.integrator.safe_mode == 1
+        assert_com_at_origin(rebound_sim)
 
     def test_config_changes_affect_integration_engine(self):
         """Test that changes to config are reflected in integration engine behavior."""
         sim = Simulation(integrator='SABA(8,6,4)', dt=0.5)
 
         # First setup with initial config
-        mock_sim1 = Mock()
-        mock_sim1.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim1
-        sim.integration_engine.setup_integrator()
+        rebound_sim1 = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim1
+        sim.integration_engine.setup_integrator(N_active=2)
 
-        assert mock_sim1.integrator == 'SABA(8,6,4)'
-        assert mock_sim1.dt == 0.5
+        assert integrator_of(rebound_sim1) == ('saba', '8_6_4')
+        assert rebound_sim1.dt == 0.5
 
         # Change config
         sim.config.integrator = 'SABA(10,6,4)'
@@ -133,15 +131,14 @@ class TestConfigurationPropagation:
         sim.config.integration_safe_mode = 0
 
         # Setup again with new config
-        mock_sim2 = Mock()
-        mock_sim2.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim2
-        sim.integration_engine.setup_integrator()
+        rebound_sim2 = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim2
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify new parameters are used
-        assert mock_sim2.integrator == 'SABA(10,6,4)'
-        assert mock_sim2.dt == 2.0
-        assert mock_sim2.ri_saba.safe_mode == 0
+        assert integrator_of(rebound_sim2) == ('saba', '10_6_4')
+        assert rebound_sim2.dt == 2.0
+        assert rebound_sim2.integrator.safe_mode == 0
 
     def test_tmax_years_property_consistency(self):
         """Test that tmax and tmax_yrs properties are consistent."""
@@ -245,20 +242,16 @@ class TestConfigurationPropagation:
         assert sim.integration_engine.config.dt == 4.56
 
     def test_unsupported_integrator_handling(self):
-        """Test behavior with unsupported integrator types."""
+        """An unknown integrator name is refused by REBOUND, not silently accepted."""
         sim = Simulation(integrator='UNKNOWN_INTEGRATOR', dt=1.0)
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
-        # Create mock simulation
-        mock_sim = Mock()
-        sim.integration_engine.sim = mock_sim
+        with pytest.raises(RuntimeError, match='Integrator not found'):
+            sim.integration_engine.setup_integrator(N_active=2)
 
-        # Setup should still work (REBOUND will handle unknown integrators)
-        sim.integration_engine.setup_integrator()
-
-        # Basic parameters should still be set
-        assert mock_sim.integrator == 'UNKNOWN_INTEGRATOR'
-        assert mock_sim.dt == 1.0
-        mock_sim.move_to_com.assert_called_once()
+        # The integrator in place is untouched
+        assert integrator_of(rebound_sim)[0] != 'unknown_integrator'
 
     def test_config_parameter_types(self):
         """Test that config parameters maintain correct types."""

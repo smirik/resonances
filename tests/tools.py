@@ -89,3 +89,27 @@ def add_test_asteroid_to_simulation(sim: resonances.Simulation):
 def accepted_episodes(body, key):
     """The accepted libration episodes of an MMR row: its episodes.csv rows from the analysis in memory."""
     return [row for row in body.mmr_analyses[key].episode_rows() if row['accepted']]
+
+
+def rebound_test_sim():
+    """A real REBOUND simulation: Sun, a Jupiter-like planet and one test particle (3 particles, 2 massive)."""
+    import rebound
+
+    sim = rebound.Simulation()
+    sim.add(m=1.0)
+    sim.add(m=9.5e-4, a=5.2, e=0.048, inc=0.02)
+    sim.add(a=2.6, e=0.1, inc=0.1, Omega=1.0, omega=2.0, M=3.0)
+    return sim
+
+
+def integrator_of(sim):
+    """('saba', type) for a SABA integrator, else (name, None), read back from a REBOUND 5 simulation."""
+    name = sim.integrator.name
+    name = name.decode() if isinstance(name, bytes) else str(name)
+    return ('saba', sim.integrator.type) if name == 'saba' else (name, None)
+
+
+def assert_com_at_origin(sim):
+    """The centre of mass of `sim` is at the origin and at rest (what `move_to_com` leaves)."""
+    com = sim.com()
+    assert max(abs(com.x), abs(com.y), abs(com.z), abs(com.vx), abs(com.vy), abs(com.vz)) < 1e-12

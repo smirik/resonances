@@ -17,7 +17,7 @@ resonances.config.set('INTEGRATION_DT', '1.0')
 # --8<-- [start:rebound]
 sim = resonances.Simulation()
 sim.create_solar_system()
-sim.integration_engine.sim.ri_ias15.epsilon = 1e-10
+sim.integration_engine.sim.integrator.epsilon = 1e-10  # REBOUND 5: the options live on sim.integrator
 # --8<-- [end:rebound]
 
 # --8<-- [start:mpcorb]

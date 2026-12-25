@@ -27,7 +27,7 @@ dependencies = [
     # Astronomy specific
     "astropy>=7.1.0",
     "astroquery>=0.4.10",
-    "rebound>=4.4.8,<5",  # rebound 5 renamed Particle hash to name and reads no rebound 4 archive
+    "rebound>=5.2.5,<6",
     "astdys>=1.0.2",
     # Utilities
     "tqdm>=4.67.1",

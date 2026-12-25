@@ -122,9 +122,9 @@ def epoch_solar_cache(monkeypatch):
     folder.mkdir(parents=True, exist_ok=True)
     monkeypatch.setitem(resonances.config.config, 'SOLAR_SYSTEM_FILE', f'{TEST_CACHE}/solar.bin')
     solar = rebound.Simulation()
-    solar.add(m=1.0, hash='Sun')
+    solar.add(m=1.0, name='Sun')
     for index, (name, longitude) in enumerate(EPOCH_2020_LONGITUDES.items()):
-        solar.add(m=1e-9, a=0.4 + index, e=0.01, l=longitude, hash=name, primary=solar.particles[0])
+        solar.add(m=1e-9, a=0.4 + index, e=0.01, l=longitude, name=name, primary=solar.particles[0])
     solar.save_to_file(str(folder / f'solar-{int(datetime.datetime(2020, 1, 1).timestamp())}.bin'))
 
 

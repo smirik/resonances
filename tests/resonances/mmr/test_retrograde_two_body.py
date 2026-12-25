@@ -159,7 +159,7 @@ class TestAngle:
             assert abs(wrap(mmr.calc_angle(body, [planet]) - written(body.M, body.omega, body.Omega, planet.l))) < 1e-9
 
     def test_rebound_reports_l_and_pomega_of_a_retrograde_orbit_with_the_opposite_sign(self):
-        """Why calc_angle reads Omega, omega, M only: for i > 90 deg REBOUND 4.x gives l = -lam*
+        """Why calc_angle reads Omega, omega, M only: for i > 90 deg REBOUND (4.x and 5.x) gives l = -lam*
         and pomega = -varpi*. If this fails, REBOUND has changed its convention."""
         rng = np.random.default_rng(3)
         for _ in range(5):

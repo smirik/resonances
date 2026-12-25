@@ -277,9 +277,9 @@ def _write_solar_system(path, longitudes, t=0.0):
     import rebound
 
     sim = rebound.Simulation()
-    sim.add(m=1.0, hash='Sun')
+    sim.add(m=1.0, name='Sun')
     for index, name in enumerate(('Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune')):
-        sim.add(m=1e-9, a=0.4 + index, e=0.01, l=longitudes[name], hash=name, primary=sim.particles[0])
+        sim.add(m=1e-9, a=0.4 + index, e=0.01, l=longitudes[name], name=name, primary=sim.particles[0])
     sim.t = t * TWO_PI
     sim.save_to_file(str(path))
 

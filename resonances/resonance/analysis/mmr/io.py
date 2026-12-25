@@ -184,7 +184,7 @@ def _run_planets(meta: Dict[str, Any], t_yr: np.ndarray, missing) -> Dict[str, P
 
 def solar_system_longitudes(path: str | Path, frame: str = 'heliocentric') -> Optional[Tuple[float, Dict[str, float]]]:
     """(t [yr], lambda_j [rad] of every planet) of a solar-system cache (a REBOUND binary written by
-    `IntegrationEngine.create_solar_system` at the run's epoch, particles hashed by name), in the elements frame of the
+    `IntegrationEngine.create_solar_system` at the run's epoch, particles named), in the elements frame of the
     saved planets (`data.frames`: 'heliocentric' or 'jacobi'); None when the file is missing or unreadable."""
     path = Path(path)
     if not path.exists():
@@ -209,9 +209,9 @@ def _read_solar_system(path: str, mtime: float, frame: str = 'heliocentric') -> 
     try:
         sim = rebound.Simulation(path)
         orbits = ElementsFrame(sim, sim.N, frame=frame).orbits()
-        index = {sim.particles[i].hash.value: i for i in range(1, sim.N)}
-        longitudes = {name: float(orbits[index[sim.particles[name].hash.value] - 1].l) for name in PLANET_NAMES_ORDER}
-    except Exception:  # noqa: BLE001 - another REBOUND version or a cache without these hashes: no catalogue
+        index = {sim.particles[i].name: i for i in range(1, sim.N)}
+        longitudes = {name: float(orbits[index[name] - 1].l) for name in PLANET_NAMES_ORDER}
+    except Exception:  # noqa: BLE001 - a REBOUND 4 cache or one without these names: no catalogue
         return None
     return float(sim.t / TWO_PI), longitudes
 

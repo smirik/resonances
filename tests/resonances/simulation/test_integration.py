@@ -10,6 +10,7 @@ import pytest
 from unittest.mock import Mock, patch
 
 from resonances.simulation import SimulationConfig, IntegrationEngine
+from tests.tools import assert_com_at_origin, integrator_of, rebound_test_sim
 
 
 class TestIntegrationEngine:
@@ -40,6 +41,7 @@ class TestIntegrationEngine:
         # Verify simulation was created
         mock_simulation.assert_called()
         mock_sim.add.assert_called()
+        assert all('name' in call.kwargs and 'hash' not in call.kwargs for call in mock_sim.add.call_args_list)
         mock_sim.save_to_file.assert_called()
 
     @patch('rebound.Simulation')
@@ -55,38 +57,37 @@ class TestIntegrationEngine:
 
         # Verify simulation was loaded from file
         mock_simulation.assert_called_once()
+        assert mock_simulation.call_args.args[0].endswith('.bin')
 
     def test_setup_integrator_saba_alternative(self):
         """Test integrator setup for SABA with different parameters."""
         # Create mock simulation
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        self.engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        self.engine.sim = rebound_sim
         self.config.integrator = 'SABA(8,6,4)'
         self.config.dt = 0.05
         self.config.integration_safe_mode = 1
 
-        self.engine.setup_integrator()
+        self.engine.setup_integrator(N_active=2)
 
-        assert mock_sim.integrator == 'SABA(8,6,4)'
-        assert mock_sim.dt == 0.05
-        assert mock_sim.ri_saba.safe_mode == 1
-        mock_sim.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim) == ('saba', '8_6_4')
+        assert rebound_sim.dt == 0.05
+        assert rebound_sim.integrator.safe_mode == 1
+        assert_com_at_origin(rebound_sim)
 
     def test_setup_integrator_saba(self):
         """Test integrator setup for SABA."""
         # Create mock simulation
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        self.engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        self.engine.sim = rebound_sim
         self.config.integrator = 'SABA(10,6,4)'
         self.config.dt = 5.0
 
-        self.engine.setup_integrator()
+        self.engine.setup_integrator(N_active=2)
 
-        assert mock_sim.integrator == 'SABA(10,6,4)'
-        assert mock_sim.dt == 5.0
-        mock_sim.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim) == ('saba', '10_6_4')
+        assert rebound_sim.dt == 5.0
+        assert_com_at_origin(rebound_sim)
 
 
 if __name__ == '__main__':
