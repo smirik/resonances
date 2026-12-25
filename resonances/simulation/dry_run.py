@@ -107,7 +107,8 @@ from resonances.logger import logger
 from resonances.resonance.analysis.filtering import butterworth_gain, edge_window, lowpass, window_mask
 from resonances.resonance.analysis.mmr import context as context_module
 from resonances.resonance.analysis.mmr import preprocess, sampling
-from resonances.resonance.analysis.mmr.models import PLANET_NAMES_ORDER, ResonanceSpec, StepVerdict
+from resonances.data.invariable_plane import longitudes_in_invariable_plane
+from resonances.resonance.analysis.mmr.models import PLANET_NAMES_ORDER, ResonanceSpec, StepVerdict, nodal_prograde
 
 LEVELS = ('static', 'pilot')
 SHORT_PERIOD_HARMONIC_LIMIT = 'short_period_harmonic'  # the auto step moved below a step that folds a harmonic
@@ -573,7 +574,9 @@ def _bodies_per_worker(simulation) -> int:
 
 # ----------------------------------------------------------------------------------------------- pilot
 def _record_pilot(simulation, body, step_yr: float, span_yr: float, direction: float) -> dict:
-    """Integrate one body alone with the run's integrator and dt; elements of the body and of every planet."""
+    """Integrate one body alone with the run's integrator and dt; elements of the body and of every planet, in the
+    run's frame (ELEMENTS_FRAME)."""
+    from resonances.data.frames import engine_frame
     from resonances.simulation.integration import IntegrationEngine
 
     engine = simulation.integration_engine
@@ -600,11 +603,11 @@ def _record_pilot(simulation, body, step_yr: float, span_yr: float, direction: f
     record = {column: np.empty(n) for column in body_columns}
     planet_record = {name: {column: np.empty(n) for column in ('a', 'e', 'inc', 'Omega', 'pomega', 'l')} for name in planets}
     index = {name: probe.planets_without_sun.index(name) for name in planets}
-    particles = probe.sim.particles
+    frame = engine_frame(probe)  # the run's ELEMENTS_FRAME
     start = time.perf_counter()
     for i, t in enumerate(times):
         probe.sim.integrate(direction * t * TWO_PI)
-        orbits = probe.sim.orbits(primary=particles[0])
+        orbits = frame.orbits()
         orbit = orbits[-1]
         for column in body_columns:
             record[column][i] = getattr(orbit, column)
@@ -623,16 +626,23 @@ def _record_pilot(simulation, body, step_yr: float, span_yr: float, direction: f
 def _angle(spec: ResonanceSpec, pilot: dict) -> np.ndarray:
     """sigma from the pilot's elements (retrograde: lambda* = M + omega - Omega, varpi* = omega - Omega)."""
     body = pilot['body']
+    nodal = nodal_prograde(spec)  # every longitude, perihelion and node from the invariable plane (MMR.calc_angle)
     if spec.retrograde:
         varpi = body['omega'] - body['Omega']
-        longitude = body['M'] + varpi
+        longitude, node = body['M'] + varpi, body['Omega']
+    elif nodal:
+        longitude, varpi, node = longitudes_in_invariable_plane(body['inc'], body['Omega'], body['omega'], body['M'])
     else:
-        varpi, longitude = body['pomega'], body['l']
-    sigma = spec.body_coefficient * longitude + spec.body_varpi_coefficient * varpi + spec.body_node_coefficient * body['Omega']
+        varpi, longitude, node = body['pomega'], body['l'], body['Omega']
+    sigma = spec.body_coefficient * longitude + spec.body_varpi_coefficient * varpi + spec.body_node_coefficient * node
     for index, name in enumerate(spec.planets):
         planet = pilot['planets'][name]
-        sigma = sigma + spec.planet_coefficients[index] * planet['l'] + spec.planet_varpi_coefficients[index] * planet['pomega']
-        sigma = sigma + spec.planet_node_coefficient(index) * planet['Omega']
+        p_lambda, p_varpi, p_node = planet['l'], planet['pomega'], planet['Omega']
+        if nodal:
+            p_omega, p_anomaly = p_varpi - p_node, p_lambda - p_varpi
+            p_lambda, p_varpi, p_node = longitudes_in_invariable_plane(planet['inc'], p_node, p_omega, p_anomaly)
+        sigma = sigma + spec.planet_coefficients[index] * p_lambda + spec.planet_varpi_coefficients[index] * p_varpi
+        sigma = sigma + spec.planet_node_coefficient(index) * p_node
     return sigma
 
 

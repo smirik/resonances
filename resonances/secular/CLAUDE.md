@@ -22,7 +22,7 @@ Lidov's integrals (`lidov-kozai.md`), −2 vs −9 (`physics/status-tree.md`), t
   one representative each, mask each free vector near its own origin, measure the three rates. Pure signal
   processing, no Body or status.
 - `secular/phase_uncertainty.py`: range_j(T), how far mode j's phase strays from the linear law over a window of length
-  T (table `data/mode_phase_uncertainty.json`, built by `experiments/2026-10-planetary-frequencies/phase_uncertainty.py`
+  T (table `data/mode_phase_uncertainty.json`, built by `dev/measurements/planetary-frequencies/phase_uncertainty.py`
   from the same 5 Myr fits), and dphi(T) = sum |k_j| range_j(T) of an angle (`decide.phase_check`).
 - `secular/combinations.py`: d'Alembert combinations near a body.
 - `resonance/omega_free_gate.py`: the free-omega gate (`evaluate_gate`): an outcome only (confirmed, kinematic, no
@@ -57,7 +57,7 @@ Lidov's integrals (`lidov-kozai.md`), −2 vs −9 (`physics/status-tree.md`), t
   Jupiter's and Saturn's perihelia follow their mode. `secular_angle_mode='proper'` (default) is what the classifier
   reads; the osculating series is kept for reference only.
 - **Inner-planet frequencies and phases** in `const.py` are measured on the package's own Newtonian model
-  (`experiments/2026-10-planetary-frequencies`), not taken from the literature: the model has no GR, so g1, g2, s1, s2
+  (`dev/measurements/planetary-frequencies`), not taken from the literature: the model has no GR, so g1, g2, s1, s2
   differ from La90 by 0.1–0.3″/yr.
 - **The cluster representative** (`PRIORITY_E`, `PRIORITY_I`) is a modelling assumption, not a free convention: a
   different member changes the verdict on 3752 and 591986. What must stay true, and is tested: no choice ever makes the

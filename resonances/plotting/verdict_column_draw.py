@@ -225,6 +225,17 @@ class Box:
     dashed: bool = False
 
 
+@dataclass(frozen=True)
+class Inset:
+    """A small axes inside a unit (inches, `y` its top), drawn by `draw(ax)`: the panels of an Evidence diagram."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+    draw: Any
+
+
 @dataclass
 class Unit:
     """An unsplittable piece of a block: its primitives and height; `lead` = the gap above it when it does not start a
@@ -476,18 +487,25 @@ def _header(m: Measure, column: vc.Column, width: float) -> List[Unit]:
     used = x + 0.06 + m.width(h.level_word, level_font)
     edge, fill, ink = CHIP_COLOURS.get(h.chip.kind, CHIP_COLOURS[vc.CHIP_NONE])
     chip_font = Font(SANS, 'bold', CHIP_PT, ink)
-    chip_runs = runs(h.chip.text, chip_font, h.status)
+    chip_runs = runs(re.sub(r'(\d) ', r'\1' + NBSP, h.chip.text), chip_font, h.status)  # '100 kyr' never breaks
     chip_pad = 0.09
-    lines = wrap(m, chip_runs, width - 2 * chip_pad)
+    beside = width - used - 0.25  # the room right of the level word
+    lines = wrap(m, chip_runs, beside - 2 * chip_pad)
+    if len(lines) > 2 or max(line.width for line in lines) + 2 * chip_pad > beside:
+        lines = wrap(m, chip_runs, width - 2 * chip_pad)
     chip_w = max(line.width for line in lines) + 2 * chip_pad
     chip_h = len(lines) * LEADING * CHIP_PT / 72 + 0.07
     top = mid - chip_h / 2
-    if used + 0.25 + chip_w > width:  # no room beside the level: the chip goes under the plaque, right-aligned
+    if chip_w > beside:  # no room beside the level, even on two lines: the chip goes under the plaque, right-aligned
         top = height + 0.06
     c.items.append(Box(width - chip_w, top, chip_w, chip_h, fill=fill, edge=edge, lw=1.2, radius=0.05))
     c.y = top + 0.035
     c.lines(lines, 0.0, CHIP_PT, ha='right', right=width - chip_pad)
     c.y = max(height, top + chip_h)
+    if h.multiplet:  # the multiplet's status under this angle's plaque, in its own status colour
+        c.y += 0.06
+        colour = status_colour(h.multiplet_status or h.status)
+        c.paragraph(runs(h.multiplet, Font(SANS, 'bold', SUBTITLE_PT, colour), h.status), 0.0, width, SUBTITLE_PT)
     return [c.unit('header')]
 
 
@@ -717,7 +735,32 @@ def _evidence(m: Measure, column: vc.Column, width: float, fit: Fit) -> List[Uni
                 units.append(c.unit('evidence', lead=SMALL_GAP if position == 0 else 0.01))
         if not evidence.rows:
             units.append(c.unit('evidence', lead=BLOCK_GAP if not units else SMALL_GAP, ruled=not units))
+        if evidence.diagram is not None:
+            units.append(_diagram_unit(m, evidence.diagram, width, status, value_x))
     return units
+
+
+DIAGRAM_PANEL_H = 0.62  # in: one panel of an Evidence diagram (the axes; its title and ticks around it)
+DIAGRAM_TITLE_H = 0.3  # two lines of the panel's title (time, verdict)
+DIAGRAM_TICKS_H = 0.16
+DIAGRAM_GAP = 0.12
+DIAGRAM_PT = 7.0
+
+
+def _diagram_unit(m: Measure, diagram, width: float, status: str, x0: float) -> Unit:
+    """An Evidence diagram (`well_snapshots.WellDiagram`) under its rows, aligned with the values: a caption line, then
+    one small panel per snapshot side by side, then the key."""
+    c = Canvas(m, width - x0, status)
+    c.y = 0.03
+    c.paragraph(runs(diagram.caption(), Font(SANS, 'normal', DIAGRAM_PT, MUTED), status), x0, width - x0, DIAGRAM_PT)
+    n = len(diagram.snapshots)
+    panel_w = (width - x0 - DIAGRAM_GAP * (n - 1)) / n
+    top = c.y + DIAGRAM_TITLE_H
+    for i in range(n):
+        c.items.append(Inset(x0 + i * (panel_w + DIAGRAM_GAP), top, panel_w, DIAGRAM_PANEL_H, diagram.painter(i)))
+    c.y = top + DIAGRAM_PANEL_H + DIAGRAM_TICKS_H
+    c.paragraph(runs(diagram.key(), Font(SANS, 'normal', DIAGRAM_PT, MUTED), status), x0, width - x0, DIAGRAM_PT)
+    return c.unit('evidence', lead=0.04)
 
 
 def _caveats(m: Measure, column: vc.Column, width: float) -> List[Unit]:
@@ -1080,7 +1123,13 @@ def _emit(fig, placement: Placement, x: float, top: float, width: float) -> None
         y = top - placement.rule_y
         fig.add_artist(Line2D([x, x + width], [y, y], color=RULE, lw=0.8, transform=transform, gid=GID))
     y0 = top - placement.y
+    width_in, height_in = fig.get_size_inches()
     for item in placement.unit.items:
+        if isinstance(item, Inset):
+            ax = fig.add_axes(((x + item.x) / width_in, (y0 - item.y - item.h) / height_in, item.w / width_in, item.h / height_in))
+            ax.set_gid(GID)
+            item.draw(ax)
+            continue
         if isinstance(item, Box):
             radius = max(0.0, min(item.radius, item.h / 2, item.w / 2))
             patch = FancyBboxPatch(

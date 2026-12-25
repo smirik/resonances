@@ -2,7 +2,7 @@
 
 Every expected level is read off the table of the spec (§6) by hand for the defaults CONFIDENCE_MEDIUM_CYCLES = 1.5,
 CONFIDENCE_HIGH_CYCLES = 2, CONFIDENCE_CERTAIN_CYCLES = 3 and CONFIDENCE_CERTAIN_CORE_CYCLES = 3 (W31: the Codex
-review's common ladder, the author's 'даже 3-5 циклов достаточно для certain'); every N is counted by hand from the
+review's common ladder, the author: even 3-5 cycles are enough for certain); every N is counted by hand from the
 turning points and the edge gaps."""
 
 import itertools
@@ -14,7 +14,7 @@ import pytest
 from resonances.resonance.analysis import policy
 from resonances.resonance.analysis.settings import AnalysisSettings
 from resonances.resonance.analysis.verdict import CONFIDENCE_ORDER, Confidence, Status
-from tests.resonances.analysis.builders import make_episode
+from tests.resonances.analysis.builders import make_episode, make_geometry
 
 SETTINGS = AnalysisSettings()
 NAN = math.nan
@@ -128,3 +128,58 @@ def test_the_basis_column_grammar():
     assert policy.Evidence().basis() == 'N=nan(-);M=not_measured;V=not_measured;S=thin;veto=-'
     assert policy.worst_veto_state([policy.V_PARTIAL, policy.V_AMBIGUOUS, policy.V_CLEAN]) == policy.V_AMBIGUOUS
     assert policy.worst_veto_state([]) == policy.V_CLEAN
+
+
+def test_a_transient_counts_its_best_proven_episode_not_the_deciding_one():
+    """Round 9, the author's 6 yes: a row of separate episodes counts the episode with the most complete cycles (64613
+    8J-3 of FAIR run 3: a 51-TP capture, then a 2-TP one that G1c names as the last before the circulation)."""
+    long_capture = make_episode(51, episode_id=0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)  # (51 - 1) / 2 = 25
+    middle = make_episode(18, episode_id=1, tp_times_yr=np.arange(18.0) + 100.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    last = make_episode(
+        2, episode_id=2, tp_times_yr=np.array([200.0, 201.0]), closed_by_return=True, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0
+    )  # one cycle, closed by its phase return
+    episodes = [long_capture, middle, last]
+    assert policy._counted_cycles(episodes, 2, Status.TRANSIENT, SETTINGS) == (25.0, policy.N_EPISODE, 0)
+    # the deciding episode's own count was the old N: the new one is never below it
+    assert policy.episode_cycles(last, SETTINGS) == 1.0
+    # a libration keeps the decisive (covering) episode, a resonant union its sum and the decisive episode's core
+    covering = make_episode(9, episode_id=4, coverage_start_gap_p=0.5, coverage_end_gap_p=0.5)  # 4 + 0.5 + 0.5
+    assert policy._counted_cycles([covering], 4, Status.RESONANT, SETTINGS) == (5.0, policy.N_COVER, 4)
+    n, basis, core_id = policy._counted_cycles([long_capture, last], 2, Status.RESONANT, SETTINGS)
+    assert (n, basis, core_id) == (26.0, policy.N_UNION, 2)
+    # one episode: the same count as before
+    assert policy._counted_cycles([last], 2, Status.TRANSIENT, SETTINGS) == (1.0, policy.N_EPISODE, 2)
+
+
+def test_the_best_episode_breaks_ties_by_its_own_cycles_then_by_time():
+    # equal N (3.5): 7 TPs + a covered 0.5-P edge against 8 TPs; the one with more cycles between its own turning
+    # points (3.5 > 3) is the better proven
+    edged = make_episode(7, episode_id=0, coverage_start_gap_p=0.5, coverage_end_gap_p=9.0)
+    observed = make_episode(8, episode_id=1, tp_times_yr=np.arange(8.0) + 100.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    runs = (edged, observed)
+    geometry = make_geometry(runs=runs)
+    assert policy.episode_cycles(edged, SETTINGS) == policy.episode_cycles(observed, SETTINGS) == 3.5
+    assert (policy.core_cycles(geometry, 0), policy.core_cycles(geometry, 1)) == (3.0, 3.5)
+    assert policy.best_episode([edged, observed], geometry, SETTINGS).episode_id == 1
+    # an entry seen on the record (long-period: the flag entry_suspected) takes the edge away: 7 TPs now count 3
+    assert policy.best_episode([edged, observed], geometry, SETTINGS, entry_seen=True).episode_id == 1
+    # a full tie: the earlier
+    twin = make_episode(8, episode_id=2, tp_times_yr=np.arange(8.0) + 500.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    geometry = make_geometry(runs=(observed, twin))
+    assert policy.best_episode([twin, observed], geometry, SETTINGS).episode_id == 1
+
+
+def test_the_best_episode_is_the_one_whose_n_and_core_allow_the_highest_level():
+    """Round-9 audit: more cycles with a core below CONFIDENCE_CERTAIN_CORE_CYCLES (3) must not lower a row another
+    episode makes certain. By hand: 6 TPs and both edges covered (0.5 P each) give N = 2.5 + 1 = 3.5, core 2.5
+    (ceiling high); 7 observed TPs give N = 3, core 3 (ceiling certain: N >= 3 and core >= 3)."""
+    edged = make_episode(6, episode_id=0, coverage_start_gap_p=0.5, coverage_end_gap_p=0.5)
+    observed = make_episode(7, episode_id=1, tp_times_yr=np.arange(7.0) + 100.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    geometry = make_geometry(runs=(edged, observed))
+    assert (policy.episode_cycles(edged, SETTINGS), policy.core_cycles(geometry, 0)) == (3.5, 2.5)
+    assert (policy.episode_cycles(observed, SETTINGS), policy.core_cycles(geometry, 1)) == (3.0, 3.0)
+    assert policy.best_episode([edged, observed], geometry, SETTINGS).episode_id == 1
+    # both below the certain core: the most cycles again
+    short = make_episode(5, episode_id=2, tp_times_yr=np.arange(5.0) + 300.0, coverage_start_gap_p=9.0, coverage_end_gap_p=9.0)
+    geometry = make_geometry(runs=(edged, short))
+    assert policy.best_episode([short, edged], geometry, SETTINGS).episode_id == 0

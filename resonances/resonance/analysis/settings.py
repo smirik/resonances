@@ -80,7 +80,8 @@ class AnalysisSettings:
         "P_c >= this x the body's own orbital period 2 pi / n(<a>) (0 = off): heliocentric elements are osculating about "
         'GM_sun alone, while a body moves about the Sun and the planets inside its orbit, so its a and lambda carry a '
         'wave at its own P_orb (half-amplitude in a ~ 2 e a sum m_inside / M_sun); it binds only beyond a planet\'s 1:2, '
-        'where P_orb > P_syn (TNOs: 15874 5N-23, 523683 2U-9 at 379 yr); barycentric elements are a separate study',
+        'where P_orb > P_syn (TNOs: 15874 5N-23, 523683 2U-9 at 379 yr); the Jacobi frame (ELEMENTS_FRAME=jacobi, the '
+        'default since 1.1.0) has no such wave, the bound is kept',
         convention=True,
     )
     mmr_libration_period_min_yr: float = _setting(
@@ -92,6 +93,18 @@ class AnalysisSettings:
         'what sigma_f holds faster than this (0 = off); co-orbitals use MMR_COORBITAL_PERIOD_FLOOR_FACTOR',
         unit='yr',
         convention=True,
+    )
+    mmr_forced_wave_scale: bool = _setting(
+        True,
+        'MMR_FORCED_WAVE_SCALE',
+        'bool',
+        "rule G1w: when the minimal policy vetoes a two-body angle (not 1:1) as the background's forced wave, its fine "
+        'scale holds no libration of this resonance; the angle is analyzed again at the cutoff of the shortest libration '
+        "the resonance's own directly averaged potential admits, T0_th / sqrt(MMR_STRENGTH_CHECK_RATIO) / "
+        'FILTER_MIN_LIBRATION_CUTOFFS (of two scales the one consistent with the theoretical strength, the author '
+        '2026-11-21), and that reading is kept only when it is resonant or transient, not vetoed, and F passes by direct '
+        'averaging (523616 5M-4: 155-yr forced wave at 820x the strength, a 1.4-kyr libration at the 711-yr cutoff); '
+        'three-body angles are unchanged (no new threshold: it reuses MMR_STRENGTH_CHECK_RATIO)',
     )
     mmr_subfloor_pass: bool = _setting(
         True,
@@ -225,7 +238,8 @@ class AnalysisSettings:
         'rule coorbital_leg: a 1:1 turn reflects only at a level the averaged potential can reverse, |a - a_P| / da_max '
         "<= this on the leg's side (da_max: the largest |da| the highest R~ before the planet or L3 ahead still "
         'reverses, `coorbital_geometry.da_max`); 1.1 covers 97.6 % of the turns of confirmed 1:1 cycles (q95 1.04) '
-        'in the W28 C1 study, against 77 % of the turns of single legs',
+        'in the W28 C1 study, against 77 % of the turns of single legs (convention)',
+        convention=True,
     )
     mmr_coorbital_leg_force_gate: bool = _setting(
         False,
@@ -263,7 +277,9 @@ class AnalysisSettings:
         'the end, a pass of >= one revolution whose stretch after its last completed revolution lasts longer than '
         'MMR_END_ARC_SLOWDOWN_FACTOR x the longest revolution of the pass and, doubled, MMR_END_ARC_MIN_FLOOR_PERIODS x '
         'the floor, with no turn of the slow center and no librating episode in it: final_regime arc (range >= pi) or stall, flag extend_time '
-        '(forward), and a non_resonant circulation is capped at medium (record_ends_unresolved). At the start the '
+        '(forward), and a non_resonant circulation is capped at medium (record_ends_unresolved; the minimal policy '
+        "reads it as a candidate span 'arc' and extends, clause A5). Both conventions are read with CONFIDENCE_THIN_BAND: "
+        'a stretch that misses either by less than the band holds too (it only says the edge is unresolved). At the start the '
         'mirror, and one reflection of the slow center an edge cuts (< one revolution between the turn and the edge, '
         '>= one beyond it), give the flag only (backward at the start, forward at the end); so do the clean 1:1 edge '
         'legs of leaf G4c and the edge half-librations of G4h (False = none of this)',
@@ -673,8 +689,36 @@ class AnalysisSettings:
         unit='deg',
         convention=True,
     )
+    libration_union_gap_in_well: bool = _setting(
+        True,
+        'LIBRATION_UNION_GAP_IN_WELL',
+        'bool',
+        "MMR (rule union_gap_in_well, v1.1.0 2026-11-28): a gap between two librating episodes that leaves their band in "
+        "sigma is read again in the theory's moving well: it is bounded when sigma_f crosses no outer barrier of the well "
+        'there (the residences of P3) and nothing goes round in psi = sigma - c(t) (315180 11J-5: the centre moves ~330 '
+        'deg under a wide swing, no crossing)',
+    )
     libration_episode_gap_factor: float = _setting(
         3.0, 'LIBRATION_EPISODE_GAP_FACTOR', 'float', 'a gap between turning points above this x the median half-period splits a run'
+    )
+    libration_edge_step_cut: bool = _setting(
+        True,
+        'LIBRATION_EDGE_STEP_CUT',
+        'bool',
+        "v1.1.0 (the author 2026-11-28 on 1865 5E+4M-8): an MMR run rejected for centre_moves whose centre moves only"
+        " in a short tail at an end (fewer TPs than a measured centre needs) is cut there when the tail's first TP "
+        "lies outside the core's band and the core is accepted; the tail is a rejected edge piece (rule "
+        "edge_step_cut)",
+    )
+    libration_edge_step_swing_ratio: float = _setting(
+        2.0,
+        'LIBRATION_EDGE_STEP_SWING_RATIO',
+        'float',
+        "LIBRATION_EDGE_STEP_CUT where the theory's moving well cannot be read at the junction (three-body and other "
+        "angles without P3, a well invalid or not adiabatic there): geometric segmentation, the half-swing into the tail "
+        "at least this times the core's largest (1865 5E+4M-8: 3.1). Two-body angles with P3 are cut only when sigma "
+        "passes the well's outer barrier into the tail and stays out (no ratio)",
+        convention=True,
     )
     libration_regular_period_ratio: float = _setting(
         2.0,
@@ -805,7 +849,16 @@ class AnalysisSettings:
         convention=True,
     )
     libration_centre_cycles: float = _setting(
-        3.0, 'LIBRATION_CENTRE_CYCLES', 'float', 'the center is the angle smoothed over this many cycles'
+        3.0,
+        'LIBRATION_CENTRE_CYCLES',
+        'float',
+        'the center is the angle smoothed over this many cycles; also the MMR separatrix zone: its strength modulation '
+        '(e and the varpi offset of the members) is read only from motion slower than this x the angle\'s own period '
+        '(P_cyc, else the median turn), the members\' fit is held out on alternate blocks of that length, and a record '
+        'with fewer than two samples that far (or the slow window of e, if longer) from both edges has a standing '
+        'separatrix, zone [1, 1] (flag zone_external_unresolved) (the cycles are classed against it +- z sigma_h: a '
+        'fallback, accepted by the author 2026-11-20)',
+        convention=True,
     )
     libration_centre_tp_prominence_deg: float = _setting(
         10.0,
@@ -825,6 +878,17 @@ class AnalysisSettings:
         '(MMR_TP_PROMINENCE_FLOOR_DEG raised to p_c there): the turns the precheck that qualified the scale reads: a swing '
         'below p_c is no turn of the center there (residue of the fast component W_c attenuates, or a libration too small '
         'for this scale, which the fine scale judges) (2003 TX9 3E+2J-10); off: the floor of the fine scale',
+    )
+    libration_centre_scale_objection_guard: bool = _setting(
+        True,
+        'LIBRATION_CENTRE_SCALE_OBJECTION_GUARD',
+        'bool',
+        'MMR G2c guard: a reading at the scale of the center replaces the fine reading only when it is at least as well '
+        'established as the resonance\'s own libration: when the fine pass reads the origin as dynamic and the center-scale '
+        'analysis left it unknown on a leaf where a measurement contradicts it (5a, 5a*, 5b, 5e, 5f, 5g, 5o), the fine '
+        'verdict stays and the center-scale reading is reported as the slow scale and in geo_cs_displaced_* (rule '
+        'centre_scale_displaced; 709123 2J-1: the g - g5 wave of the center, leaf 5g, displaced the 2J-1 libration); a '
+        'rule switch, no threshold; off: G2c always takes precedence',
     )
     mmr_scale_ladder: tuple = _setting(
         (0.71, 0.5, 0.35, 0.25, 0.18, 0.125),
@@ -889,11 +953,19 @@ class AnalysisSettings:
         0.75,
         'LIBRATION_STALL_REV_FRACTION',
         'float',
-        'pattern B: this fraction of revolutions has the rate minimum at the top',
+        'pattern B: this fraction of revolutions counts: the rate minimum at the top, slower than the rotating branch '
+        'by LIBRATION_STALL_RATE_TOL and the top passage within reach of the separatrix zone',
         convention=True,
     )
     libration_stall_rate_tol: float = _setting(
-        0.2, 'LIBRATION_STALL_RATE_TOL', 'float', '|r_min - r_pend(h)| above this = stall_rate_inconsistent (flag only)'
+        0.2,
+        'LIBRATION_STALL_RATE_TOL',
+        'float',
+        'pattern B: a revolution counts only when its slowest rate r_min is below r_pend(h), the min/mean rate of its '
+        'own rotating branch at its energy, by more than this (every rotating branch is slowest at the top); the medians '
+        '|r_min - r_pend| above it = stall_rate_inconsistent (flag); the former flag\'s tolerance (a branch at h = 1.14, '
+        'r_pend 0.55, counts turns slower than 0.35 at the top)',
+        convention=True,
     )
     libration_drift_min_window_fraction: float = _setting(
         0.5, 'LIBRATION_DRIFT_MIN_WINDOW_FRACTION', 'float', 'drift: rejected centre_moves runs cover at least this fraction of the window'
@@ -1471,6 +1543,28 @@ class AnalysisSettings:
         'forced_wave unconfirmed_ripple): G5a/G6 read the slow center (insufficient_time, extend). Never a record-'
         'covering episode nor a 1:1 angle; a real small libration keeps its passing identity (2004 YG1 9M-10J-4)',
     )
+    mmr_planet_inequality_ripple: bool = _setting(
+        True,
+        'MMR_PLANET_INEQUALITY_RIPPLE',
+        'bool',
+        "F6g (v1.1.0, the author 2026-11-28 on 1036 3M-8J-4, 2026-11-29 every inequality): an accepted episode at the "
+        "period of a near-commensurability of two planets strong enough to force one (MMR_PLANET_INEQUALITY_MIN_ARCSEC: the "
+        "Jupiter-Saturn great inequality, Uranus-Neptune 1:2; within MMR_KIN_PERIOD_TOL) with half-amplitude below "
+        "MMR_A_RESPONSE_MIN_AMP_DEG whose identity does not pass (fails or not measured) is a forced ripple of that "
+        "inequality, no episode of the angle (episodes.csv forced_wave = the inequality's key). Never a record-covering "
+        "episode nor a 1:1 angle",
+    )
+    mmr_planet_inequality_min_arcsec: float = _setting(
+        30.0,
+        'MMR_PLANET_INEQUALITY_MIN_ARCSEC',
+        'float',
+        "F6g reads a planetary inequality as a known forcing only when the wave it makes in its planets' mean longitudes "
+        "(const.PLANET_INEQUALITY_DLAMBDA_ARCSEC, measured on the package's planets over 1 Myr) is at least this "
+        "half-amplitude: the great inequality (2808\") and Uranus-Neptune 1:2 (301\"); Saturn-Uranus 1:3, Jupiter-Uranus "
+        "1:7, Venus-Earth 8:13 (1.5-4.5\") are 100-1000 times weaker and match a ripple's period only by chance. A "
+        "convention inside the empty gap 4.5-137\"",
+        convention=True,
+    )
     mmr_slow_swing_in_well: bool = _setting(
         True,
         'MMR_SLOW_SWING_IN_WELL',
@@ -1522,6 +1616,84 @@ class AnalysisSettings:
     )
     mmr_kin_corr_min: float = _setting(
         0.9, 'MMR_KIN_CORR_MIN', 'float', 'kinematic: slow sigma follows p varpi with correlation >= this', convention=True
+    )
+    mmr_well_residences: bool = _setting(
+        True,
+        'MMR_WELL_RESIDENCES',
+        'bool',
+        'two-body MMR (P3, rule G2w; analysis.residence): the stretches of sigma_f between crossings of the outer barrier of '
+        "the theory's moving well (its global maximum) that hold a closed cycle of psi = sigma - c(t) passing the tests "
+        'below are the episodes; an accepted run of sigma that such a crossing passes is rejected (barrier_crossed) and stays '
+        'a candidate (geometry.short_runs: drawn faint, counts nothing)',
+    )
+    mmr_outside_well_arc: bool = _setting(
+        True,
+        'MMR_OUTSIDE_WELL_ARC',
+        'bool',
+        "P2 (flag outside_well, v1.1.0 2026-11-28): when no counted swing librates in this resonance's well and sigma_f "
+        'makes no revolution over the whole window while that slow swing is one in its own well (G5w), the word is '
+        "insufficient_time and the window the candidate arc (523683 2U-9 100 kyr); the status stays uncertain",
+    )
+    mmr_well_lift_sigma_turns: int = _setting(
+        2,
+        'MMR_WELL_LIFT_SIGMA_TURNS',
+        'int',
+        "P3: a residence of the moving well is read as an episode of THIS angle only where sigma itself turns at least "
+        "this many times inside it (two: one half-swing of sigma between two turning points). A definition, not a bound "
+        "of trapping: a closed psi loop in a valid, adiabatic well is trapping whatever sigma does (in a well moving "
+        "faster than the libration speed sigma is monotonic; Codex 2026-11-29), but then the libration is not seen in "
+        "this angle and the row gives it no episode (its res_* columns keep the loop). Not fitted: 511724 8J-3 17-22 kyr "
+        "(the author 2026-11-27: no episode) has no prominent sigma turn there, 462672 8J-3's lifted pieces two each",
+        convention=True,
+    )
+    mmr_well_record_centre_returns: int = _setting(
+        1,
+        'MMR_WELL_RECORD_CENTRE_RETURNS',
+        'int',
+        "P3: in a residence that is the whole record (no crossing at either side, none merged, the well valid) psi's "
+        "centre over a lifted piece passes as modulated when it turns back at least this many times within "
+        "LIBRATION_MODULATED_RANGE_MAX_RAD (elsewhere LIBRATION_CENTRE_RETURNS_MODULATED): the record bounds the count, "
+        "a slow modulation shows few returns in it (435092 1M-2+0+1: the ~36-kyr e-cycle, two returns in 50 kyr); a "
+        "centre that only drifts never turns back (convention)",
+        convention=True,
+    )
+    mmr_well_pause_revolutions: float = _setting(
+        1.0,
+        'MMR_WELL_PAUSE_REVOLUTIONS',
+        'float',
+        'P3, G4w: a residence the angle passes through (crossed at both sides the same way) with no holding cycle and '
+        'untested cycles of at most this many counted revolutions is a pause of its circulation, not a stay the well '
+        'cannot test (269363 2J-1, FAIR stage 1: five single 306-yr loops between 49 crossings); a one-cycle capture the '
+        "well cannot test reads the same and goes with it (a choice, 2026-12-24); 0 = off (convention)",
+        convention=True,
+    )
+    mmr_well_adiabatic_eps: float = _setting(
+        0.1,
+        'MMR_WELL_ADIABATIC_EPS',
+        'float',
+        "P3: a cycle of psi is read in the frozen moving well only when eps_c = |c''|/w0^2 and eps_w = |w0'|/w0^2 over the "
+        'cycle stay at most this (c the tracked minimum, w0 its small-oscillation frequency): about 0.1 rad of inertial '
+        'displacement of the equilibrium and 10 % change of the frequency per inverse frequency (Codex P3 review); above it '
+        'the model is unavailable there, not evidence of circulation',
+        convention=True,
+    )
+    mmr_well_member_overlap_min: float = _setting(
+        1.0,
+        'MMR_WELL_MEMBER_OVERLAP_MIN',
+        'float',
+        'P3: the composite moving well applies to a cycle when the two strongest planar members of the multiplet overlap, '
+        'S = (w_p + w_q) / |a_p - a_q| >= this (separatrix half-widths over the distance of the members in a, Morbidelli '
+        '2002 ch. 9); below it one member stands alone and the composite well is not the orbit\'s',
+        convention=True,
+    )
+    mmr_stall_smoothing_rev: float = _setting(
+        0.25,
+        'MMR_STALL_SMOOTHING_REV',
+        'float',
+        'the stall of a circulating angle (columns stl_*, the figure only; mmr.stall): sigma, p varpi and a are '
+        'low-passed at this x the mean revolution period of sigma before the longest stretch slower than the mean '
+        'circulation is read; a fraction so that one revolution keeps its own slowing and the faster forced waves go',
+        convention=True,
     )
     mmr_kin_slow_r2_max: float = _setting(
         0.2, 'MMR_KIN_SLOW_R2_MAX', 'float', 'kinematic: slow a_dot answers sin sigma_slow with R^2 <= this', convention=True
@@ -1599,6 +1771,15 @@ class AnalysisSettings:
         'this (their factor against the planar one of the same degree is (sin(i/2) / e)^2)',
         unit='deg',
     )
+    mmr_subresonance_nodal_accept: bool = _setting(
+        True,
+        'MMR_SUBRESONANCE_NODAL_ACCEPT',
+        'bool',
+        'a nodal member (node coefficients, its angle from the invariable plane) that wins the multiplet scan is accepted '
+        'like a planar one: a derived row of its own and, by rule C, the catalogue row\'s status and resonant argument '
+        '(the author 2026-11-27, 462672 8J-3 via 8J-3-1+0+0-4; three-body too: 2003 UG22 8M-4S-7); off: listed only '
+        '(nodal_subresonance_candidate)',
+    )
     mmr_subresonance_range_ratio: float = _setting(
         0.5, 'MMR_SUBRESONANCE_RANGE_RATIO', 'float', 'candidate: its center range <= this x the range of the catalog angle center'
     )
@@ -1627,7 +1808,8 @@ class AnalysisSettings:
         0.2,
         'MMR_SUBRESONANCE_TIE_FRACTION',
         'float',
-        'test C: center ranges within this fraction tie; also the tie band of the theory choice (A6b: theoretical center ranges within it, W decides)',
+        'test C: center ranges within this fraction tie; also the tie band of the theory choice (A6b: theoretical center '
+        'ranges within it, W decides)',
     )
     mmr_subresonance_theory: bool = _setting(
         True,
@@ -1639,7 +1821,8 @@ class AnalysisSettings:
         20.0,
         'MMR_SUBRESONANCE_THEORY_RMS_DEG',
         'float',
-        'test D: RMS of the center about pi - arg P(beta); the theory chooses the member (A6b) only when the measured center follows it this closely',
+        'test D: RMS of the center about pi - arg P(beta); the theory chooses the member (A6b) only when the measured '
+        'center follows it this closely',
         unit='deg',
     )
     mmr_subresonance_theory_single_ratio: float = _setting(
@@ -2422,6 +2605,34 @@ class AnalysisSettings:
         '+ C with R^2 >= this; a column only, it changes no status and no confidence',
         convention=True,
     )
+    secular_response_cutoff_factor: float = _setting(
+        3.0,
+        'SECULAR_RESPONSE_CUTOFF_FACTOR',
+        'float',
+        "check_secular_e_response reads e and sigma (and sin(i/2)) low-passed at this x the angle's cutoff P_c, so that "
+        'the forced waves P_c lets through (down to P_c/2: 1/17 of their amplitude at P_c, ~1/1300 at 3 P_c) do not fill '
+        'e_dot, which multiplies each wave by its frequency (7343 2(g-g6)+(s-s6): R^2 0.03 at P_c, 0.97 at 3 P_c); never '
+        'longer than the libration period / SECULAR_RESPONSE_LIBRATION_CUTOFFS, never shorter than P_c (the author '
+        '2026-12-24) (convention)',
+        convention=True,
+    )
+    secular_response_libration_cutoffs: float = _setting(
+        1.5,
+        'SECULAR_RESPONSE_LIBRATION_CUTOFFS',
+        'float',
+        'check_secular_e_response: the response cutoff stays at most the decisive libration period / this, so that the '
+        'filter keeps the resonant term it reads (gain 0.84 at 1.5) (convention)',
+        convention=True,
+    )
+    secular_response_min_window_cutoffs: float = _setting(
+        1.0,
+        'SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS',
+        'float',
+        'check_secular_e_response is not measured when its window spans less than this x the response cutoff: shorter, '
+        'the low-passed e and sigma hold less than one independent value and any slow sine fits them (9068 s-2s3+s4, '
+        '313701 g-g4+s4-s6: windows of 0.1 and 0.4 cutoffs gave R^2 0.99-1.00) (convention)',
+        convention=True,
+    )
     secular_phase_uncertainty_factor: float = _setting(
         1.0,
         'SECULAR_PHASE_UNCERTAINTY_FACTOR',
@@ -2668,7 +2879,9 @@ class AnalysisSettings:
         0.1,
         'CONFIDENCE_THIN_BAND',
         'float',
-        'margin U: a decision within this relative distance of a convention; also a secular or ZLK record too short '
+        'margin U: a decision within this relative distance of a convention; a comparison that can only add a doubt '
+        '(a cap, a candidate, a request for a longer record) holds when it misses its convention by less than this '
+        '(the end arc of rule end_arc_extend); also a secular or ZLK record too short '
         'for one cycle that ends in circulation by an end travel below 1 + this many turns is at most medium (W36)',
     )
     confidence_medium_cycles: float = _setting(
@@ -2701,8 +2914,9 @@ class AnalysisSettings:
         3.0,
         'CONFIDENCE_CERTAIN_CORE_CYCLES',
         'float',
-        'minimal policy: certain also needs this many observed cycles (n_TP - 1) / 2 inside the decisive episode itself, '
-        'so that inferred edge coverage or a sum of short episodes alone never gives the top level',
+        'minimal policy: certain also needs this many observed cycles (n_TP - 1) / 2 inside the episode N counts (the '
+        'decisive one of a libration, the one with most cycles of separate episodes), so that inferred edge coverage or a '
+        'sum of short episodes alone never gives the top level',
         convention=True,
     )
     confidence_geometry_only_max: str = _setting(
@@ -2915,6 +3129,9 @@ POSITIVE = (
     'mmr_kin_b1_clear',
     'mmr_owner_identity_resid_max',
     'mmr_owner_identity_span_max_deg',
+    'secular_response_cutoff_factor',  # the response's cutoff is P_c times it, at most P / the next (a divisor)
+    'secular_response_libration_cutoffs',
+    'secular_response_min_window_cutoffs',
 )
 
 

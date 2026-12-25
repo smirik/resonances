@@ -96,7 +96,9 @@ RECORDS = (
     'mmr3__24820__3J-1S-1+0+0-1',  # transient by the geometry alone (5u/6), cap strength_scale_only (W22)
     'mmr2__33128__6N-7+0+1',  # transient with the mark exit_and_capture
     'mmr3__501710__1E+7S-4+0+0-4__500kyr',  # uncertain (5s*): no two-body candidate, the residual a lower bound
-    'mmr2__564160__3N-4+0+1',  # near_separatrix of the pattern (G3), zone not measured: cap medium
+    # near_separatrix of the pattern (G3), zone not measured: cap medium; 564160 3N-4 until 2026-11-20, a circulation
+    # since the per-turn pattern B (its turns after 50 kyr pass the top on their own branch)
+    'mmr2__523899__3N-5+0+2',
     'mmr2__30963__14M-25+0+11',  # non_resonant/certain far circulation: L8's step part not graded (W20 CS10)
     'mmr2__29744__23M-49+0+26',  # non_resonant/certain alias: C5 branch clearance 19.7° > 2 × 8.84° (W20 CS10)
     'mmr2__433__47M-44+0-3',  # transient (5 yr): R-ALIAS-A reads the failed L3/L4 as not measured (W22)
@@ -1010,7 +1012,8 @@ def test_137295_pendulum_numbers_say_their_source():
     assert 'T0 theory' not in drawn and '(theory)' not in drawn
     assert re.search(r'small-swing period T0 \(from observed cycles\) 2\d\.\d+–2\d\.\d+ kyr', drawn)
     # the right column prints the theory period in symbols (2026-11-04 redesign: 'T₀ theory', never the ASCII T0_th)
-    assert re.search(r'T₀ theory 18(\.0)?–18\.2 kyr .*?against T₀ 20\.8 kyr from the observed cycles', drawn)
+    # 2026-11-27 (the author on 279600): T₀ from the cycles first, named as their small-swing period
+    assert re.search(r'small-swing T₀ 20\.8 kyr from the observed cycles against T₀ theory 18(\.0)?–18\.2 kyr', drawn)
 
 
 # --------------------------------------------------------------------------------------------- W28 E8 the explanation's records

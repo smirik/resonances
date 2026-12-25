@@ -1072,7 +1072,7 @@ def test_force_law_disagrees_caps_medium_and_onset_failure_low():
 
 
 def test_all_physics_not_measured_is_at_most_medium():
-    """Every physics margin not measured: at most medium (DECISIONS 2026-10-15: 'если не измерено ничего из физики')."""
+    """Every physics margin not measured: at most medium (DECISIONS 2026-10-15: when nothing of the physics is measured)."""
     margins = dict(FULL_LIBRATION)
     for k in decide.PHYSICS_MARGINS:
         margins[k] = _m(Margin.NOT_MEASURED, value=None)

@@ -8,7 +8,7 @@ Each case is one record and a list of checks (JSON ops, `OPS`) on its accepted e
 (summary.csv) and a few numbers (mmr_numbers.csv). The secular and Lidov-Kozai cases are not in an MMR run: they are
 analysed here from their saved series (`reclassify_secular_zlk.analyse_one`, well under a second each), or read from a
 secular/ZLK run folder with --secular-zlk. The verbatim quotes behind every case are in benchmark/EPISODE_QUOTES.json
-(file, line, text); `sources` repeats their file:line.
+(file, line, text; the maintainer's local file, not in git); `sources` repeats their file:line.
 
 Tiers: A the author's own words about the record's episodes, B a review conclusion he accepted, C an old author_verdict
 that names an interval (a hint: the verdict's record may differ), D an analogy with his decision on another object. The

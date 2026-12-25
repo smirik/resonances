@@ -304,8 +304,14 @@ def test_real_1999_uq_alias_at_5_yr_and_3999_turns_at_1_yr():
     assert round(fine.revs_predictive) == 3999 and round(fine.revs_numpy) == 3999
     # the 5-yr record lacks 0.11 yr of span: 3998.84 against 3998.86
     assert coarse.revs_predictive == pytest.approx(fine.revs_predictive, abs=0.05)
-    assert abs(coarse.revs_numpy) < 0.5
-    assert coarse.rate_apparent_meas_rad_yr / DEG == pytest.approx(-0.00382, abs=2e-4)
+    # Jacobi record (2026-11-28): the re-integration stores the package's own (predictive) unwrap as the source's
+    # unwrapped column, which revs_numpy and rate_apparent_meas read; the heliocentric record stored numpy's. numpy's
+    # unwrap of the wrapped angle still folds the 5-yr record to a fraction of a turn at the apparent rate
+    assert coarse.revs_numpy == pytest.approx(coarse.revs_predictive, abs=1e-6)
+    series5 = _load_example(benchmark_data() / 'examples' / UQ_5YR)
+    folded = np.unwrap(np.asarray(series5.angle_wrapped, dtype=float))
+    assert abs(smp.revolutions(folded)) < 0.5
+    assert np.polyfit(np.asarray(series5.t_yr, dtype=float), folded, 1)[0] / DEG == pytest.approx(-0.00382, abs=2e-4)
     assert coarse.rate_apparent_from_mean_longitude_rad_yr / DEG == pytest.approx(-0.00387, abs=2e-4)
     assert coarse.ghost_distance_au < 1e-5 and coarse.far_from_resonance
     assert context1.planet_mean_motion_source == {'Earth': 'measured', 'Mars': 'measured'}

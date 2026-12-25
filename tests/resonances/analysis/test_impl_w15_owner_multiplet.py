@@ -286,9 +286,12 @@ def test_101703_at_the_physical_cutoff(record):
 @pytest.mark.benchmark
 def test_101703_is_induced_by_the_3_1_multiplet(record):
     row, owners = _row(STUDY)
-    assert (row['status'], row['reason'], row['libration_origin']) == ('non_resonant', 'circulation', 'induced')
-    assert row['owner'] == '3J-1+0-2' and row['rec_rule'] == 'C'  # W28 C16: both 166-yr runs are forced waves
-    assert row['geo_n_forced_wave_episodes'] == 2 and row['geo_n_librating_episodes'] == 0
+    # Jacobi record (2026-11-28, same trajectory): a third accepted run, 19.92-20.16 kyr (P 166 yr, 1.4 periods), is no
+    # forced wave, so one librating episode is left and the owner takes it (rule 2, induced_libration); on the
+    # heliocentric record both runs were forced waves (W28 C16: circulation, rule C)
+    assert (row['status'], row['reason'], row['libration_origin']) == ('non_resonant', 'induced_libration', 'induced')
+    assert row['owner'] == '3J-1+0-2' and row['rec_rule'] == '2'
+    assert row['geo_n_forced_wave_episodes'] == 2 and row['geo_n_librating_episodes'] == 1
     marked, _ = _row(replace(STUDY, **NO_MARK))
     assert (marked['status'], marked['reason'], marked['libration_origin']) == ('non_resonant', 'induced_libration', 'induced')
     assert marked['owner'] == '3J-1+0-2' and marked['rec_rule'] == '2'
@@ -310,8 +313,9 @@ def test_101703_without_the_multiplet_is_not_dynamic(record):
     # an implausible strength (5s, non_resonant, the author's status). Never dynamic either way.
     single = replace(STUDY, mmr_owner_law='single', mmr_owner_potential='off')
     row, _ = _row(single)
-    # W28 C16: the joined 44-kyr run is a forced wave as well, so nothing is left to need a strength: circulation
-    assert (row['status'], row['reason'], row['rec_rule']) == ('non_resonant', 'circulation', 'C')
+    # W28 C16: the joined 44-kyr run is a forced wave as well; on the Jacobi record (2026-11-28, same trajectory) the
+    # 19.9-kyr run that is no forced wave is left and needs an implausible strength (5s; circulation, C, before)
+    assert (row['status'], row['reason'], row['rec_rule']) == ('non_resonant', 'implausible_strength', '5s')
     assert row['geo_forced_wave_line'] == '3J-1'
     row, _ = _row(replace(single, **NO_MARK))
     assert (row['status'], row['reason'], row['rec_rule']) == ('non_resonant', 'implausible_strength', '5s')
@@ -326,13 +330,14 @@ def test_101703_single_phase_owner_is_accepted_by_its_averaged_potential(record)
     # W20 F3: the averaged disturbing function at fixed phi_o holds every member of the 3:1 multiplet, so the potential
     # route accepts the owner the single phase cannot fix
     row, owners = _row(replace(STUDY, mmr_owner_law='single'))
-    # W28 C16: no episode of the angle is left (both 166-yr runs are forced waves), the accepted owner names the origin
+    # W28 C16: both 166-yr runs are forced waves, the accepted owner names the origin; on the Jacobi record (2026-11-28,
+    # same trajectory) it takes the 19.9-kyr run that is left (rule 2; circulation, rule C, on the heliocentric record)
     assert (row['status'], row['reason'], row['libration_origin'], row['owner'], row['rec_rule']) == (
         'non_resonant',
-        'circulation',
+        'induced_libration',
         'induced',
         '3J-1+0-2',
-        'C',
+        '2',
     )
     marked, _ = _row(replace(STUDY, mmr_owner_law='single', **NO_MARK))
     assert (marked['status'], marked['reason'], marked['owner'], marked['rec_rule']) == (

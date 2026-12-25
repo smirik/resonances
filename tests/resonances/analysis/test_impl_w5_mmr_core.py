@@ -33,12 +33,13 @@ def _alias(example):
 
 @pytest.mark.benchmark
 def test_1864_resamples_at_the_step_its_rate_allows():
-    # 51M-50 at 5 yr, nu ~ -428 deg/yr over an ambiguous a range: |nu| dt <= 90 deg needs dt <= 0.21 yr -> 0.2 yr
+    # 51M-50 at 5 yr, nu ~ -428 deg/yr over an ambiguous a range: |nu| dt <= 90 deg needs dt <= 0.21 yr -> 0.2 yr. The
+    # Jacobi record (2026-11-28) left that trajectory at 12.7 kyr and reaches max |nu| 626 deg/yr: dt <= 0.144 -> 0.1 yr
     analysis = _alias('mmr2__1864__51M-50+0-1')
     sampling = analysis.sampling
-    assert math.degrees(sampling.step_rotation_max_rad) / sampling.step_yr == pytest.approx(428, rel=0.05)  # max |nu|
+    assert math.degrees(sampling.step_rotation_max_rad) / sampling.step_yr == pytest.approx(626, rel=0.05)  # max |nu|
     assert analysis.verdict.action == Action.RESAMPLE
-    assert analysis.verdict.resample_step_yr == 0.2 < sampling.step_yr
+    assert analysis.verdict.resample_step_yr == 0.1 < sampling.step_yr
 
 
 @pytest.mark.benchmark

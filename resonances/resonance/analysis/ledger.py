@@ -6,7 +6,8 @@ column that holds the value and whether the threshold is an agreed convention. F
 come the `decision_path` column, the verdict card of the combined figure and margin U: a
 comparison whose threshold is a convention and whose value lies within `thin_band` (relative)
 of it is a thin margin `U:<name>` — the decision would flip if the convention were a little
-different. Thresholds derived from physics never make U.
+different. Thresholds derived from physics never make U. A comparison that can only add a doubt (a cap, a
+candidate, a request for a longer record) holds within the thin band as well (`compare_setting_within_band`).
 
 Margin of an entry: NOT_MEASURED when the value is missing (None or NaN; the comparison is then
 False), THIN as above, otherwise FULL. The margin measures closeness, not the outcome.
@@ -39,6 +40,8 @@ class Op(StrEnum):
 
 
 _OPERATORS = {Op.LT: operator.lt, Op.LE: operator.le, Op.GT: operator.gt, Op.GE: operator.ge, Op.EQ: operator.eq, Op.NE: operator.ne}
+
+_ORDER = (Op.GT, Op.GE, Op.LT, Op.LE)
 
 MARKS = {Margin.FULL: '✓', Margin.THIN: '~', Margin.FAIL: '✗', Margin.NOT_MEASURED: '–', Margin.NOT_APPLICABLE: '–'}
 
@@ -155,6 +158,23 @@ class Ledger:
         """`compare` against the threshold held by the setting `setting` of `settings`. `named` False records the
         threshold without its setting name: no convention the decision rests on, never a thin margin."""
         return self.compare(name, value, op, getattr(settings, setting), unit, column, setting=setting if named else '')
+
+    def compare_setting_within_band(
+        self, name: str, value: Optional[float], op: Op | str, settings, setting: str, unit: str = '', column: str = ''
+    ) -> bool:
+        """A comparison that can only add a doubt (a cap, a candidate, a request for a longer record), read with the
+        thin band like the other conventions: it holds when `value op threshold` holds, or when it misses within
+        `thin_band` of a convention (margin thin: the outcome would flip if the convention were a little different, so
+        the doubt stands). Both readings go on the ledger: the comparison with the setting (its margin thin) and, for a
+        thin miss, the same comparison against the threshold moved by the band, named '<name> (within the thin band)'.
+        A threshold that is no convention is read as it is (physics makes no thin margin); the band moves a positive
+        threshold of an order comparison only."""
+        entry = self.compare_setting(name, value, op, settings, setting, unit, column)
+        op = Op(op)
+        if entry.result is not False or entry.margin != Margin.THIN or op not in _ORDER or not entry.threshold > 0:
+            return bool(entry.result)
+        towards = 1.0 - self.thin_band if op in (Op.GT, Op.GE) else 1.0 + self.thin_band
+        return bool(self.compare(f'{name} (within the thin band)', value, op, entry.threshold * towards, unit, column))
 
     def extend(self, other: 'Ledger') -> None:
         """Append the entries of another ledger (a sub-decision)."""

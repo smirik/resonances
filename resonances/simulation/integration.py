@@ -12,6 +12,7 @@ from resonances.logger import logger
 from .config import SimulationConfig, check_integrator_with_moon
 from resonances.body import Body
 from resonances.data.const import SOLAR_SYSTEM_WITH_SUN, SOLAR_SYSTEM_WITH_MOON, HORIZONS_IDS_WITH_MOON, MOON
+from resonances.data.frames import engine_frame
 
 
 @contextmanager
@@ -150,13 +151,15 @@ class IntegrationEngine:
 
         `planets` names the planets whose elements are kept in `planets_data` (`Simulation.planets_needed`); None
         keeps all of them unless `save_planets` is 'none'. Only these are held in memory and written.
+        Every element (bodies and planets) is read in the config's ELEMENTS_FRAME (`frames.ElementsFrame`, its
+        primaries fixed here, at the start of the run).
         """
         for body in bodies:
             body.setup_vars_for_simulation(times)
 
         self.setup_integrator()
         self.warn_unresolved_orbits(bodies)
-        ps = self.sim.particles
+        frame = engine_frame(self)
         n = len(times)
 
         # Pre-allocate planets data arrays (avoids per-timestep dict allocation)
@@ -183,7 +186,7 @@ class IntegrationEngine:
 
         for i, time in iterations:
             self.sim.integrate(time)
-            orbits = self.sim.orbits(primary=ps[0])
+            orbits = frame.orbits()
 
             if save_planets:
                 planet_times[i] = time / two_pi

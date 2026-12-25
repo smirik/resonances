@@ -2,15 +2,15 @@
 
 The page works from file:// (no server, no network): data.js sets `window.BENCH`, images are referenced as
 ../data/examples/<id>/combined.png. The author's labels live in the browser's localStorage and leave it only
-through "Экспорт CSV" (author_labels_<date>.csv), which tools/import_author_labels.py merges into labels.csv.
+through "Export CSV" (author_labels_<date>.csv), which tools/import_author_labels.py merges into labels.csv.
 
 Read at build time (anything missing is reported and skipped):
   labels.csv, candidates.csv, data/examples/<id>/meta.json
   review_claude/wave*/all.json                     blind verdicts
   review_claude/wave*/adjudication-*.json,
   review_claude/adjudication/batch-*.json          adjudications; they supersede the blind verdict
-  tmp/status-design-2026-10-13/prototype/author_labels.py
-  experiments/nea-mmrs/research/2026-09-classifier/visual_cases.tsv
+  <benchmark data>/inputs/atlas_author_labels.py
+  <benchmark data>/inputs/atlas_visual_cases.tsv
                                                    the atlas: the author's comments on 118 NEA PNGs and
                                                    Claude's reading of them, matched by name + resonance
 
@@ -34,19 +34,19 @@ import bench_io as bio  # noqa: E402
 BENCH, REPO, EXAMPLES = bio.BENCH, bio.REPO, bio.EXAMPLES
 OUT = BENCH / 'review_page'
 REVIEW = BENCH / 'review_claude'
-ATLAS_LABELS = REPO / 'tmp' / 'status-design-2026-10-13' / 'prototype' / 'author_labels.py'
-ATLAS_TSV = REPO / 'experiments' / 'nea-mmrs' / 'research' / '2026-09-classifier' / 'visual_cases.tsv'
+ATLAS_LABELS = bio.INPUTS / 'atlas_author_labels.py'  # the September atlas's labels (inputs/README.md)
+ATLAS_TSV = bio.INPUTS / 'atlas_visual_cases.tsv'
 
 RTYPES = ['mmr2', 'mmr3', 'coorbital', 'secular', 'zlk']
 STATUSES = bio.STATUSES
 # Old bucket (labels.csv) -> statuses of the new model it is compatible with (`bench_io.BUCKET_STATUSES`)
 BUCKET_TO_STATUS = {bucket: set(statuses) for bucket, statuses in bio.BUCKET_STATUSES.items()}
 ATLAS_CLASSES = {
-    'LIB': 'резонанс / либрация на всём прогоне',
-    'TRN': 'транзиент (захват, эпизод)',
-    'SLOW': 'медленная циркуляция / дрейф',
-    'NON': 'скорее нерезонансный',
-    'UNC': 'неясно / мало базы / «возможно»',
+    'LIB': 'resonant / libration over the whole run',
+    'TRN': 'transient (capture, episode)',
+    'SLOW': 'slow circulation / drift',
+    'NON': 'probably non-resonant',
+    'UNC': 'unclear / too short a base / "maybe"',
 }
 
 missing: list[str] = []
@@ -54,7 +54,7 @@ missing: list[str] = []
 
 def read_csv(path: Path) -> list[dict]:
     if not path.exists():
-        missing.append(f'{path.relative_to(REPO)}: нет файла')
+        missing.append(f'{path.relative_to(REPO)}: no file')
         return []
     with open(path, newline='') as f:
         return list(csv.DictReader(f))
@@ -80,7 +80,7 @@ def load_json_items(paths: list[Path]) -> list[dict]:
         try:
             out.extend(items_of(json.loads(p.read_text())))
         except Exception as exc:  # a half-written batch must not stop the build
-            missing.append(f'{p.relative_to(REPO)}: не читается ({exc})')
+            missing.append(f'{p.relative_to(REPO)}: unreadable ({exc})')
     return out
 
 
@@ -88,7 +88,7 @@ def load_verdicts() -> dict[str, dict]:
     verdicts = {}
     waves = sorted(REVIEW.glob('wave*/all.json'))
     if not waves:
-        missing.append('review_claude/wave*/all.json: нет слепых вердиктов')
+        missing.append('review_claude/wave*/all.json: no blind verdicts')
     for p in waves:
         wave = p.parent.name
         for item in load_json_items([p]):
@@ -102,7 +102,7 @@ def load_adjudications() -> dict[str, dict]:
     old = sorted(REVIEW.glob('wave*/adjudication-*.json'))
     new = sorted((REVIEW / 'adjudication').glob('batch-*.json'))
     if not new:
-        missing.append('review_claude/adjudication/batch-*.json: ещё нет (взяты только разборы из wave*/adjudication-*.json)')
+        missing.append('review_claude/adjudication/batch-*.json: not yet (only the adjudications from wave*/adjudication-*.json are used)')
     adj = {}
     for p in old + new:
         for item in load_json_items([p]):
@@ -121,7 +121,7 @@ def load_disputed() -> set[str]:
 def load_atlas() -> dict[str, dict]:
     """{'<name>-<resonance>': {cls, cls_text, sure, observation, group}}; parsed, never executed."""
     if not ATLAS_LABELS.exists():
-        missing.append(f'{ATLAS_LABELS.relative_to(REPO)}: нет файла (атлас не показан)')
+        missing.append(f'{ATLAS_LABELS}: no file (atlas not shown)')
         return {}
     labels = {}
     for node in ast.parse(ATLAS_LABELS.read_text()).body:
@@ -133,7 +133,7 @@ def load_atlas() -> dict[str, dict]:
             for row in csv.DictReader(f, delimiter='\t'):
                 observations[row['stem']] = row
     else:
-        missing.append(f'{ATLAS_TSV.relative_to(REPO)}: нет файла (текст комментариев атласа не показан)')
+        missing.append(f'{ATLAS_TSV}: no file (atlas comment text not shown)')
     out = {}
     for stem, (cls, sure) in labels.items():
         row = observations.get(stem, {})
@@ -275,19 +275,19 @@ def main() -> None:
     orphans = sorted((set(verdicts) | set(adjudications)) - ids)
     no_verdict = [e['id'] for e in examples if not e['claude']]
     if no_meta:
-        missing.append(f'meta.json нет у {len(no_meta)} примеров: {", ".join(no_meta[:5])}{" …" if len(no_meta) > 5 else ""}')
+        missing.append(f'meta.json missing for {len(no_meta)} examples: {", ".join(no_meta[:5])}{" …" if len(no_meta) > 5 else ""}')
     if no_png:
-        missing.append(f'combined.png нет у {len(no_png)} примеров: {", ".join(no_png[:5])}{" …" if len(no_png) > 5 else ""}')
+        missing.append(f'combined.png missing for {len(no_png)} examples: {", ".join(no_png[:5])}{" …" if len(no_png) > 5 else ""}')
     if no_verdict:
         by_type = {}
         for eid in no_verdict:
             rt = next(e['rtype'] for e in examples if e['id'] == eid)
             by_type[rt] = by_type.get(rt, 0) + 1
         missing.append(
-            f'нет слепого вердикта Claude у {len(no_verdict)} примеров (' + ', '.join(f'{k}: {v}' for k, v in sorted(by_type.items())) + ')'
+            f'no blind Claude verdict for {len(no_verdict)} examples (' + ', '.join(f'{k}: {v}' for k, v in sorted(by_type.items())) + ')'
         )
     if orphans:
-        missing.append(f'вердикты/разборы Claude для id, которых нет в labels.csv: {len(orphans)} ({", ".join(orphans[:5])})')
+        missing.append(f'Claude verdicts/adjudications for ids not in labels.csv: {len(orphans)} ({", ".join(orphans[:5])})')
 
     stats = {
         'examples': len(examples),
@@ -315,19 +315,19 @@ def main() -> None:
     # '</' would end an inline <script>; data.js is external, but keep it safe anyway.
     (OUT / 'data.js').write_text('window.BENCH = ' + js.replace('</', '<\\/') + ';\n')
     (OUT / 'index.html').write_text(PAGE)
-    print(f'{OUT / "index.html"}: {len(examples)} карточек')
+    print(f'{OUT / "index.html"}: {len(examples)} cards')
     for k, v in stats.items():
         print(f'  {k}: {v}')
     for m in missing:
-        print(f'  нет данных: {m}')
+        print(f'  missing: {m}')
 
 
 PAGE = r'''<!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Разметка бенчмарка</title>
+<title>Benchmark labelling</title>
 <style>
 :root {
   --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #dedcd4;
@@ -431,57 +431,57 @@ details.more[open] > summary { margin-bottom: 4px; }
 <body>
 <div class="topbar" id="topbar">
   <div class="row">
-    <h1>Разметка бенчмарка</h1>
-    <label>тип <select id="f-rtype"></select></label>
-    <label>статус Claude <select id="f-claude"></select></label>
-    <label>предложенная корзина <select id="f-bucket"></select></label>
-    <input type="search" id="f-search" placeholder="поиск: имя или резонанс" aria-label="поиск по имени">
+    <h1>Benchmark labelling</h1>
+    <label>type <select id="f-rtype"></select></label>
+    <label>Claude status <select id="f-claude"></select></label>
+    <label>proposed bucket <select id="f-bucket"></select></label>
+    <input type="search" id="f-search" placeholder="search: name or resonance" aria-label="search by name">
     <div class="counters" aria-live="polite">
-      <span>всего <b id="c-total">0</b></span>
-      <span>размечено <b id="c-done">0</b></span>
-      <span>осталось <b id="c-left">0</b></span>
-      <span class="hint">показано <b id="c-shown">0</b></span>
+      <span>total <b id="c-total">0</b></span>
+      <span>labelled <b id="c-done">0</b></span>
+      <span>left <b id="c-left">0</b></span>
+      <span class="hint">shown <b id="c-shown">0</b></span>
     </div>
   </div>
   <div class="row">
-    <label><input type="checkbox" id="t-disc"> только расхождения</label>
-    <label><input type="checkbox" id="t-need"> только требующие обсуждения</label>
-    <label><input type="checkbox" id="t-conf"> только конфликт с вашим вердиктом</label>
-    <label><input type="checkbox" id="t-todo"> неразмеченные</label>
+    <label><input type="checkbox" id="t-disc"> discrepancies only</label>
+    <label><input type="checkbox" id="t-need"> needing discussion only</label>
+    <label><input type="checkbox" id="t-conf"> conflicts with your verdict only</label>
+    <label><input type="checkbox" id="t-todo"> unlabelled</label>
     <span style="margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap">
-      <button class="btn primary" id="b-export">Экспорт CSV</button>
-      <button class="btn" id="b-import">Импорт CSV</button>
+      <button class="btn primary" id="b-export">Export CSV</button>
+      <button class="btn" id="b-import">Import CSV</button>
       <input type="file" id="f-import" accept=".csv,text/csv" hidden>
     </span>
   </div>
   <div class="row hint">
-    <span class="savepath">Разметка хранится только в этом браузере. Экспортированный файл сохраните в <code id="benchdir"></code> — оттуда его прочитает Claude.</span>
+    <span class="savepath">Labels are kept only in this browser. Save the exported file in <code id="benchdir"></code>; Claude reads it from there.</span>
     <span id="lastexport"></span>
-    <span>j/k — карточки, 1–6 — статус, a — согласен с Claude, c — комментарий, d — обсудить, Esc — выйти из поля</span>
+    <span>j/k: cards, 1-6: status, a: agree with Claude, c: comment, d: discuss, Esc: leave the field</span>
   </div>
 </div>
 <main>
   <div id="notices"></div>
   <div id="list"></div>
 </main>
-<div id="lightbox" role="dialog" aria-label="рисунок в полном размере"><div class="cap" id="lb-cap"></div><img id="lb-img" alt=""></div>
+<div id="lightbox" role="dialog" aria-label="full-size figure"><div class="cap" id="lb-cap"></div><img id="lb-img" alt=""></div>
 <div id="toast" role="status"></div>
 <script src="data.js"></script>
 <script>
 (function () {
 'use strict';
 const D = window.BENCH;
-if (!D) { document.getElementById('list').textContent = 'data.js не загрузился: пересоберите страницу (tools/build_review_page.py).'; return; }
+if (!D) { document.getElementById('list').textContent = 'data.js did not load: rebuild the page (tools/build_review_page.py).'; return; }
 
 const KEY = 'benchv2.authorLabels.v1', PREFS = 'benchv2.reviewPrefs.v1', EXPORTED = 'benchv2.lastExport.v1';
 const STATUSES = D.statuses;
 const CONFS = ['certain', 'high', 'medium', 'low'];
 const ANGLES = ['libration', 'episodic', 'near_separatrix', 'circulation', 'drift', 'insufficient_time', 'undefined'];
 const NO_CONF = new Set(['uncertain', 'invalid']);  // DECISIONS.md: confidence is empty for these
-const TIER = ['Требуют обсуждения', 'Конфликт с вашим вердиктом', 'Остальные'];
+const TIER = ['Need discussion', 'Conflict with your verdict', 'Others'];
 const RU = {
-  resonant: 'резонанс', transient: 'транзиент', near_separatrix: 'у сепаратрисы', non_resonant: 'не резонанс',
-  uncertain: 'неопределённо', invalid: 'невозможно классифицировать'
+  resonant: 'resonance', transient: 'transient', near_separatrix: 'near the separatrix', non_resonant: 'not a resonance',
+  uncertain: 'undetermined', invalid: 'cannot be classified'
 };
 
 // ------------------------------------------------------------ storage
@@ -504,7 +504,7 @@ for (const ex of D.examples) {
     comment: p.comment || '', discuss: p.discuss === '1', agreed: p.agreed_with_claude === '1', ts: p.labelled_at || ''
   };
 }
-function persist() { if (!save(KEY, labels)) toast('localStorage недоступен: разметка не сохранится, экспортируйте CSV!'); }
+function persist() { if (!save(KEY, labels)) toast('localStorage unavailable: labels will not be saved, export the CSV!'); }
 function isDone(id) { const l = labels[id]; return !!(l && l.status); }
 
 // ------------------------------------------------------------ helpers
@@ -538,55 +538,55 @@ function statusBadge(s) { return s ? h('span', {class: 'st', title: RU[s] || ''}
 function claudeBlock(ex) {
   const v = ex.claude, a = ex.adj;
   const blk = h('div', {class: 'blk'});
-  if (!v && !a) { blk.append(h('h3', {}, 'Claude'), h('div', {class: 'hint'}, 'Claude ещё не смотрел этот пример.')); return blk; }
+  if (!v && !a) { blk.append(h('h3', {}, 'Claude'), h('div', {class: 'hint'}, 'Claude has not reviewed this example yet.')); return blk; }
   const blind = v ? [
-    ['статус', statusBadge(v.status)],
-    ['угол', [v.angle_status, v.angle_subtype].filter(Boolean).join(' / ')],
-    ['уверенность', v.confidence], ['причина', v.reason || ''], ['эпизоды', v.episodes || ''],
-    ['проверки', v.checks || ''], ['комментарий', v.comment || '']
+    ['status', statusBadge(v.status)],
+    ['angle', [v.angle_status, v.angle_subtype].filter(Boolean).join(' / ')],
+    ['confidence', v.confidence], ['reason', v.reason || ''], ['episodes', v.episodes || ''],
+    ['checks', v.checks || ''], ['comment', v.comment || '']
   ] : [];
   if (a) {
-    blk.append(h('h3', {}, 'Рекомендация Claude (после разбора)'));
-    blk.append(kv([['статус', statusBadge(a.recommended_status)], ['угол', a.recommended_angle_status], ['уверенность', a.confidence]]));
+    blk.append(h('h3', {}, 'Claude recommendation (after adjudication)'));
+    blk.append(kv([['status', statusBadge(a.recommended_status)], ['angle', a.recommended_angle_status], ['confidence', a.confidence]]));
     const flags = h('div', {class: 'btns', style: 'margin:4px 0'});
-    if (a.needs_discussion) flags.append(h('span', {class: 'badge warn'}, 'Claude просит обсудить'));
-    if (a.conflict_with_author) flags.append(h('span', {class: 'badge bad'}, 'расходится с вашим вердиктом'));
+    if (a.needs_discussion) flags.append(h('span', {class: 'badge warn'}, 'Claude asks to discuss'));
+    if (a.conflict_with_author) flags.append(h('span', {class: 'badge bad'}, 'differs from your verdict'));
     if (flags.childNodes.length) blk.append(flags);
     if (a.argument_ru) blk.append(h('div', {class: 'argument'}, a.argument_ru));
-    blk.append(kv([['причина', a.reason || ''], ['ваш вердикт (как его прочёл Claude)', a.author_said || ''],
-      ['откуда старая метка', a.old_label_source || ''], ['к правилу', a.rule_issue || '']]));
+    blk.append(kv([['reason', a.reason || ''], ['your verdict (as Claude read it)', a.author_said || ''],
+      ['source of the old label', a.old_label_source || ''], ['rule issue', a.rule_issue || '']]));
     if (v) {
-      const d = h('details', {class: 'more'}, h('summary', {}, `слепой вердикт (${v.wave || ''}): ${v.status}, ${v.confidence}`), kv(blind));
-      if (v.plot_problem) d.append(h('div', {class: 'problem'}, 'рисунок: ' + v.plot_problem));
+      const d = h('details', {class: 'more'}, h('summary', {}, `blind verdict (${v.wave || ''}): ${v.status}, ${v.confidence}`), kv(blind));
+      if (v.plot_problem) d.append(h('div', {class: 'problem'}, 'figure: ' + v.plot_problem));
       blk.append(d);
     }
   } else {
-    blk.append(h('h3', {}, `Claude, слепой вердикт (${v.wave || ''})`), kv(blind));
-    if (v.plot_problem) blk.append(h('div', {class: 'problem'}, 'проблема рисунка: ' + v.plot_problem));
+    blk.append(h('h3', {}, `Claude, blind verdict (${v.wave || ''})`), kv(blind));
+    if (v.plot_problem) blk.append(h('div', {class: 'problem'}, 'figure problem: ' + v.plot_problem));
   }
   return blk;
 }
 
 function oldBlock(ex) {
-  const o = ex.old, blk = h('div', {class: 'blk'}, h('h3', {}, 'Прежние метки'));
-  blk.append(o.author_verdict ? h('div', {class: 'prev'}, h('b', {}, 'Ваш прежний вердикт: '), o.author_verdict)
-                              : h('div', {class: 'hint'}, 'Вашего прежнего вердикта нет.'));
+  const o = ex.old, blk = h('div', {class: 'blk'}, h('h3', {}, 'Earlier labels'));
+  blk.append(o.author_verdict ? h('div', {class: 'prev'}, h('b', {}, 'Your earlier verdict: '), o.author_verdict)
+                              : h('div', {class: 'hint'}, 'No earlier verdict of yours.'));
   if (ex.atlas) {
     const at = ex.atlas;
     blk.append(h('div', {class: 'prev', style: 'margin-top:6px'},
-      h('b', {}, 'Ваш комментарий к атласу (прочтение Claude): '),
-      at.observation ? h('i', {}, '«' + at.observation + '»') : '', ' → ',
-      h('b', {}, at.cls), ' (' + at.cls_text + (at.sure ? ', категорично' : ', с оговоркой') + ')',
-      h('div', {class: 'hint'}, `старая папка: ${at.group || '?'}; атлас NEA (сент. 2026), режим мог быть другим — только подсказка`)));
+      h('b', {}, 'Your atlas comment (as Claude read it): '),
+      at.observation ? h('i', {}, '"' + at.observation + '"') : '', ' → ',
+      h('b', {}, at.cls), ' (' + at.cls_text + (at.sure ? ', firm' : ', with a caveat') + ')',
+      h('div', {class: 'hint'}, `old folder: ${at.group || '?'}; NEA atlas (Sept 2026), the run settings may differ: a hint only`)));
   }
   const r = ex.regime;
-  blk.append(h('details', {class: 'more'}, h('summary', {}, 'остальное: старые статусы, источники, режим'),
+  blk.append(h('details', {class: 'more'}, h('summary', {}, 'more: old statuses, sources, run settings'),
     kv([
-      ['предложено', `${ex.proposed || '—'} / ${ex.pconf || '—'}`], ['старые статусы', o.old_statuses],
-      ['статус прогона', o.source_status], ['надёжность', o.reliability], ['источники', o.sources], ['теги', o.tags],
-      ['заметки', o.notes], ['заметки кандидата', o.cand_notes],
-      ['кандидат', ex.cand], ['id', h('code', {}, ex.id)],
-      ['режим', `${r.integrator}, dt=${r.dt}, ${r.direction}, эпоха ${r.epoch}, ${r.n_rows} строк${r.moon ? ', Луна' : ''}${r.phases ? ', фазы ' + r.phases : ''}${r.decimation ? ', прорежено ×' + r.decimation : ''}`]
+      ['proposed', `${ex.proposed || '—'} / ${ex.pconf || '—'}`], ['old statuses', o.old_statuses],
+      ['run status', o.source_status], ['reliability', o.reliability], ['sources', o.sources], ['tags', o.tags],
+      ['notes', o.notes], ['candidate notes', o.cand_notes],
+      ['candidate', ex.cand], ['id', h('code', {}, ex.id)],
+      ['run settings', `${r.integrator}, dt=${r.dt}, ${r.direction}, epoch ${r.epoch}, ${r.n_rows} rows${r.moon ? ', Moon' : ''}${r.phases ? ', phases ' + r.phases : ''}${r.decimation ? ', decimated ×' + r.decimation : ''}`]
     ])));
   return blk;
 }
@@ -596,12 +596,12 @@ function controls(ex, card) {
   const get = () => labels[id] || (labels[id] = {status: '', confidence: '', angle_status: '', comment: '', discuss: false, agreed: false, ts: ''});
   const touch = () => { get().ts = new Date().toISOString(); persist(); refresh(); updateCounters(); };
   const sBtns = STATUSES.map((s, i) => h('button', {class: 'sbtn', title: RU[s], onclick: () => setStatus(s)}, h('kbd', {}, i + 1), s));
-  const agree = h('button', {class: 'sbtn agree', disabled: !eff.status, title: 'взять статус, уверенность и угол Claude',
-    onclick: () => agreeClaude()}, h('kbd', {}, 'a'), 'согласен с Claude' + (eff.status ? ` (${eff.status})` : ''));
+  const agree = h('button', {class: 'sbtn agree', disabled: !eff.status, title: 'take the status, confidence and angle of Claude',
+    onclick: () => agreeClaude()}, h('kbd', {}, 'a'), 'agree with Claude' + (eff.status ? ` (${eff.status})` : ''));
   const cBtns = CONFS.map(c => h('button', {class: 'sbtn', onclick: () => { const l = get(); l.confidence = l.confidence === c ? '' : c; recheckAgree(); touch(); }}, c));
   const angle = h('select', {'aria-label': 'angle_status', onchange: e => { get().angle_status = e.target.value; recheckAgree(); touch(); }},
-    h('option', {value: ''}, '— не указан —'), ANGLES.map(a => h('option', {value: a}, a)));
-  const comment = h('textarea', {placeholder: 'комментарий (c)', rows: 2});
+    h('option', {value: ''}, '— not set —'), ANGLES.map(a => h('option', {value: a}, a)));
+  const comment = h('textarea', {placeholder: 'comment (c)', rows: 2});
   let t;
   comment.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { get().comment = comment.value; touch(); }, 300); });
   comment.addEventListener('blur', () => { if (get().comment !== comment.value) { get().comment = comment.value; touch(); } });
@@ -632,17 +632,17 @@ function controls(ex, card) {
     angle.value = l.angle_status || '';
     if (document.activeElement !== comment) comment.value = l.comment || '';
     disc.checked = !!l.discuss;
-    stamp.textContent = l.ts ? 'изменено ' + l.ts.replace('T', ' ').slice(0, 16) : '';
+    stamp.textContent = l.ts ? 'changed ' + l.ts.replace('T', ' ').slice(0, 16) : '';
     card.classList.toggle('done', !!l.status);
     card.classList.toggle('discuss', !!l.discuss);
   }
   const el = h('div', {class: 'ctl'},
-    h('div', {class: 'blk'}, h('h3', {}, 'Ваша разметка')),
+    h('div', {class: 'blk'}, h('h3', {}, 'Your label')),
     h('div', {class: 'btns'}, sBtns), h('div', {class: 'btns'}, agree),
-    h('div', {class: 'btns'}, h('span', {class: 'hint', style: 'align-self:center'}, 'уверенность:'), cBtns),
+    h('div', {class: 'btns'}, h('span', {class: 'hint', style: 'align-self:center'}, 'confidence:'), cBtns),
     h('label', {class: 'hint'}, 'angle_status: ', angle),
     comment,
-    h('div', {class: 'row', style: 'justify-content:space-between'}, h('label', {}, disc, ' обсудить'), stamp));
+    h('div', {class: 'row', style: 'justify-content:space-between'}, h('label', {}, disc, ' discuss'), stamp));
   return {el, refresh, setStatus, agreeClaude, toggleDiscuss: () => { get().discuss = !get().discuss; touch(); }, comment};
 }
 
@@ -651,18 +651,18 @@ function buildCard(ex) {
   const card = h('article', {class: 'card', id: 'card-' + ex.id, 'data-id': ex.id});
   const badges = [h('span', {class: 'badge rt'}, ex.rtype)];
   if (ex.variant) badges.push(h('span', {class: 'badge'}, ex.variant));
-  if (ex.proposed) badges.push(h('span', {class: 'badge', title: 'предложенная корзина / уверенность'}, `${ex.proposed} · ${ex.pconf || '—'}`));
-  if (ex.needs_discussion) badges.push(h('span', {class: 'badge warn'}, 'обсудить'));
-  if (ex.conflict) badges.push(h('span', {class: 'badge bad'}, 'конфликт'));
-  if (ex.discrepancy) badges.push(h('span', {class: 'badge warn', title: 'Claude расходится с предложенной корзиной'}, 'расхождение'));
+  if (ex.proposed) badges.push(h('span', {class: 'badge', title: 'proposed bucket / confidence'}, `${ex.proposed} · ${ex.pconf || '—'}`));
+  if (ex.needs_discussion) badges.push(h('span', {class: 'badge warn'}, 'discuss'));
+  if (ex.conflict) badges.push(h('span', {class: 'badge bad'}, 'conflict'));
+  if (ex.discrepancy) badges.push(h('span', {class: 'badge warn', title: 'Claude differs from the proposed bucket'}, 'discrepancy'));
   const idx = h('span', {class: 'idx'});
   card.append(h('header', {class: 'card-h'},
     h('span', {class: 'name'}, ex.name), h('span', {class: 'res mono'}, ex.res), badges,
-    h('span', {class: 'regime'}, `${r.span} · ${r.integrator} · шаг ${r.step}`), idx));
+    h('span', {class: 'regime'}, `${r.span} · ${r.integrator} · step ${r.step}`), idx));
   const src = (D.examples_url || '../data/examples') + '/' + encodeURIComponent(ex.id) + '/combined.png';
   const fig = h('div', {class: 'fig'}, ex.has_png
     ? h('img', {src, loading: 'lazy', decoding: 'async', alt: `${ex.name} ${ex.res}`, onclick: () => openLightbox(src, ex)})
-    : h('div', {class: 'nopng'}, 'combined.png нет'));
+    : h('div', {class: 'nopng'}, 'no combined.png'));
   const ctl = controls(ex, card);
   card.append(h('div', {class: 'card-b'}, fig, h('div', {class: 'side'}, ctl.el, claudeBlock(ex), oldBlock(ex))));
   card.addEventListener('focusin', () => setCurrent(visible.indexOf(ex.id), false));
@@ -675,14 +675,14 @@ function buildCard(ex) {
 const prefs = Object.assign({rtype: '', claude: '', bucket: '', q: '', disc: false, need: false, conf: false, todo: false}, load(PREFS, {}));
 const $ = id => document.getElementById(id);
 function fillSelect(sel, options, value) {
-  sel.append(h('option', {value: ''}, 'все'));
+  sel.append(h('option', {value: ''}, 'all'));
   for (const [v, t] of options) sel.append(h('option', {value: v}, t));
   sel.value = value;
 }
 function count(pred) { return D.examples.filter(pred).length; }
 fillSelect($('f-rtype'), D.rtypes.map(r => [r, `${r} (${count(e => e.rtype === r)})`]), prefs.rtype);
-fillSelect($('f-claude'), STATUSES.map(s => [s, `${s} (${count(e => e.eff.status === s)})`]).concat([['__none', `нет вердикта (${count(e => !e.eff.status)})`]]), prefs.claude);
-fillSelect($('f-bucket'), D.buckets.map(b => [b, `${b} (${count(e => e.proposed === b)})`]).concat([['__none', `без корзины (${count(e => !e.proposed)})`]]), prefs.bucket);
+fillSelect($('f-claude'), STATUSES.map(s => [s, `${s} (${count(e => e.eff.status === s)})`]).concat([['__none', `no verdict (${count(e => !e.eff.status)})`]]), prefs.claude);
+fillSelect($('f-bucket'), D.buckets.map(b => [b, `${b} (${count(e => e.proposed === b)})`]).concat([['__none', `no bucket (${count(e => !e.proposed)})`]]), prefs.bucket);
 $('f-search').value = prefs.q;
 for (const k of ['disc', 'need', 'conf', 'todo']) $('t-' + k).checked = !!prefs[k];
 
@@ -714,7 +714,7 @@ function applyFilters() {
     list.append(cards.get(ex.id).el);
   }
   visible.forEach((id, i) => { cards.get(id).idx.textContent = `${i + 1} / ${visible.length}`; });
-  if (!visible.length) list.append(h('div', {class: 'empty'}, 'Под фильтр ничего не попало.'));
+  if (!visible.length) list.append(h('div', {class: 'empty'}, 'Nothing matches the filter.'));
   current = -1;
   updateCounters();
 }
@@ -779,7 +779,7 @@ document.addEventListener('keydown', e => {
 
 // ------------------------------------------------------------ lightbox
 function openLightbox(src, ex) {
-  $('lb-img').src = src; $('lb-cap').textContent = `${ex.name}  ${ex.res}  —  щелчок или Esc закрывает`;
+  $('lb-img').src = src; $('lb-cap').textContent = `${ex.name}  ${ex.res}  —  click or Esc to close`;
   $('lightbox').classList.add('open'); $('lightbox').scrollTop = 0;
 }
 function closeLightbox() { $('lightbox').classList.remove('open'); $('lb-img').removeAttribute('src'); }
@@ -804,7 +804,7 @@ function exportCSV() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   save(EXPORTED, {at: new Date().toISOString(), n: rows.length - 1});
   showLastExport();
-  toast(`${name}: ${rows.length - 1} строк. Положите файл в ${D.bench_dir}/`);
+  toast(`${name}: ${rows.length - 1} rows. Put the file in ${D.bench_dir}/`);
 }
 function parseCSV(text) {
   const out = []; let row = [], cell = '', q = false;
@@ -829,7 +829,7 @@ function importCSV(file) {
     const rows = parseCSV(String(reader.result).replace(/^﻿/, ''));
     const head = rows.shift() || [];
     const col = Object.fromEntries(head.map((n, i) => [n.trim(), i]));
-    if (!('example_id' in col)) { toast('Нет колонки example_id: это не экспорт этой страницы.'); return; }
+    if (!('example_id' in col)) { toast('No example_id column: this is not an export of this page.'); return; }
     const ids = new Set(D.examples.map(e => e.id));
     let n = 0, skipped = 0, older = 0;
     for (const r of rows) {
@@ -849,7 +849,7 @@ function importCSV(file) {
     persist();
     for (const c of cards.values()) c.ctl.refresh();
     updateCounters();
-    toast(`Импортировано ${n}` + (older ? `, ${older} пропущено (локально новее)` : '') + (skipped ? `, ${skipped} неизвестных id` : ''));
+    toast(`Imported ${n}` + (older ? `, ${older} skipped (newer locally)` : '') + (skipped ? `, ${skipped} unknown ids` : ''));
   };
   reader.readAsText(file);
 }
@@ -858,7 +858,7 @@ $('b-import').addEventListener('click', () => $('f-import').click());
 $('f-import').addEventListener('change', e => { if (e.target.files[0]) importCSV(e.target.files[0]); e.target.value = ''; });
 function showLastExport() {
   const x = load(EXPORTED, null);
-  $('lastexport').textContent = x ? `последний экспорт: ${x.at.replace('T', ' ').slice(0, 16)} (${x.n} строк)` : 'экспорта ещё не было';
+  $('lastexport').textContent = x ? `last export: ${x.at.replace('T', ' ').slice(0, 16)} (${x.n} rows)` : 'no export yet';
 }
 $('benchdir').textContent = D.bench_dir + '/';
 window.addEventListener('beforeunload', () => { const a = document.activeElement; if (a && a.tagName === 'TEXTAREA') a.blur(); });
@@ -866,12 +866,12 @@ window.addEventListener('beforeunload', () => { const a = document.activeElement
 // ------------------------------------------------------------ start
 const s = D.stats, notices = $('notices');
 const info = h('details', {class: 'notice'},
-  h('summary', {}, `Собрано ${D.built.replace('T', ' ')}: ${s.examples} примеров, вердиктов Claude ${s.verdicts}, разборов ${s.adjudications} (обсудить ${s.needs_discussion}, конфликтов ${s.conflicts}), расхождений с корзиной ${s.discrepancies}, совпадений с атласом ${s.atlas}.`),
-  D.missing.length ? h('ul', {}, D.missing.map(m => h('li', {}, m))) : h('div', {}, 'Все источники на месте.'),
-  h('div', {class: 'hint'}, 'Порядок: сначала требующие обсуждения, затем конфликты с вашим вердиктом, затем остальные; внутри — по типу. «Расхождение» — слепой вердикт или рекомендация Claude не совпадает с предложенной корзиной (или пример в списке спорных). «Согласен с Claude» берёт статус, уверенность и угол рекомендации (после разбора, если он есть).'));
+  h('summary', {}, `Built ${D.built.replace('T', ' ')}: ${s.examples} examples, Claude verdicts ${s.verdicts}, adjudications ${s.adjudications} (discuss ${s.needs_discussion}, conflicts ${s.conflicts}), discrepancies with the bucket ${s.discrepancies}, atlas matches ${s.atlas}.`),
+  D.missing.length ? h('ul', {}, D.missing.map(m => h('li', {}, m))) : h('div', {}, 'All sources present.'),
+  h('div', {class: 'hint'}, 'Order: first those needing discussion, then conflicts with your verdict, then the rest; within each, by type. "Discrepancy": the blind verdict or the Claude recommendation does not match the proposed bucket (or the example is on the disputed list). "Agree with Claude" takes the status, confidence and angle of the recommendation (after adjudication, if there is one).'));
 notices.append(info);
 try { localStorage.setItem('__probe', '1'); localStorage.removeItem('__probe'); } catch (e) { storageOK = false; }
-if (!storageOK) notices.append(h('div', {class: 'notice bad'}, 'localStorage недоступен: разметка не сохранится между открытиями. Экспортируйте CSV почаще.'));
+if (!storageOK) notices.append(h('div', {class: 'notice bad'}, 'localStorage unavailable: labels will not persist between visits. Export the CSV often.'));
 function topbarHeight() {
   document.documentElement.style.setProperty('--topbar', $('topbar').getBoundingClientRect().height + 'px');
 }

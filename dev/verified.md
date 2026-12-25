@@ -9,7 +9,8 @@ Facts verified against independent sources, mostly in the package review of 2026
   radians.
 - Horizons: `CENTER=@0`, ecliptic J2000; astroquery elements and rebound vectors are both TDB (a bare calendar date is
   read as TDB).
-- The asteroid is added with `primary=Sun` and its orbit read heliocentric.
+- The asteroid is added with `primary=Sun`; its orbit is read in `ELEMENTS_FRAME` (heliocentric before 1.1.0; `jacobi`
+  since: planets equal REBOUND's Jacobi orbits to 1e-13, a TNO the barycentric vis-viva, `test_elements_frame.py`).
 - 463 against JPL end to end: 233 km at t0, 873 km at +50 yr (ias15); Jupiter barycenter to 1e-8 km. Hektor through
   Horizons: 2e-15 AU. AstDyS against Horizons at the catalog epoch: 2.1e-6 AU.
 - Masses: GM from DE440 (Sun, Jupiter and Saturn systems, EMB = 399 + 301, Uranus, Neptune, Pluto + Charon). With the

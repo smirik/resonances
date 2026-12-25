@@ -364,12 +364,12 @@ def test_an_owner_absent_where_measured_still_refuses_beside_an_edge_episode():
 
 # (example, (status, angle_status, confidence, libration_origin), own_cover): the covers without the slip bridge were
 # measured on the benchmark before A1 by removing the slip pieces by hand (W28 g04 measurements: 1685 0.741, GK3
-# 0.789/0.913, 78085 0.971, 88710_c7 0.454, 1992 SZ 0.418); the statuses are the author's labels or the previous run's
+# 0.789/0.913, 78085 0.971, 88710_c7 0.454, 1992 SZ 0.418); the statuses are the author's labels or the previous run's.
+# 2026-11-28: 2000 SF8 8M-9, 1685 5J+6S-1 and 1997 GK3 3M+5S-3 (20 kyr) left: their Jacobi records left the heliocentric
+# trajectories (12.8, 13.5 and 16.0 kyr), on which the covers were measured by hand (SF8 has no owner result now, 1685
+# circulates); the synthetic SF8-like case above keeps SF8's rule, the GK3 rerun record (reproduced) its owner
 OWNER_ROWS = [
-    ('mmr2__2000_SF8__8M-9+0+1', ('transient', 'episodic', 'medium', 'dynamic'), 0.0),
     ('mmr3__78085__5J-4S-1+0+0+0', ('non_resonant', 'episodic', 'medium', 'induced'), 0.971),
-    ('mmr3__1685__5J+6S-1+0+0-10', ('non_resonant', 'episodic', 'medium', 'induced'), 0.741),
-    ('mmr3__1997_GK3__3M+5S-3+0+0-5', ('non_resonant', 'episodic', 'medium', 'induced'), 0.789),
     ('mmr3__1997_GK3__3M+5S-3+0+0-5__rerun', ('non_resonant', 'drift', 'medium', 'induced'), 0.913),
     ('mmr2__88710_c7__7V-11+0+4', ('non_resonant', 'circulation', 'certain', ''), 0.454),
     ('mmr3__1992_SZ__1M-10J+1+0+0+8__100kyr', ('non_resonant', 'circulation', 'medium', ''), 0.418),
@@ -379,9 +379,8 @@ OWNER_ROWS = [
 @pytest.mark.benchmark
 @pytest.mark.parametrize('example, expected, cover', OWNER_ROWS)
 def test_benchmark_owner_per_episode(example, expected, cover):
-    """SF8: 17E-36 circulates ~50 turns between its two librations, so without the bridge it covers none of sigma's
-    episode (and its Psi/u turns 3.18 times per cycle): the row's own transient (author 2026-10-31, card g04-1). The
-    other owners keep their rows; 88710_c7 and 1992 SZ lose the origin induced (cover below 0.5)."""
+    """The owners keep their rows; 88710_c7 and 1992 SZ lose the origin induced (cover below 0.5). (Until 2026-11-28
+    also 2000 SF8, whose owner 17E-36 covered none of sigma's episode without the bridge: card g04-1.)"""
     from resonances.resonance.analysis.mmr import io
     from resonances.resonance.analysis.mmr.analyse import analyse_mmr
 
@@ -395,9 +394,6 @@ def test_benchmark_owner_per_episode(example, expected, cover):
     assert ':slip' not in numbers['own_intervals']
     if expected[3] == '':
         assert str(Flag.OWNER_OUTSIDE_EPISODE) in v.flags and Rule.OWNER_PER_EPISODE in v.rules_fired
-    if example.startswith('mmr2__2000_SF8'):
-        assert numbers['own_psi_turns_per_cycle'] == pytest.approx(3.18, abs=0.02)
-        assert [p['episode_id'] for p in analysis.episode_rows() if p['accepted']] == [0]
     if example.startswith('mmr3__78085'):
         assert numbers['own_psi_sweep_deg'] == pytest.approx(155.0, abs=5.0)  # the second capture's window is kept
         # A2 (card g05-6 C): excluded by route F3, x_ddot follows the 2 omega cycle; the sweep alone does not exclude

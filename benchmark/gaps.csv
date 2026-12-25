@@ -1,107 +1,107 @@
 name,resonance,rtype,reason,suggested_source
-2022 QQ7,7E-7J-9+0+0+9,mmr3,"-4: rev 0.18, TTO 2.54 — на пороге partial libration/slow (ветвь «probably slow libration»)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-153951,1M+8J-3+0+0-6,mmr3,"-4 (rev 0.74, TTO 2.82), пара MJ; остальные NEA -4 уже в candidates",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2025 RM3,13E-16+0+3,mmr2,"-4 для mmr2 (их всего 4, все Нептун low)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-434344,1E+7S-2+0+0-6,mmr3,"-4 (TTO 5.68, rev 0.33): ветвь rev≤1 не смотрит на потолок TTO 6 — граница -4/0",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-251732,42E-55+0+13,mmr2,"partial libration на пороге TTO 2.49 (ветвь 2/medium, тега нет вообще)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-3271,1M-6S-1+0+0+6,mmr3,partial libration TTO 2.37; main-belt-подобный объект в NEA-прогоне,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-311321,2E-3M-1+0+0+2,mmr3,"partial libration TTO 2.39, пара EM",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2017 WN28,21J-4+0-17,mmr2,"-3 «by segments»: есть good-сегменты, но глобальный TTO=3.0 ровно на пороге",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2006 QY5,23M-32+0+9,mmr2,"-3 «by segments», порог TTO 3.0",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-137044,4M+6J-9+0+0-1,mmr3,-5 при TTO 6.00 — граница -5/0,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-171839,1E+4S-2+0+0-3,mmr3,-5 при TTO 5.99 — граница -5/0,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2003 UO12,5J-2+0-3,mmr2,"chaos_flag=-1 (|da|/a0=714%), но статус 1: транзиент на угле, а сама орбита ушла — что считать истиной",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2003 HP32,8J-3+0-5,mmr2,chaos_flag=-1 (da_max 303%) при статусе 1,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2002 CX58,5J-2+0-3,mmr2,chaos_flag=-1 при -3 (encounter-driven),<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2000 DN1,5J-2+0-3,mmr2,chaos_flag=-1 при -5,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-18916,LK + любой MMR угол,zlk,-99 (e>1.3/a<0) вне ZLK: добавить MMR-угол к тем же телам — статус -99 ставится по телу,<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate)
-189865,3J-1+0-2,mmr2,-99 для MMR (сейчас -99 есть только у ZLK и 620082 low); тело уже chaotic в ZLK,"batch D, добавить MMR-угол"
-3752,LK,zlk,"-9 SHORT_WINDOW на 20 тыс. лет при 2 на 500 тыс. лет — пара «один объект, две базы»",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv) + фикстура/batch D
-4257,LK,zlk,-9 SHORT_WINDOW на 20 тыс. лет (2.6 цикла) против 2 на 500 тыс. лет,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv) + tests/fixtures/free-omega
+2022 QQ7,7E-7J-9+0+0+9,mmr3,"-4: rev 0.18, TTO 2.54; at the partial libration/slow threshold (branch 'probably slow libration')",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+153951,1M+8J-3+0+0-6,mmr3,"-4 (rev 0.74, TTO 2.82), MJ pair; the other NEA -4 rows are already in candidates",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2025 RM3,13E-16+0+3,mmr2,"-4 for mmr2 (only 4 of them, all Neptune low)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+434344,1E+7S-2+0+0-6,mmr3,"-4 (TTO 5.68, rev 0.33): the rev≤1 branch ignores the TTO 6 ceiling; the -4/0 boundary",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+251732,42E-55+0+13,mmr2,"partial libration at the TTO 2.49 threshold (branch 2/medium, no tag at all)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+3271,1M-6S-1+0+0+6,mmr3,partial libration TTO 2.37; a main-belt-like object in the NEA run,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+311321,2E-3M-1+0+0+2,mmr3,"partial libration TTO 2.39, EM pair",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2017 WN28,21J-4+0-17,mmr2,"-3 'by segments': has good segments, but the global TTO=3.0 is exactly at the threshold",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2006 QY5,23M-32+0+9,mmr2,"-3 'by segments', TTO threshold 3.0",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+137044,4M+6J-9+0+0-1,mmr3,-5 at TTO 6.00; the -5/0 boundary,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+171839,1E+4S-2+0+0-3,mmr3,-5 at TTO 5.99; the -5/0 boundary,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2003 UO12,5J-2+0-3,mmr2,"chaos_flag=-1 (|da|/a0=714%), but status 1: a transient on the angle while the orbit itself left; what counts as the truth",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2003 HP32,8J-3+0-5,mmr2,chaos_flag=-1 (da_max 303%) with status 1,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2002 CX58,5J-2+0-3,mmr2,chaos_flag=-1 with -3 (encounter-driven),<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2000 DN1,5J-2+0-3,mmr2,chaos_flag=-1 with -5,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+18916,LK + any MMR angle,zlk,-99 (e>1.3/a<0) outside ZLK: add an MMR angle for the same bodies; status -99 is set per body,<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate)
+189865,3J-1+0-2,mmr2,-99 for MMR (now only ZLK and 620082 low have -99); the body is already chaotic in ZLK,"batch D, add the MMR angle"
+3752,LK,zlk,"-9 SHORT_WINDOW over 20 kyr vs 2 over 500 kyr; a 'one object, two baselines' pair",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv) + fixture/batch D
+4257,LK,zlk,-9 SHORT_WINDOW over 20 kyr (2.6 cycles) vs 2 over 500 kyr,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv) + tests/fixtures/free-omega
 5496,LK,zlk,"-9 PLANETARY_RESIDUAL (b_varpi≈g5), i=68°",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-99942,LK,zlk,"-9 PLANETARY_RESIDUAL на почти плоской орбите (i=3°), Apophis",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+99942,LK,zlk,"-9 PLANETARY_RESIDUAL on a nearly flat orbit (i=3°), Apophis",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
 138925,LK,zlk,"-9 PLANETARY_RESIDUAL, i=72°",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-model:undefined_phase,LK,model,-9 UNDEFINED_PHASE (маска >50%) — ни одного примера; e-вектор проходит около нуля,синтетика в tests или поиск в lkr по free_mask_e
-2020 PN1,LK,zlk,gate CONFIRMED на коорбитале Земли (a≈1.01) — метод там не работает; нужна явная метка «не ZLK/неприменимо»,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2023 FW13,LK,zlk,"gate CONFIRMED, 13 циклов, коорбитал Земли — ложный 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2023 RS2,LK,zlk,"gate CONFIRMED, a≈0.98 — ложный 2 (коорбитал)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2010 HY22,LK,zlk,"gate CONFIRMED вне коорбиталей (a 3.66, i 44°) — кандидат в настоящий ZLK",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv); продлить до 500 тыс. лет (batch D)
-408956,LK,zlk,"высокое i (42°), статус 2 в скане — кандидат в настоящий ZLK main belt, через gate не проходил",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate); 500 тыс. лет SABA
-88959,LK,zlk,"i 54°, a 1.72, статус 2 — Hungaria/Phocaea-подобный ZLK",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate); 500 тыс. лет
-140288,LK,zlk,"i 53°, статус 2",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate); 500 тыс. лет
-410778,LK,zlk,"i 55°, e 0.72, статус 2 — высокий e",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate); 500 тыс. лет ias15
-727639,LK,zlk,ZLK transient (1): 36 good-сегментов при i 12° — транзиентов ZLK в наборе 0,<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate)
-3552,LK,zlk,"ZLK transient, Don Quixote (a 4.27, e 0.71, i 31°): пересекает Юпитер-семейство",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate)
-152685,LK,zlk,ZLK transient при i≈0 — вероятно ложный (кинематика),<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate)
-235756,LK,zlk,"ZLK -4 (TTO 2.57), сейчас -4 только в сводной строке",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate)
-163693,LK,zlk,"ZLK -4, a 0.74 (Атон)",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; статусы до free-omega gate)
-134340,LK,zlk,"ZLK внутри MMR: ω Плутона либрирует около 90° (Kozai 1985, Shevchenko 2017 гл. 7)","batch A (SABA, 1 млн лет), Horizons"
-134340,2N-3+0+1,mmr2,"Плутон 3:2 — эталон плутино, в наборе нет","batch A, литература"
-153,3J-2+0-1,mmr2,Хильды 3:2 отсутствуют целиком,"batch A, Milani 2014 (семья Schubart)"
-1911,3J-2+0-1,mmr2,"Хильда, семья Schubart",batch A
-334,3J-2+0-1,mmr2,"Хильда (Chicago), большая амплитуда",batch A
-279,4J-3+0-1,mmr2,Туле 4:3 — отсутствует,batch A
-1997 SZ10,1N-2+0+1,mmr2,асимметричная либрация twotino (проверить по Chiang&Jordan 2002); тега asymmetric нет ни одного,"batch A, Gladman 2012 (7TYFCC84)"
-2002 PU170,1N-2+0+1,mmr2,симметричная либрация twotino с амплитудой 154° (Gladman 2012) — пара к асимметричной,batch A
-2021 CT5,9S-1+0-8,mmr2,"Сатурн 2-тельный, статус 2 — резонансных Сатурна в наборе 0",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-85275,34S-3+0-31,mmr2,"Сатурн, порядок 31, статус 2: физически ничтожный резонанс — проверить правило автора «physically-negligible»",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2008 QB,2R-11+0+9,mmr2,"Меркурий 2-тельный, статус 2 (TTO 0.05) — резонансных Меркурия 0",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-466507,1R-4+0+3,mmr2,"Меркурий 1:4, статус 2; заодно алиасинг на шаге 16 лет",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2005 RV24,1V-3+0+2,mmr2,"Венера 3:1, чистая либрация; Венеры-резонансных 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2013 UK,3M-4+0+1,mmr2,"Марс 4:3 низкого порядка, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2021 FP,4R-3E-9+0+0+8,mmr3,"пара Меркурий-Земля, статус 2 — пары RE в «resonant» нет",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-378526,1R-4M-4+0+0+7,mmr3,"пара RM, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2022 UV27,1R-3V+2+0+0+0,mmr3,"пара RV, статус 2, нулевой порядок",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-613434,5V-5E-8+0+0+8,mmr3,"пара VE, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-513916,1V-8J-2+0+0+9,mmr3,"пара VJ, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-467352,4V+2M-7+0+0+1,mmr3,"пара VM, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2012 VM82,1V+4S-6+0+0+1,mmr3,"пара VS, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-868894,1E+9J-3+0+0-7,mmr3,"пара EJ, статус 2 (TTO 0.01)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2018 TX1,5E+4M-10+0+0+1,mmr3,"пара EM, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-431775,3E-3S-7+0+0+7,mmr3,"пара ES, статус 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2011 BY24,4M-6S-5+0+0+7,mmr3,пара MS: высокая уверенность для MS нет,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-490,5J-2S-2+0+0-1,mmr3,"Веритас: эталон 3-тельного (Cachucho 2010, Nesvorný&Morbidelli 1998); сейчас transient/medium без вердикта автора","batch A; литература 27Z5DQAX, ICUXZHAX"
-UN-three-body,nUranus+mNeptune,mmr3,"резонансных U-N нет (12 строк, все не-res/slow) — взять TNO из Nesvorný 2001 (75P8AXLW)",литература + batch A
-99935,2V-7+0+5,mmr2,захват в конце (good только в последних 7 окнах); transient-end всего 6 строк,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-159459,10J-3+0-7,mmr2,"захват в конце, Юпитер",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2006 YP,5E-6+0+1,mmr2,"захват в конце, Земля 1-го порядка",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-108906,13V-29+0+16,mmr2,выход в начале,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2005 AV27,7J-2+0-5,mmr2,"выход в начале, Юпитер",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-141527,6E-11+0+5,mmr2,эпизод в середине,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2006 RZ,3J-1+0-2,mmr2,два захвата с разрывом (multiple-captures — 1 тег на весь набор),<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2009 WL6,8J-3+0-5,mmr2,"длинная либрация, выход и повторный вход в конце",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2017 HA1,3E-5+0+2,mmr2,"два захвата, Земля",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-2013 JX2,17E-36+0+19,mmr2,два эпизода высокого порядка,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-138852,1E-1+0+0,coorbital,коорбитал с двумя эпизодами (transient-end у коорбиталей 0),<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
-5261,1M-1+0+0,coorbital,"Эврика, эталонный троянец Марса L5 — в наборе нет; все марсианские троянцы сейчас low (1 тыс. лет мало)","batch C, 20 тыс. лет; Murray&Dermott"
-385250,1M-1+0+0,coorbital,троянец Марса L5 (2007 NS2),batch C
-311999,1M-1+0+0,coorbital,троянец Марса L5 (2001 DH47),batch C
-2011 QF99,1U-1+0+0,coorbital,троянец Урана L4 — коорбиталей Урана 0,batch C/ias15 1 млн лет; Castro-Cisneros (LTZYT38M)
-2014 YX49,1U-1+0+0,coorbital,второй троянец Урана,ias15
-83982,1U-1+0+0,coorbital,Крантор: подкова Урана с переходами в QS,ias15; литература
-2001 QR322,1N-1+0+0,coorbital,первый троянец Нептуна L4,"SABA, 1 млн лет"
-2008 LC18,1N-1+0+0,coorbital,троянец Нептуна L5,SABA
-2004 KV18,1N-1+0+0,coorbital,нестабильный троянец Нептуна L5 — транзиент-эталон (de la Fuente Marcos 2012),SABA; MPGVEFHV
-309239,1N-1+0+0,coorbital,квазиспутник Нептуна 2007 RW10 (проверить номер),SABA; литература
-148975,1N-1+0+0,coorbital,временный коорбитал Нептуна 2001 XA255,MPGVEFHV
-310071,1N-1+0+0,coorbital,временный коорбитал Нептуна 2010 KR59,MPGVEFHV
-2019 LD2,1J-1+0+0,coorbital,временный коорбитал Юпитера (комета) — у Юпитера только 6 устойчивых троянцев,"Horizons (кометное обозначение), ias15"
-Jupiter-Trojan-large-D,1J-1+0+0,coorbital,троянец Юпитера с D>30° у границы устойчивости (выход/хаос) — ни одного,"AstDyS Trojan proper elements, batch A"
-2335,s-s6,secular,"ν16 ω-либратор (Froeschlé 1991, 1 млн лет SJS) — сейчас transient/low; резонансных ν16 0",batch E; LC46PKG7
-nu16-finder,s-s6,secular,2–3 ν16-либратора из secular-candidates |s-s6|<0.3″/год,resonances secular-candidates + batch E
-nu5-finder,g-g5,secular,ν5: один 11028 medium — добавить 2,resonances secular-candidates + batch E
-16712,g-g6,secular,ν6 со свободным делителем ≈0 — нужна проверка автором (сейчас literature medium),"secular-reference-10myr-astdys, переклассифицировать"
-26420,g-g6,secular,кинематическая ν6-либрация вокруг вынужденного равновесия (free divisor 4.1) — нужен вердикт автора,secular-10myr-v4
-80218,g-g6,secular,"то же, free divisor 5.3",secular-10myr-v4
-2g-3g5+g6-negatives,2g-3g5+g6,secular,"15 потенциальных либраторов, ни один не либрирует (Carruba 2024) — чистые отрицательные",BZFIKKJG + batch E
-g+g5-2g6-family,g+g5-2g6,secular,"молодые семьи в g-типе (Carruba 2024, Huaman 2017) — резонансных g+g5-2g6 сейчас 0","BZFIKKJG, 28ZT7FJU + batch E"
-Hungaria-nu4,g-g4,secular,"ν4 у Венгерии (Milani 2010) — внутренних резонансных нет (5739, 21028 low)",литература + batch E
-v4 -6 (2 тела),s-g2+g3-s6,secular,"-6 из v4 с проверкой на 50 млн лет: подтвердить, что -6 становится 2 или 0",secular-10myr-v4 + batch E
-9068 clone,s-2s3+s4,secular,-99 у вековых только 9068; нужен второй (Mars-crosser с выбросом),"batch E, ias15"
-4177,2J-1+0-1,mmr2,назад vs вперёд: устойчивый резонанс должен дать тот же статус (backward сейчас 7 строк),"batch A, integration_years<0"
-463,4J-2S-1+0+0-1,mmr3,назад vs вперёд для 3-тельного эталона,batch A
-3040,LK,zlk,назад vs вперёд для ZLK-эталона,batch D
-1020,g-g6+s-s6,secular,назад vs вперёд для z1-эталона,batch E
-2005 QQ87,1E-1+0+0,coorbital,каденс: 0.05 года vs 5 лет (NEA production) для одного коорбитала,coorbital-1000-forward + production
-466507-16yr,1R-4+0+3,mmr2,каденс главного пояса (16 лет) против 5 лет на резонансе Меркурия — алиасинг,production + batch A
-162474,LK,zlk,"интегратор: SABA dt 0.5 vs ias15 (известно, что SABA dt 1 ломает)",batch D
+model:undefined_phase,LK,model,-9 UNDEFINED_PHASE (mask >50%): no example yet; the e-vector passes near zero,synthetic data in tests or a search in lkr by free_mask_e
+2020 PN1,LK,zlk,gate CONFIRMED on an Earth co-orbital (a≈1.01): the method does not work there; needs an explicit 'not ZLK/not applicable' label,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2023 FW13,LK,zlk,"gate CONFIRMED, 13 cycles, Earth co-orbital: a false 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2023 RS2,LK,zlk,"gate CONFIRMED, a≈0.98: a false 2 (co-orbital)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2010 HY22,LK,zlk,"gate CONFIRMED outside co-orbitals (a 3.66, i 44°): a candidate for a real ZLK",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv); extend to 500 kyr (batch D)
+408956,LK,zlk,"high i (42°), status 2 in the scan: a candidate for a real main-belt ZLK, not yet through the gate",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate); 500 kyr SABA
+88959,LK,zlk,"i 54°, a 1.72, status 2: a Hungaria/Phocaea-like ZLK",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate); 500 kyr
+140288,LK,zlk,"i 53°, status 2",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate); 500 kyr
+410778,LK,zlk,"i 55°, e 0.72, status 2: high e",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate); 500 kyr ias15
+727639,LK,zlk,ZLK transient (1): 36 good segments at i 12°; the set has 0 ZLK transients,<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate)
+3552,LK,zlk,"ZLK transient, Don Quixote (a 4.27, e 0.71, i 31°): crosses the Jupiter family",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate)
+152685,LK,zlk,ZLK transient at i≈0: probably false (kinematic),<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate)
+235756,LK,zlk,ZLK -4 (TTO 2.57); -4 now only in the summary row,<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate)
+163693,LK,zlk,"ZLK -4, a 0.74 (Aten)",<external>/lkr-ias15/output_* (summary.csv + data-<name>.csv; statuses before the free-omega gate)
+134340,LK,zlk,"ZLK inside an MMR: Pluto's ω librates around 90° (Kozai 1985, Shevchenko 2017 ch. 7)","batch A (SABA, 1 Myr), Horizons"
+134340,2N-3+0+1,mmr2,"Pluto 3:2: the reference plutino, not in the set","batch A, literature"
+153,3J-2+0-1,mmr2,Hildas 3:2 are missing entirely,"batch A, Milani 2014 (Schubart family)"
+1911,3J-2+0-1,mmr2,"Hilda, Schubart family",batch A
+334,3J-2+0-1,mmr2,"Hilda (Chicago), large amplitude",batch A
+279,4J-3+0-1,mmr2,Thule 4:3: missing,batch A
+1997 SZ10,1N-2+0+1,mmr2,asymmetric libration of a twotino (check against Chiang&Jordan 2002); no asymmetric tag at all,"batch A, Gladman 2012 (7TYFCC84)"
+2002 PU170,1N-2+0+1,mmr2,symmetric libration of a twotino with amplitude 154° (Gladman 2012); the pair of the asymmetric one,batch A
+2021 CT5,9S-1+0-8,mmr2,"Saturn two-body, status 2; the set has 0 resonant Saturn rows",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+85275,34S-3+0-31,mmr2,"Saturn, order 31, status 2: a physically negligible resonance; check the author's 'physically-negligible' rule",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2008 QB,2R-11+0+9,mmr2,"Mercury two-body, status 2 (TTO 0.05); 0 resonant Mercury rows",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+466507,1R-4+0+3,mmr2,"Mercury 1:4, status 2; also aliasing at the 16-yr step",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2005 RV24,1V-3+0+2,mmr2,"Venus 3:1, clean libration; 2 resonant Venus rows",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2013 UK,3M-4+0+1,mmr2,"Mars 4:3, low order, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2021 FP,4R-3E-9+0+0+8,mmr3,"Mercury-Earth pair, status 2; no RE pair in 'resonant'",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+378526,1R-4M-4+0+0+7,mmr3,"RM pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2022 UV27,1R-3V+2+0+0+0,mmr3,"RV pair, status 2, zero order",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+613434,5V-5E-8+0+0+8,mmr3,"VE pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+513916,1V-8J-2+0+0+9,mmr3,"VJ pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+467352,4V+2M-7+0+0+1,mmr3,"VM pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2012 VM82,1V+4S-6+0+0+1,mmr3,"VS pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+868894,1E+9J-3+0+0-7,mmr3,"EJ pair, status 2 (TTO 0.01)",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2018 TX1,5E+4M-10+0+0+1,mmr3,"EM pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+431775,3E-3S-7+0+0+7,mmr3,"ES pair, status 2",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2011 BY24,4M-6S-5+0+0+7,mmr3,MS pair: no high confidence for MS,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+490,5J-2S-2+0+0-1,mmr3,"Veritas: the three-body reference (Cachucho 2010, Nesvorný&Morbidelli 1998); now transient/medium without an author verdict","batch A; literature 27Z5DQAX, ICUXZHAX"
+UN-three-body,nUranus+mNeptune,mmr3,"no resonant U-N (12 rows, all non-res/slow); take TNOs from Nesvorný 2001 (75P8AXLW)",literature + batch A
+99935,2V-7+0+5,mmr2,capture at the end (good only in the last 7 windows); only 6 transient-end rows,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+159459,10J-3+0-7,mmr2,"capture at the end, Jupiter",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2006 YP,5E-6+0+1,mmr2,"capture at the end, Earth, first order",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+108906,13V-29+0+16,mmr2,exit at the start,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2005 AV27,7J-2+0-5,mmr2,"exit at the start, Jupiter",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+141527,6E-11+0+5,mmr2,episode in the middle,<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2006 RZ,3J-1+0-2,mmr2,two captures with a gap (multiple-captures: 1 tag in the whole set),<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2009 WL6,8J-3+0-5,mmr2,"long libration, exit and re-entry at the end",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2017 HA1,3E-5+0+2,mmr2,"two captures, Earth",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+2013 JX2,17E-36+0+19,mmr2,"two episodes, high order",<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+138852,1E-1+0+0,coorbital,co-orbital with two episodes (0 co-orbital transient-end rows),<external>/nea-mmrs/production-T1T2+rubin-20000-forward (summary.csv + data-<name>.csv)
+5261,1M-1+0+0,coorbital,"Eureka, the reference Mars L5 Trojan: not in the set; all Mars Trojans are now low (1 kyr is too short)","batch C, 20 kyr; Murray&Dermott"
+385250,1M-1+0+0,coorbital,Mars L5 Trojan (2007 NS2),batch C
+311999,1M-1+0+0,coorbital,Mars L5 Trojan (2001 DH47),batch C
+2011 QF99,1U-1+0+0,coorbital,Uranus L4 Trojan; 0 Uranus co-orbitals,batch C/ias15 1 Myr; Castro-Cisneros (LTZYT38M)
+2014 YX49,1U-1+0+0,coorbital,second Uranus Trojan,ias15
+83982,1U-1+0+0,coorbital,Crantor: Uranus horseshoe with transitions to QS,ias15; literature
+2001 QR322,1N-1+0+0,coorbital,first Neptune L4 Trojan,"SABA, 1 Myr"
+2008 LC18,1N-1+0+0,coorbital,Neptune L5 Trojan,SABA
+2004 KV18,1N-1+0+0,coorbital,unstable Neptune L5 Trojan: a reference transient (de la Fuente Marcos 2012),SABA; MPGVEFHV
+309239,1N-1+0+0,coorbital,Neptune quasi-satellite 2007 RW10 (check the number),SABA; literature
+148975,1N-1+0+0,coorbital,temporary Neptune co-orbital 2001 XA255,MPGVEFHV
+310071,1N-1+0+0,coorbital,temporary Neptune co-orbital 2010 KR59,MPGVEFHV
+2019 LD2,1J-1+0+0,coorbital,temporary Jupiter co-orbital (comet); Jupiter has only 6 stable Trojans,"Horizons (comet designation), ias15"
+Jupiter-Trojan-large-D,1J-1+0+0,coorbital,Jupiter Trojan with D>30° near the stability edge (exit/chaos): none,"AstDyS Trojan proper elements, batch A"
+2335,s-s6,secular,"ν16 ω-librator (Froeschlé 1991, 1 Myr SJS): now transient/low; 0 resonant ν16 rows",batch E; LC46PKG7
+nu16-finder,s-s6,secular,2-3 ν16 librators from secular-candidates |s-s6|<0.3″/yr,resonances secular-candidates + batch E
+nu5-finder,g-g5,secular,ν5: only 11028 medium; add 2,resonances secular-candidates + batch E
+16712,g-g6,secular,ν6 with a free divisor ≈0: needs a check by the author (now literature medium),"secular-reference-10myr-astdys, reclassify"
+26420,g-g6,secular,kinematic ν6 libration around the forced equilibrium (free divisor 4.1): needs an author verdict,secular-10myr-v4
+80218,g-g6,secular,"same, free divisor 5.3",secular-10myr-v4
+2g-3g5+g6-negatives,2g-3g5+g6,secular,"15 potential librators, none librates (Carruba 2024): clean negatives",BZFIKKJG + batch E
+g+g5-2g6-family,g+g5-2g6,secular,"young families in the g type (Carruba 2024, Huaman 2017); 0 resonant g+g5-2g6 rows now","BZFIKKJG, 28ZT7FJU + batch E"
+Hungaria-nu4,g-g4,secular,"ν4 at Hungaria (Milani 2010); no inner resonant rows (5739, 21028 low)",literature + batch E
+v4 -6 (2 bodies),s-g2+g3-s6,secular,-6 from v4 with a 50-Myr check: confirm that -6 becomes 2 or 0,secular-10myr-v4 + batch E
+9068 clone,s-2s3+s4,secular,-99 among secular rows only for 9068; a second one is needed (a Mars-crosser with an ejection),"batch E, ias15"
+4177,2J-1+0-1,mmr2,backward vs forward: a stable resonance must give the same status (backward now 7 rows),"batch A, integration_years<0"
+463,4J-2S-1+0+0-1,mmr3,backward vs forward for the three-body reference,batch A
+3040,LK,zlk,backward vs forward for the ZLK reference,batch D
+1020,g-g6+s-s6,secular,backward vs forward for the z1 reference,batch E
+2005 QQ87,1E-1+0+0,coorbital,cadence: 0.05 yr vs 5 yr (NEA production) for one co-orbital,coorbital-1000-forward + production
+466507-16yr,1R-4+0+3,mmr2,main-belt cadence (16 yr) vs 5 yr on a Mercury resonance: aliasing,production + batch A
+162474,LK,zlk,integrator: SABA dt 0.5 vs ias15 (SABA dt 1 is known to break it),batch D

@@ -70,6 +70,13 @@ beyond the record neither close nor break a band, and the crossings are sought i
 jumps of $a$. Such a run is an accepted stationary episode of one cycle of period $t_b - t_a$. A verdict resting on
 it has its confidence capped at `medium` (cap `one_return_cycle`, `LIBRATION_RETURN_CYCLE_CAPS_MEDIUM`).
 
+On a two-body row whose theory gives the moving well ([below](#residences-in-the-moving-well)), a 2-TP run over which
+that well is valid and changes slowly is not closed this way: its closure is the revolution of type B about the
+well's bottom, the same return taken at the section $\psi = 0$ of the well (no level grid, no tolerances). A well that
+moves during the swing keeps $\sigma$ from coming back to its own state (189880 9J−4: the well moves 55–70° during
+each event), while $\psi$ makes a full revolution. The phase return stays for co-orbital, three-body and member rows,
+and wherever the well cannot be read.
+
 ![Turning points, a closed and an open cycle, and a cycle closed by its phase return](../img/physics/turning_points.png)
 
 ## Runs and episodes
@@ -114,7 +121,9 @@ run a full revolution inside it. A run whose center moves is tried again on its 
 `LIBRATION_REGULAR_PERIOD_RATIO` = 2 of the median, or without one slow edge half-cycle), and may be cut where its
 regime changes: at a step of its center between two measured librations, or at a stall of a slowly moving center
 (`LIBRATION_REGIME_CUTS`, `LIBRATION_STALL_MIN_CYCLES` = 3). Two joins undo a cut that separates no regimes (MMR):
-a half-cycle over the top in $\sigma$ but not in $\psi$ (rule q, `LIBRATION_FRAME_JOIN`), and a leftover of a
+a half-cycle over the top in $\sigma$ but not in $\psi$ (rule q, `LIBRATION_FRAME_JOIN`; the joined run is then
+judged in $\psi$ only: a half-swing over the top has no band in $\sigma$, so its bands would overlap whatever the angle
+does, 511724 8J−3: a 648° half-swing), and a leftover of a
 stall cut that is the stall's own libration (rule s, `LIBRATION_STALL_JOIN`). A step or stall between two accepted
 pieces in one libration region is a mark, not a boundary (rule `regime_cut_mark`, `LIBRATION_REGIME_CUT_MARKS`).
 Rejected runs keep their reason
@@ -128,6 +137,18 @@ Rejected runs keep their reason
     slow center*: the longest stretch of ≥ `LIBRATION_STALL_MIN_CYCLES` independent cycles whose midpoints move less
     per period than the cycles swing, at the run's own period, cut out as its own run. A steady drift has no stall
     and is not cut.
+    Failing both, (3) an *edge step* (`LIBRATION_EDGE_STEP_CUT`): when the center moves only in a tail at one end,
+    too short to measure a center of its own, the tail is cut off if its first turning point lies outside the core's
+    band and the tail is another regime. On a two-body angle that is read in the theory's moving well: $\sigma_f$
+    passes the well's outer barrier between the core's last turning point and the tail's first, where the well is
+    valid and adiabatic, and keeps away from it on every sample of the tail (further out is allowed). Without such a
+    passage there is no cut, however wide the swing: nothing shows an escape (which does not prove one libration). Where
+    the well cannot be read (three-body angles, no theory, the well invalid or not adiabatic at the junction or on the
+    tail, a tail of one turning point) the cut is
+    geometric segmentation: the half-cycle into the tail swings at least `LIBRATION_EDGE_STEP_SWING_RATIO` (2, a
+    convention) times wider than any of the core's. The core is an episode and the tail a rejected `edge` piece. In
+    1865 5E+4M−8 (three-body) the core has 6 turning points at 18.15–18.94 kyr; a 197° half-cycle (3.1 times the
+    core's) then leads to 3 turning points 160° away.
 
 ??? info "Joins: rules q and s"
     A cut must separate two regimes. **Rule q** (frame join): over the top means over the potential's maximum, and
@@ -279,6 +300,107 @@ from 443 yr (the leg before it sweeps 3.1 turns) to the record's end: 601 yr is 
 episode 7.75–16.7 kyr. Its sub-regimes are tadpole L5, horseshoe, tadpole L4 and compound, and their laws read
 pass/pass, pass/fail, pass/pass and pass/pass.
 
+## Residences in the moving well
+
+A two-body angle (not 1:1) librates about the stable point of its averaged disturbing function, and that point moves
+when the slow elements change (Gallardo 2006, §3). Since v1.1.0 (2026-11-27, P3; Codex's design review) the episodes
+are read in that moving well, `residence.py` (rule `well_residence`, `MMR_WELL_RESIDENCES`):
+
+- **The well along the record** (`centre_track.WellAlongRecord.record_track`): at every node the profile
+  $\langle D\rangle(\sigma)$, its minima and maxima. The tracked minimum $c(t)$ continues into the minimum whose basin
+  holds the previous one; when none does (a minimum met a saddle) the branch ends there and restarts, never sliding
+  silently into another well. The **outer barrier** $b(t)$ is the global maximum: $c \pm \pi$ for one harmonic, the
+  outer top of a double well (435092 1M−2: the inner top a swing passes is no barrier).
+- **Residences**: the stretches between crossings of $\sigma_f$ through $b(t) + 2\pi m$. A crossing where the well is
+  not valid (no minimum, the quadrature not converged, a close approach) proves no escape: it is merged.
+- **Cycles of $\psi = \sigma_f - c(t)$ are revolutions about the well's bottom** (round 9 step 4a, 2026-12-01):
+  four consecutive quarter-turns inside one residence, alternating a crossing of the bottom $\psi = 0$ (read inside
+  the residence's cell, so a change of cell is no crossing) and a turning point of $\psi$ itself on the side the
+  crossing went to. **Type A** runs from a turning point to the second next (three turning points on alternating
+  sides: each half-swing goes through the bottom; this replaced the closure ratio of $\psi$, whose centre is known);
+  **type B** from a crossing to the second next in the same direction (two turning points: the phase return at the
+  section $\psi = 0$; 189880 9J−4's two events, each between two barrier crossings). Every window of five events is a
+  witness, overlapping witnesses count once, between turning points as every episode counts: a block of witnesses
+  that share events gives $(n_{TP} - 1)/2$ and at least 1 (three alternating turning points with the type-B
+  revolutions on either side: 1; a lone type B: 1, as a 2-TP cycle closed by its return). A revolution is read only where every node of
+  the well over it is valid. The frozen well's time is taken **leg by leg**: each quarter-turn is the leg between the
+  bottom and its own turning point, at that turning point's energy in the well's real profile,
+  $$
+  q(\psi_k) = \int_{\text{bottom}}^{\psi_k}\frac{d\psi}{\sqrt{2\,(V(\psi_k) - V(\psi))}},\qquad
+  T_A = q_0 + 2q_1 + q_2,\quad T_B = 2q_0 + 2q_1 ,
+  $$
+  and the predicted $a$ swing is $2\langle\dot\psi_\text{bottom}\rangle/|c|$ over the four legs (466855 11J−5: turning
+  points −145°, +147°, −165°; the loop through the first two alone, the reading before, was 8 % short). A revolution
+  **holds** when that time is its period within `SEPARATRIX_PERIOD_TOL` and its $a$ swing within $\sqrt{x}$
+  (`MMR_STRENGTH_CHECK_RATIO`), the well changes slowly over
+  it ($\varepsilon_c = |\ddot c|/\omega_0^2$ and $\varepsilon_w = |\dot\omega_0|/\omega_0^2$ at most
+  `MMR_WELL_ADIABATIC_EPS` = 0.1, a convention) and the two strongest planar members overlap,
+  $S = (w_p + w_q)/|a_p - a_q| \ge$ `MMR_WELL_MEMBER_OVERLAP_MIN` = 1 (Morbidelli 2002, ch. 9: below it one member's
+  island stands alone). A period or $a$ swing off by more than $\sqrt{x}$ is **contradicted**; a cycle the model cannot
+  test (not adiabatic, members resolved, not measured) is **weak** when its half-amplitude reaches
+  `MMR_A_RESPONSE_MIN_AMP_DEG` (below it $\sin\psi \approx \psi$ and the $a$ swing tells nothing). These physical
+  tests are the validity of the computed track over one revolution; the statistical test of a fitted track
+  (`well_track_valid`: cycle centres following c(t) better than a fixed centre and the reversed track) needs two
+  centres and cannot pass on one cycle, so P3 never reads it.
+- **Episodes, lift and reject only, on the catalogue row's main pass only** (Codex: the fixed-frame reading stays where
+  it has an episode; a first version that replaced the runs of $\sigma$ moved some 70 benchmark checks of stationary
+  records; the moving well is the composite of every member, so a member's row does not read it; the centre-scale pass
+  G2c and the inner passes read $\sigma$ alone). A **lift**: a span of holding cycles inside a residence, out to the
+  residence's crossings unless an untested or a contradicted cycle lies between (neither is bridged) or it holds less
+  than two revolutions (a lone revolution is its own span: nothing shows the stretches up to the crossings belong to
+  a libration), becomes an
+  episode in its pieces outside every accepted run of $\sigma$ that hold a cycle of their own and inside which
+  $\sigma$ itself turns at least `MMR_WELL_LIFT_SIGMA_TURNS` = 2 times (a loop of $\psi$ over a monotonic $\sigma$ is
+  a drift or a circulation read in a moving frame: 511724 8J−3 17–22 kyr), and only when it is a libration about
+  this well: $\psi$'s centre passes, over the run of $\psi$ that holds the piece (cut by untested cycles only), the
+  centre test a run of $\sigma$ must pass not to be rejected `centre_moves` (the cycle bands overlap, or the centre
+  is modulated). Holding cycles alone do not show where the centre is (2026-11-30: a centre running against the
+  well's and a catalogue angle circulating past a standing well held most of their cycles; column
+  `res_centre_moved`). In a residence that is the whole record (no crossing at either side, none merged, the well
+  valid throughout) a centre that turns back at least `MMR_WELL_RECORD_CENTRE_RETURNS` times (one) within
+  `LIBRATION_MODULATED_RANGE_MAX_RAD` also passes: it
+  is modulated, not drifting, and a slow modulation shows few returns in a record (435092 1M−2: the centre swings
+  about ±75° at the ~36-kyr e-cycle, two returns in 50 kyr; the same reading as a secular angle's turning centre). One revolution
+  has one band, so the centre test passes it by construction: its definition (every half-swing through the bottom)
+  is the test. Lifted: 332543, 106765, 150539's 0.4–14.4 kyr beside its $\sigma$ episode, 189880 9J−4's two single
+  revolutions; its turning points are those of $\sigma$ when they reach its ends, else those of
+  $\psi$ (a lone type-B revolution: two, its period crossing to crossing); the level counts the holding revolutions of
+  $\psi$. F's snapshot test reads an episode accepted in $\psi$ (a lift or a moving-centre run) in that frame: the
+  half-cycle of $\psi$ itself nearest the snapshot, shifted by $c(t)$, the descent to the occupied minimum started at
+  $c(t)$ (46598 10J−3: the well moves 174–233° per return, $\sigma$'s half-cycles miss its minimum while $\psi$ swings
+  through it). The energy test (R0) does not read a lifted episode's cycles:
+  a lift cannot lower the level of a row $\sigma$'s own episode decides (279600 7J−3). A lift never replaces a $\sigma$ episode or a G2c reading:
+  when every librating episode of the main pass is a lift, the centre-scale pass still runs on $\sigma$ (182223
+  7N−19 keeps its 25.8–64 kyr). A **rejection** (`barrier_crossed`): an accepted run of $\sigma$ that no holding span
+  overlaps, over which the model applies (the well valid at every node and $\varepsilon_c$, $\varepsilon_w$ at most
+  `MMR_WELL_ADIABATIC_EPS` in every window of one period of the run) and whose cells relative to the barrier, read at
+  its turning points, change one way only, at least one net revolution: a swing over the outer barrier is no libration
+  in this well (652664 1M−3, 527970 9J−4). The rejected run stays a candidate (drawn faint, counts nothing, caps the
+  level like a near-episode): the well objects, it never erases what $\sigma$ itself shows (the author, 2026-11-29;
+  755731 11J−5: one loop at 22.9–26.3 kyr while the well, at $e \approx e_J$, turns −3.4 rad/kyr, $\psi$ 1.9
+  revolutions over it). A track the model does not cover rejects nothing (755047 10J−3: $\varepsilon$
+  up to 3; 16017, 500732), nor does a passage over the barrier and back (33128 6N−7) or a swing about the barrier
+  itself (482824 19N−32: that libration is about the theory's top, so the theory's well is not its well).
+- **No episode** (G4w, `mmr/decide.py`): the barrier never crossed → `insufficient_time`/`arc`, never a drift or a
+  circulation; a residence with weak cycles only → `insufficient_time`/`few_cycles` (a failed gate means the model
+  is unavailable, not that circulation is proved: 500732 11J−5 0–17 kyr), except a pause: a residence the angle
+  passes through (it crosses the barrier on entry and on exit the same way, one net revolution relative to the well),
+  where no cycle holds and the untested cycles make at most `MMR_WELL_PAUSE_REVOLUTIONS` (1) revolution, is a loop of
+  the circulation, not a stay (269363 2J−1, FAIR stage 1: five 306-yr loops between 49 crossings, four contradicted
+  or off the period law, one in too fast a well to test; the loops are turned by the perihelion term at e ≈ 0.06,
+  as are the episodes of 17346 2J−1, which make four or five loops each). A one-cycle capture the well cannot test
+  reads the same and goes with it: one loop is no stay (a convention); the record ending in a residence at least
+  half the loop's period long, whose first half-swing goes through the well's minimum (psi changes sign strictly
+  inside the cell it turns in; a swing that turns back on the barrier's side is the circulation's next passage, and
+  a flip of sign where $\sigma$ jitters back over the barrier is no passage), with $a$ answering → `insufficient_time`, flag
+  `terminal_capture`, extend (259636 1M−2).
+- P2 (`outside_well`) does not apply when a residence holds a cycle elsewhere. A run is split first and the
+  moving-well stretches in the gaps are lifted: this keeps the boundary between a slow and a fast regime. Testing the
+  whole run in $\psi$ before splitting joined the slow edge cycles the author counts apart (31935 9M−16, 2005 GQ107,
+  2004 TK14) and was removed (`dev/rejected.md`).
+
+One closed cycle is a candidate libration, not a proof of trapping: its level is low.
+
 ## The center and circulation
 
 The **slow center** $c(t)$ is $\sigma_f$ smoothed over $W_c$ = `LIBRATION_CENTRE_CYCLES` = 3 libration periods (3 $P_c$
@@ -299,6 +421,12 @@ part of one slow swing and cannot tell a drift from a slow libration: `insuffici
 **Too few turns.** With turning points but no episode the angle is `insufficient_time` / `few_cycles`; with none it
 is `arc` (the range of $\sigma_f$ is at least $\pi$) or `stall` (below $\pi$), rule G6. The record then sets only a
 lower bound on the libration period, which gives the length to integrate ([Confidence](confidence.md#actions)).
+
+**The unfinished arc.** When such a row stays `uncertain` and $\sigma_f$ (and, for an MMR, the orbit-averaged raw
+angle) spans less than one turn over the whole analysis window, the window is shown as one candidate span, `arc` in
+`candidate_episode_ids` and a faint `cand` span on the figure: the record shows no circulation anywhere, but no cycle
+of the slow motion closes, so it is no episode and counts nothing (523683 2U−9 over 50 kyr: $\sigma_f$ swings from 95°
+to 269°, the 2U−9 well's period is about 90 kyr; the author reads the whole record as one stay).
 
 ??? info "The lower bound of an arc or a stall"
     A libration about a center 0 or $\pi$ moves $a$ at $\lvert\dot a\rvert = K\lvert\sin\sigma\rvert$. Over the
@@ -354,8 +482,25 @@ linear from $c_l$ to $c_r$ (a step of the center). The gap holds no libration to
 $\sigma_f$ there would follow any excursion slower than its window, and the carried band alone misses a swing back
 into the other neighbor's band (the co-orbital 524522). How long the gap is does not matter (2001 WK15 32E−39: gaps of 1.5 and
 1.7 $(P_\text{left} + P_\text{right})$ inside the band; an excursion over the top and back stays two episodes, even
-without a full turn). Nothing may go round over the whole chain either, and the outer episodes must reach the record's
-edges. The angle is then `libration` /
+without a full turn). Nothing may go round over the whole chain either: the range of $\sigma_f$'s turning points and
+of the orbit-averaged angle over the chain stays below a turn. Going round means passing the top of the well, and the
+well moves, so a chain that reaches a turn in $\sigma$ is read again in $\psi = \sigma - c(t)$, $c$ the minimum of the
+directly averaged potential along the chain (all members of the multiplet are in it), when the chain's cycle centers
+follow it (rule `union_span_in_well`; the range of the turning points is $2A$ plus the center's travel: 244504 8J−3
+over 50 kyr, 416° in $\sigma$, 249° in $\psi$, the center moving 228° with $\varpi - \varpi_J$ forty times more slowly than
+the 0.8-kyr libration). A gap that leaves its neighbors' bands in $\sigma$ is read in the same well: it is bounded
+when $\sigma_f$ crosses no outer barrier of the well there (the residences of P3, below) and nothing goes round in
+$\psi$ (rule `union_gap_in_well`; 315180 11J−5 over 50 kyr: the gap 6.05–10.09 kyr spans 422° in $\sigma$ and 256° in
+$\psi$, the center moving ~330° under a swing of up to 128°, $\sigma_f$ never nearer than 38° to the barrier: one
+libration over the record). And the outer episodes must reach the record's
+edges: within one period, or by a bounded continuation, the same reading at the edge. From the outer episode's edge
+turning point to the edge of the analysis window $\sigma_f$ stays inside that episode's band $|\sigma_f - c| \le A$
+(up to the same margin), no turn and no observed exit or entry lie there, the stretch is no longer than one cycle at
+the episode's slowest observed pace (twice its longest step between turning points: an unfinished swing, not a stall),
+and the filter's trim hides at most one period beyond the window. Such a stretch is the same libration (709123 2J−1
+over 20 kyr: a 3.5-kyr wave of the center slows the 440-yr swing, the last turning point is 467 yr = 1.14 periods
+before the window's end, σ_f stays 9.6° inside the band; resonant, high). A stall is not (2003 TG2 4E−1M−3: 14 kyr,
+12.6 periods, without a turn before its first episode). The angle is then `libration` /
 `regime_change`. For a 1:1 angle this is rule G2: a quasi-satellite becoming a horseshoe without circulating is one
 libration ([Gallery](gallery.md#coorbital-regime-change)); with `MMR_COORBITAL_WELL_EPISODES` such a change is one
 episode already (above), and the union joins only what a rejected stretch separates. For any other angle it is rule G2u: the reported word is
@@ -442,7 +587,35 @@ $$
 
 Without resolved members the strength follows the bounded oscillatory part of the eccentricity,
 $\Omega^2 \propto (e_\text{osc}/\bar e)^{\lvert p\rvert}$ ($p$ the coefficient of $\varpi$), with a fixed center (flag `zone_eq_only`). The scale $\bar\Omega$ comes from
-the potential fitted to $\sigma$, and $m(t) = \Omega(t)^2/\bar\Omega^2$. Trial librations and rotations of this model are
+the potential fitted to $\sigma$, and $m(t) = \Omega(t)^2/\bar\Omega^2$.
+
+**Only external motion moves the separatrix.** The modulation is read from motion slower than the angle's own
+period $P_\text{own}$ ($P_\text{cyc}$, else the median turn): $e$ and the offset $\varpi - \varpi_P$ are low-passed at
+`LIBRATION_CENTRE_CYCLES` × $P_\text{own}$ (for a librator that is already the window of $e$). The angle's own line in
+$e$ at $P_\text{own}$ is its response, not a pulsation of the force; left in, it pumps the trial librations over the
+top near $2\bar\Omega$ and empties the zone (the 2J−1 pilot: $J_\text{lo}$ at the 0.1 floor). The trend of $e$ is
+removed inside the edge-free window first, and within that cutoff of either edge the remaining oscillation is held at
+its edge-free value; $\mathrm{d}K/K$ and the strength the zone integrates come from that one decomposition (holding
+$e$ before removing its trend turned a pure trend into a clipped ramp, a zone $[0.975, 1.05]$ from no oscillation).
+The members count when their fit is identified: it gains `MMR_FORCE_MULTI_GAIN` in $R^2$ over the single harmonic
+both in sample and out of sample, fitted on alternate blocks of the offset's cutoff and predicting the others. The
+zone integrates $W(t)$ along the record, so what must hold is $W$ between the samples it was fitted on, at the scale
+the modulation is resolved; how far $\varpi - \varpi_P$ sweeps does not matter (a librating offset of 2.4 rad, six
+cycles, is resolved; time halves would make a multiplet of many members extrapolate $W$ over half of the offset's
+circle: 31935 9M−16, seven harmonics on 1.08 turns, −1772 by halves, 0.66 by blocks). A fit that gains in sample
+only (17886 36M−61: 26 members on one turn, 0.76 in sample, −2495 out of it) is a modulation not resolved, not an
+absent one: the zone reads $e^q$ and the flag `zone_members_unresolved` says so. A record that leaves fewer than two
+samples a window max(cutoff, $W_c$) away from both edges resolves no external motion, librators as well as
+circulations: its separatrix is a standing one, the zone $[1, 1]$ (flag `zone_external_unresolved`), never an absent
+zone (with $q = 0$ there is nothing to resolve). The cycles are then classed against that standing separatrix with
+the margin $z\,\sigma_h$, a fallback the flag marks, not a measurement of a still separatrix (a convention, accepted
+by the author 2026-11-20). These rules are the
+zone's only: the frames $V_E$ is fitted in (fixed, the modulation's, the center's, the moving well's; the one
+that explains $\dot\sigma^2$ best wins) still include the members' own fit at the filter's cutoff, identified or
+not (without it, the $e^q$ frame is the zone's). A frame is a coordinate system judged by its $R^2$, not a prediction of how the separatrix pulsates;
+without it R0 lost the frame it passed in on 7 rows (2003 UG22 in 10E−17, a moving center, among them).
+
+Trial librations and rotations of this model are
 integrated from a grid of starts to the end of the record: initial actions $J_0/\langle J_s\rangle$ from
 `MMR_ZONE_J_MIN` = 0.1 to 1 and rotation energies $h_0$ from 1 to `MMR_ZONE_H_MAX` = 2, both in steps of
 `MMR_ZONE_J_STEP` = 0.025, each at `MMR_ZONE_PHASES` = 16 start times over one modulation period (tolerance
@@ -545,10 +718,31 @@ need the potential fitted to $\sigma$ alone to hold (the pendulum test R0 on $\s
   This is a convention aimed at near-separatrix passages, not a bound on a fast circulation. At least
   `LIBRATION_PATTERN_A_MIN_SLIPS` = 2 slips of pieces with a median half-amplitude $\ge$
   `LIBRATION_PATTERN_A_MIN_AMP_DEG` = 60° are needed;
-- **pattern B, stalls**: every revolution is within reach of the separatrix,
-  $h_\text{rev} \le h_\text{hi} + z\,\sigma_h$, and in at least
-  `LIBRATION_STALL_REV_FRACTION` = 0.75 of them the rate is slowest within `LIBRATION_STALL_PHASE_TOL_DEG` = 30° of the
-  top of the potential.
+- **pattern B, stalls**: judged revolution by revolution. A regular rotation can approach a standing separatrix
+  arbitrarily closely and remains a circulation: the literature defines the near-separatrix domain by its behaviour
+  (the chaotic layer, switching between regimes), not by energy proximity (Murray & Dermott 1999, p. 448; Wisdom
+  1983; Shevchenko 2020, p. 16). Pattern B therefore looks for departures from the rotating branch near the modeled
+  boundary, not for proximity alone. Every rotating branch is slowest at the top, so where the minimum of the rate
+  lies does not measure proximity; how deep it is follows the branch's own law (agreed with Codex, 2026-11-20). A
+  revolution $k$ of energy $h_k$ and slowest rate $r_{\min,k}$ (over its mean rate)
+  counts when (i) that minimum is within `LIBRATION_STALL_PHASE_TOL_DEG` = 30° of the top of the potential; (ii) it is
+  slower than its own branch, $r_\text{pend}(h_k) - r_{\min,k} >$ `LIBRATION_STALL_RATE_TOL` = 0.2, with
+  $r_\text{pend}$ the min/mean rate of a free rotation at $h_k$ in the fitted potential
+  ($\tfrac{2}{\pi}\sqrt{(h-1)/h}\,K(1/h)$ for one harmonic, $v_\text{top}T(h)/2\pi$ otherwise); (iii) its top passage is
+  within reach of the separatrix, $h_{\text{top},k} \le h_\text{hi} + z\,\sigma_h$, with the energy read on the
+  turn's own slowest sample,
+  $$h_{\text{top},k} = \frac{\dot\varphi^2/2 + m\,(V_E(\varphi) - V_\text{min})}{m\,(V_\text{max} - V_\text{min})},$$
+  the observed speed and $V_E$ at the measured phase, in the frame of the turns' energies (fixed: $\varphi = \sigma$,
+  $m = 1$). Neither the turn's duration nor its branch enters: a turn that departs from its branch need not last
+  $T(h)$ (scaling the branch's top speed by $r_{\min}/r_\text{pend}$ is wrong by $(T_\text{pred}/T_\text{obs})^2$),
+  and the energy is quadratic in the speed, so a backward passage is no lower energy. A turn that **backs up** at the
+  top ($\dot\sigma$ changes sign within the phase tolerance of the top; column `geo_stall_reversed_fraction`) has a
+  turning point there: its speed is zero and $h = V_E(\varphi)/(V_\text{max} - V_\text{min}) \le 1$, so for that
+  instant the orbit is on or below its separatrix and the turn counts; $h_{\text{top},k}$ is then the highest $h$ at
+  its turning points (interpolated to zero speed), not the kinetic energy of the backward stretch (523899: 1.000). Pattern B needs at least `LIBRATION_STALL_REV_FRACTION` = 0.75 of the revolutions counted (columns
+  `geo_stall_counted_fraction`, `geo_h_top_med`, `geo_h_top_min`). A free pendulum just above the separatrix is
+  therefore a circulation: its turns sit on their branch (2026-11-20; the 2J−1 pilot rows sat within 0.02–0.07 of
+  it).
 
 The angle is then `near_separatrix` (`pattern_a` or `pattern_b`; rule G3). Example:
 523899 in 3N−5 ([Gallery](gallery.md#near-separatrix)).
@@ -569,6 +763,15 @@ shortest cutoff that keeps its slow extrema ([scale ladder](signal.md#a-shorter-
 ([Gallery](gallery.md#center-scale)); over 100 kyr the same body is `insufficient_time`
 ([Gallery](gallery.md#insufficient-time)).
 
+The center-scale reading replaces the fine one only when it is at least as well established as the resonance's own
+libration (`LIBRATION_CENTRE_SCALE_OBJECTION_GUARD`, rule `centre_scale_displaced`). When the fine pass reads the origin
+as dynamic and the center scale leaves it unknown because a measurement contradicts it there (leaves 5a, 5a\*, 5b,
+5e, 5f, 5g, 5o of the [status tree](status-tree.md)), the fine verdict stays; the center's motion is reported as the
+slow scale and the set-aside reading in `geo_cs_displaced_*`. 709123 in 2J−1 over 50 kyr: the 2:1 libration (458 yr,
+a union of episodes, its force measured) stays, and the 3.3-kyr wave of its center at $g - g_5$, whose identity fails
+at $W_c$ = 1.37 kyr, is its slow scale. A coarse reading whose origin is measured (dynamic, kinematic) or where
+nothing was measured (5n, 5x, 5u) keeps the precedence of G2c.
+
 ## From geometry to `angle_status`
 
 The first rule that applies gives the angle word:
@@ -583,8 +786,8 @@ The first rule that applies gives the angle word:
 | G2 | librating episodes that do not cover it | `episodic` (`recurrent` with ≥ 2) |
 | G1l | a libration of the last regime after a jump, no librating episode from the record's start to the jump | `episodic`, `final_regime = libration` from the start of the last episode (a capture); a libration on both sides of the jump stays `libration` |
 | G1q | a prograde 1:1 angle without a libration whose orbit-averaged angle stays in the quasi-satellite well long enough | analyzed again at the quasi-satellite floor ([pendulum](pendulum.md#co-orbitals-11)) |
-| G2c | no libration at $P_c$ (and no observed exit or entry), but the center librates | analyzed again at the center scale (below); the rejected analysis is in `geo_cs_rej_*` |
-| G3 | no episode, the $\sigma$-only potential holds, slips or stalls at the top of the well | `near_separatrix` (`pattern_a`, `pattern_b`) |
+| G2c | no libration at $P_c$ (and no observed exit or entry), but the center librates | analyzed again at the center scale (below); the rejected analysis is in `geo_cs_rej_*`; a reading there with a measured objection does not displace a fine dynamic libration (`geo_cs_displaced_*`) |
+| G3 | no episode, the $\sigma$-only potential holds, slips, or turns slower than their branch at the top of the well | `near_separatrix` (`pattern_a`, `pattern_b`) |
 | G4, G4b | the center makes a revolution, or ≥ 2 net | `circulation` (`alias` on an aliased step) |
 | G5 | runs with a moving center cover half the window | `drift` |
 | G5a | the slow center turns back once, away from the edges, range < $2\pi$ | `insufficient_time` (`arc`) |

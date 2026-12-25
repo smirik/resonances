@@ -60,6 +60,11 @@ def _compared(labels: pd.DataFrame, verdicts: pd.DataFrame):
         yield 'author_verdict', verdicts['example_id'], author, _text(verdicts['status']), author != ''
 
 
+def _accepted(author: pd.Series, package: pd.Series) -> pd.Series:
+    """The package's value is the author's, or one of his alternatives `a|b` (16017 7S-1 angle, 2026-11-27)."""
+    return pd.Series([str(p) in str(a).split('|') for a, p in zip(author, package)], index=author.index)
+
+
 def disagreements(labels: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
     """Every (example_id, field) where the package differs from the author.
 
@@ -67,7 +72,7 @@ def disagreements(labels: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
     verdicts: `agree_author_verdicts.agreement_frame` rows (example_id, status, author)."""
     parts = []
     for field, example_id, author, package, given in _compared(labels, verdicts):
-        differs = given & (author != package)
+        differs = given & ~_accepted(author, package)
         parts.append(
             pd.DataFrame({'example_id': example_id[differs], 'field': field, 'author': author[differs], 'package': package[differs]})
         )
@@ -78,7 +83,7 @@ def disagreements(labels: pd.DataFrame, verdicts: pd.DataFrame) -> pd.DataFrame:
 def agreement_numbers(labels: pd.DataFrame, verdicts: pd.DataFrame) -> Dict[str, tuple]:
     """(agreeing, compared) per field, on the rows where the author gave a value (as `disagreements` counts)."""
     return {
-        field: (int((given & (author == package)).sum()), int(given.sum()))
+        field: (int((given & _accepted(author, package)).sum()), int(given.sum()))
         for field, _, author, package, given in _compared(labels, verdicts)
     }
 

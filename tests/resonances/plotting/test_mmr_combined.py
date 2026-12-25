@@ -33,6 +33,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 
 from resonances.plotting import mmr_combined as mc  # noqa: E402
+from resonances.plotting.style import COLUMN_MAX_GROWTH_IN  # noqa: E402
 from resonances.resonance.analysis.geometry import (  # noqa: E402
     MARK_AMPLITUDE_CHANGE,
     MARK_WELL_CHANGE,
@@ -273,7 +274,11 @@ def test_the_panels_figure_draws_no_header_legend_or_column():
     analysis, series = _synthetic()
     full = mc.draw_combined(analysis, series, settings=S)
     paper = mc.draw_combined(analysis, series, settings=S, options=PANELS)
-    assert tuple(full.get_size_inches()) == mc.LAYOUT_V1.size and tuple(paper.get_size_inches()) == pytest.approx((12.45, 12.8))
+    # the full page is V1, taller when its right column needs it (D8; since 2026-11-27 the synthetic's column, with the
+    # expected libration period and the failed well test, grows it a little); the paper page never has the column
+    width, height = full.get_size_inches()
+    assert width == mc.LAYOUT_V1.size[0] and mc.LAYOUT_V1.size[1] <= height <= mc.LAYOUT_V1.size[1] + COLUMN_MAX_GROWTH_IN
+    assert tuple(paper.get_size_inches()) == pytest.approx((12.45, 12.8))
     full_texts, paper_texts = [t.get_text() for t in full.texts], [t.get_text() for t in paper.texts]
     assert [a for a in full.findobj() if a.get_gid() == 'verdict_column']
     assert not [a for a in paper.findobj() if a.get_gid() == 'verdict_column'] and paper.text_stats == {}

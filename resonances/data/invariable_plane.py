@@ -29,6 +29,18 @@ def rotation_to_invariable() -> np.ndarray:
     return rz(node) @ rx(-inc) @ rz(-node)
 
 
+def rotation_between(source: str, target: str) -> np.ndarray:
+    """The rotation taking vectors of the plane `source` into the plane `target` (FRAME_ECLIPTIC, FRAME_INVARIABLE):
+    the identity, `rotation_to_invariable()` or its transpose (the inverse of a rotation)."""
+    if source == target:
+        return np.eye(3)
+    if (source, target) == (FRAME_ECLIPTIC, FRAME_INVARIABLE):
+        return rotation_to_invariable()
+    if (source, target) == (FRAME_INVARIABLE, FRAME_ECLIPTIC):
+        return rotation_to_invariable().T
+    raise ValueError(f'Unknown planes {source!r} -> {target!r}')
+
+
 def rotate_elements(inc, Omega, omega, rotation: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(inc', Omega', omega') [rad] of orbits given by (inc, Omega, omega) in one frame, in the frame `rotation` takes
     vectors to: the unit angular momentum h and the unit perihelion vector P are rotated and the angles read back from
@@ -60,6 +72,16 @@ def to_invariable_plane(inc, Omega, omega) -> Tuple[np.ndarray, np.ndarray, np.n
     the angular momentum and the perihelion direction are rotated; varpi' = Omega' + omega'."""
     inc_new, node_new, omega_new = elements_in_invariable_plane(inc, Omega, omega)
     return inc_new, node_new, node_new + omega_new
+
+
+def longitudes_in_invariable_plane(inc, Omega, omega, mean_anomaly) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(lambda', varpi', Omega') [rad] of orbits given by (inc, Omega, omega, M) in the ecliptic orientation, measured
+    from the invariable plane: Omega' and varpi' from `to_invariable_plane`, lambda' = varpi' + M (the mean anomaly does
+    not depend on the plane). The one conversion of a nodal prograde MMR angle, shared by `MMR.calc_angle` (REBOUND
+    orbits) and the series side (`analysis.mmr.models.in_plane`). Only the orientation is rotated: the elements may
+    be heliocentric or Jacobi (`resonances/data/frames.py`), both are referred to the ecliptic J2000 axes."""
+    _, node, varpi = to_invariable_plane(inc, Omega, omega)
+    return varpi + np.asarray(mean_anomaly, dtype=float), varpi, node
 
 
 def inclination_to_invariable_plane(inc, Omega) -> np.ndarray:

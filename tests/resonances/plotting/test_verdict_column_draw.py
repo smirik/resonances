@@ -669,3 +669,18 @@ def test_a_prepared_column_draws_with_its_column():
         assert stats['grown_in'] == pytest.approx(expected_fit.grown_in) and stats['overflow'] == expected_fit.overflow
     finally:
         plt.close(fig)
+
+
+@pytest.mark.parametrize('width, beside, n_lines', [(8.0, True, 1), (5.55, True, 2), (4.2, False, 1)])
+def test_the_action_chip_stays_beside_the_level_on_two_lines_before_it_drops(width, beside, n_lines):
+    """The header's chip (the author 2026-12-01, 733736 1M-3+0+2: 'extend to 100 kyr' fell under the plaque in a
+    5.55-in column): beside the level on one line when it fits, else on two lines there (a number keeps its unit:
+    '100 kyr' is one word), else under the plaque on one line."""
+    column = make_column(status='non_resonant', level='medium', chip=(vc.CHIP_EXTEND, 'extend to 100 kyr'))
+    (unit,) = d._header(d.Measure(), column, width)
+    chip = next(item for item in unit.items if isinstance(item, d.Box) and item.lw == 1.2)
+    lines = [item.text for item in unit.items if isinstance(item, d.Text) and item.font.size == d.CHIP_PT]
+    plaque = unit.items[0]
+    assert (chip.y < plaque.h) is beside
+    assert len(lines) == n_lines and any('100 kyr' in line for line in lines)
+    assert chip.x + chip.w <= width + 1e-9

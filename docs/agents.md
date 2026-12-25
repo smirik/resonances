@@ -17,7 +17,8 @@ is resonant", or "why is this row uncertain with short_period_aliased?".
 
 - `SKILL.md`: the workflow and the judgment: which entry point to use (`check`, `find`, `Simulation`), how to plan
   the span, the output step and the integrator ([dry-run](dry-run.md)), clones, batch runs and restore, what each
-  verdict field claims and does not claim, the usual traps, and a checklist before a status is reported to a person.
+  verdict field claims and does not claim, the usual traps, and a checklist before a status is reported to a person,
+  and how to lay out a study ([Organizing a study](experiments.md)).
 - `references/`: a copy of the pages of this documentation, generated from `docs/` (the installed package has no
   `docs/`). The formulas, columns and settings are therefore never written twice.
 

@@ -63,6 +63,27 @@ def test_a_pendulum_then_circulation_is_one_counted_episode():
     assert v.pol_end_travel_rev >= 1 and v.action != Action.EXTEND
 
 
+def test_a_transient_takes_its_level_from_its_best_episode_not_its_last():
+    """Round 9, the author's 6 yes: the same pendulum for 6 kyr, a circulation of 700 yr per turn, a second capture of
+    1.5 cycles (8.1-9.6 kyr) and a circulation to the end. G1c names the last capture (4 turning points, 1.5 cycles:
+    medium before) as the deciding episode; the level reads the first, 11 turning points 0.5-5.5 kyr = 5 cycles plus
+    its covered start (0.5 P): N 5.5 and 5 own cycles, high (M and S thin: certain needs them full)."""
+    t1, t2, t3, turn = 6000.0, 8100.0, 9600.0, 2 * np.pi / 700.0
+    at2 = 1.0 + turn * (t2 - t1)
+    at3 = at2 - 1.0 + np.cos(W * (t3 - t2))
+    stages = [T < t1, T < t2, T < t3]
+    sigma = np.select(stages, [np.cos(W * T), 1.0 + turn * (T - t1), at2 - 1.0 + np.cos(W * (T - t2))], at3 + turn * (T - t3))
+    rate = np.select(stages, [-W * np.sin(W * T), np.full(N, turn), -W * np.sin(W * (T - t2))], turn)
+    analysis = analyse_mmr(series(sigma, rate), MINIMAL, scan_owner=False, scan_subresonances=False)
+    v = analysis.verdict
+    counted = [row for row in analysis.episode_rows() if row['counted']]
+    assert (v.status, len(counted)) == (Status.TRANSIENT, 2)
+    last = max(counted, key=lambda row: row['t_start_yr'])
+    assert analysis.decisive_episode_id == last['episode_id'] and last['n_tp'] == 4  # G1c: the last capture decides
+    assert v.n_cycles == pytest.approx(5.5) and v.pol_core_cycles == 5.0
+    assert v.confidence == Confidence.HIGH and v.confidence_basis.startswith('N=5.5(episode)')
+
+
 def test_the_policy_survives_the_simulation_path(tmp_path):
     sim = _saved_run(tmp_path)
     librator = next(body for body in sim.bodies if body.name == 'librator')

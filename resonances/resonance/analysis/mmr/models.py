@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -20,6 +20,8 @@ from resonances.resonance.analysis.geometry import Geometry, subregime_checks_te
 from resonances.resonance.analysis.mmr.coorbital import CoorbitalLaw
 from resonances.resonance.analysis.pendulum import EnergyAnalysis
 from resonances.resonance.analysis.verdict import CheckValue, Status, Verdict, join_list
+from resonances.data.invariable_plane import FRAME_ECLIPTIC, FRAME_INVARIABLE, rotate_elements, rotation_between
+from resonances.resonance.mmr_notation import parse_mmr, positional_key
 
 NAN = float('nan')
 
@@ -33,7 +35,6 @@ RAD_TO_ARCSEC = RAD_TO_DEG * 3600.0
 SAME_GRID_TOLERANCE = 1e-3
 
 _RETROGRADE_KEY = re.compile(r'^(\d+)([A-Z])-(\d+)r(\d+)$')
-_KEY_TOKEN = re.compile(r'([+-]?\d+)([A-Z]?)')
 
 
 def column_number(value: Any, scale: float = 1.0) -> Optional[float]:
@@ -117,37 +118,30 @@ class ResonanceSpec:
     def from_key(cls, key: str, nominal_axis_au: Optional[float] = None) -> 'ResonanceSpec':
         """Parse the package notation (long two-/three-body forms and `pPlanet-q r k`) without importing resonances.mmr.
 
-        Accepted: `9M-16+0+7`, `2J-1` (short: p_j = 0, p from d'Alembert), `3J-1S-1+0+0-1`, `4J-2S-1`, `1J-3r0`.
-        ValueError for anything else, including a long form whose coefficients do not sum to 0.
+        Accepted: `9M-16+0+7`, `2J-1` (short: p_j = 0, p from d'Alembert), `3J-1S-1+0+0-1`, `4J-2S-1`, `1J-3r0`, nodal
+        `8J-3-1+0+0-4` and the marker forms `3J-1p0-2`, `3J-1n0-2` (`resonances.resonance.mmr_notation`; a marker key is
+        stored in the positional form). ValueError for anything else, including coefficients that break d'Alembert.
         """
         text = key.replace(' ', '')
         retrograde = _RETROGRADE_KEY.match(text)
         if retrograde:
             p, letter, q, k = retrograde.groups()
             return cls.retrograde_spec(int(p), int(q), int(k), _planet_from_letter(letter, key), nominal_axis_au)
-        tokens = _KEY_TOKEN.findall(text)
-        if not tokens or ''.join(number + letter for number, letter in tokens) != text:
-            raise ValueError(f'Bad resonance notation {key!r}')
-        n_planets = sum(1 for _, letter in tokens if letter)
-        if n_planets not in (1, 2) or any(letter for _, letter in tokens[n_planets:]):
-            raise ValueError(f'Bad resonance notation {key!r}: planet letters must lead')
-        numbers = [int(number) for number, _ in tokens]
-        planets = tuple(_planet_from_letter(letter, key) for _, letter in tokens[:n_planets])
-        if len(numbers) == n_planets + 1:  # short form
-            numbers = numbers + [0] * n_planets + [-sum(numbers)]
-        if len(numbers) != 2 * n_planets + 2:
-            raise ValueError(f'Bad resonance notation {key!r}: wrong number of coefficients')
-        if sum(numbers) != 0:
-            raise ValueError(f"Resonance {key!r} breaks the d'Alembert rule (coefficients sum to {sum(numbers)})")
-        kind = ResonanceKind.TWO_BODY if n_planets == 1 else ResonanceKind.THREE_BODY
+        try:
+            parsed = parse_mmr(text)
+        except ValueError as exc:
+            raise ValueError(f'Bad resonance notation {key!r}: {exc}') from exc
+        n = len(parsed.planets)
         return cls(
-            key=text,
-            kind=kind,
-            planets=planets,
-            planet_coefficients=tuple(numbers[:n_planets]),
-            body_coefficient=numbers[n_planets],
-            body_varpi_coefficient=numbers[-1],
-            planet_varpi_coefficients=tuple(numbers[n_planets + 1 : 2 * n_planets + 1]),
+            key=positional_key(parsed) if any(marker in text for marker in 'pn') else text,
+            kind=ResonanceKind.TWO_BODY if n == 1 else ResonanceKind.THREE_BODY,
+            planets=parsed.planets,
+            planet_coefficients=parsed.lambda_coefficients[:n],
+            body_coefficient=parsed.lambda_coefficients[n],
+            body_varpi_coefficient=parsed.varpi_coefficients[n],
+            planet_varpi_coefficients=parsed.varpi_coefficients[:n],
+            body_node_coefficient=parsed.node_coefficients[n],
+            planet_node_coefficients=parsed.node_coefficients[:n] if any(parsed.node_coefficients[:n]) else (),  # as member_spec
             nominal_axis_au=nominal_axis_au,
         )
 
@@ -181,6 +175,10 @@ class ResonanceSpec:
         n = len(planets)
         if len(coefficients) != 2 * n + 2:
             raise ValueError(f'{len(coefficients)} coefficients for {n} planet(s)')
+        node_coeff = getattr(resonance, 'node_coeff', None)  # v_j.., v
+        nodes = [int(c) for c in node_coeff] if node_coeff is not None else [0] * (n + 1)
+        if len(nodes) != n + 1:
+            raise ValueError(f'{len(nodes)} node coefficients for {n} planet(s)')
         return cls(
             key=str(resonance.to_s()),
             kind=ResonanceKind.TWO_BODY if n == 1 else ResonanceKind.THREE_BODY,
@@ -189,6 +187,8 @@ class ResonanceSpec:
             body_coefficient=coefficients[n],
             body_varpi_coefficient=coefficients[-1],
             planet_varpi_coefficients=tuple(coefficients[n + 1 : 2 * n + 1]),
+            body_node_coefficient=nodes[n],
+            planet_node_coefficients=tuple(nodes[:n]) if any(nodes[:n]) else (),  # as member_spec
             nominal_axis_au=nominal,
         )
 
@@ -251,6 +251,9 @@ class MMRSeries:
 
     `catalogue_longitudes` holds lambda_j at t_yr[0] [rad] of planets whose lambda is not saved: the owner search
     alone extends it as the line lambda_j0 + n_j (t - t_yr[0]) with the table n_j (owner.py, catalogue longitudes).
+
+    `plane`: the plane the angles are measured from. A nodal prograde angle and its elements are measured from the
+    invariable plane (`in_plane`, `nodal_prograde`), so every site that rebuilds sigma from the elements reads one frame.
     """
 
     t_yr: np.ndarray
@@ -269,6 +272,12 @@ class MMRSeries:
     angle_unwrapped_numpy: Optional[np.ndarray] = None  # np.unwrap version: figure and alias_np_unwrap_differs only
     name: str = ''
     catalogue_longitudes: Dict[str, float] = field(default_factory=dict)  # planet -> lambda_j(t_yr[0]) [rad]
+    # the mass of the primary of the elements' frame over M_sun (`data.frames.primary_mass_ratio`): 1 heliocentric, the Sun
+    # and the bodies interior to the orbit in the Jacobi frame; every a <-> n of the analysis uses mu = G M_sun x this
+    primary_mass_ratio: float = 1.0
+    # the plane every angle of the series (the elements and angle_wrapped) is measured from: FRAME_ECLIPTIC, or
+    # FRAME_INVARIABLE for a nodal prograde resonance (`in_plane`)
+    plane: str = FRAME_ECLIPTIC
 
     def validate(self) -> None:
         """ValueError unless every array has the length of `t_yr`, times increase strictly, the
@@ -335,6 +344,50 @@ class MMRSeries:
             if np.any(e >= 1):
                 problems.append('e>=1')
         return problems
+
+
+def nodal_prograde(spec: ResonanceSpec) -> bool:
+    """A prograde angle with an Omega term: measured from the invariable plane (`in_plane`). A retrograde angle carries
+    its 2k Omega with ecliptic elements (Li et al. 2019) and is never moved."""
+    return not spec.retrograde and bool(
+        spec.body_node_coefficient or any(spec.planet_node_coefficient(i) for i in range(len(spec.planets)))
+    )
+
+
+def plane_of(spec: ResonanceSpec) -> str:
+    """The plane an angle is measured from: FRAME_INVARIABLE for a nodal prograde angle, else FRAME_ECLIPTIC."""
+    return FRAME_INVARIABLE if nodal_prograde(spec) else FRAME_ECLIPTIC
+
+
+def _rotated(inc, Omega, omega, rotation) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """(inc', Omega', omega', varpi' = Omega' + omega') through `rotation` (`rotate_elements`)."""
+    inc_new, node_new, omega_new = rotate_elements(inc, Omega, omega, rotation)
+    return inc_new, node_new, omega_new, node_new + omega_new
+
+
+def in_plane(series: MMRSeries, plane: str) -> MMRSeries:
+    """The series with its elements measured from `plane` (FRAME_ECLIPTIC or FRAME_INVARIABLE): the body's inc, Omega,
+    omega, varpi and mean longitude and every saved planet's inc, Omega, varpi and mean longitude, by the exact rotation
+    of `resonances.data.invariable_plane` (angular momentum and perihelion rotated; lambda' = varpi' + M, the mean
+    anomaly does not depend on the plane). Idempotent: the same object when it is in `plane` already. `angle_wrapped`
+    is not touched (the caller gives it in `plane`); `catalogue_longitudes` (planets not saved) stay as they are, the
+    owner search's line only. Orientation only: heliocentric and Jacobi elements are both on the ecliptic axes."""
+    if series.plane == plane:
+        return series
+    rotation = rotation_between(series.plane, plane)
+    inc, node, omega, varpi = _rotated(series.inc, series.Omega, series.omega, rotation)
+    mean_longitude = None
+    if series.mean_longitude is not None:
+        anomaly = series.mean_anomaly if series.mean_anomaly is not None else np.asarray(series.mean_longitude) - np.asarray(series.varpi)
+        mean_longitude = varpi + np.asarray(anomaly, dtype=float)
+    planets = {}
+    for name, planet in series.planets.items():
+        p_inc, p_node, _, p_varpi = _rotated(planet.inc, planet.Omega, np.asarray(planet.varpi) - np.asarray(planet.Omega), rotation)
+        p_lambda = None
+        if planet.mean_longitude is not None:
+            p_lambda = p_varpi + (np.asarray(planet.mean_longitude, dtype=float) - np.asarray(planet.varpi, dtype=float))
+        planets[name] = replace(planet, inc=p_inc, Omega=p_node, varpi=p_varpi, mean_longitude=p_lambda)
+    return replace(series, inc=inc, Omega=node, omega=omega, varpi=varpi, mean_longitude=mean_longitude, planets=planets, plane=plane)
 
 
 # --- Results --------------------------------------------------------------------------------------
@@ -821,7 +874,12 @@ class ForcedWave:
     episode whose half-amplitude stays below MMR_A_RESPONSE_MIN_AMP_DEG (neither L4 nor R0 can be measured) and whose
     identity is measured and fails, on a record whose slow centre holds an unfinished slow swing
     (`decide.ripple_waves`). It is set before G2, like F6, so the angle is decided without it (G5a/G6 on the slow
-    centre); `half_amp_max_rad` is its largest half-amplitude (nan for the other routes)."""
+    centre); `half_amp_max_rad` is its largest half-amplitude (nan for the other routes).
+
+    `inequality` (F6g, v1.1.0 2026-11-28, the author on 1036 3M-8J-4; 2026-11-29 every planetary inequality): an
+    accepted episode below MMR_A_RESPONSE_MIN_AMP_DEG at the period of a near-commensurability of two planets
+    (`const.PLANET_NEAR_COMMENSURABILITIES`: its key, e.g. 'great_inequality') whose identity does not pass
+    (`decide.planet_inequality_waves`); '' for the other routes."""
 
     episode_id: int
     n_tp: int
@@ -835,16 +893,19 @@ class ForcedWave:
     by_strength: bool = False
     ripple: bool = False
     half_amp_max_rad: float = float('nan')
+    inequality: str = ''
 
     @property
     def route(self) -> str:
         """episodes.csv `forced_wave`: 'wrong_sign', 'lattice_line' or both joined by ';'; 'strength' for a mark of
-        rule 5s (`by_strength`); 'unconfirmed_ripple' for a ripple on an unfinished slow swing (`ripple`)."""
+        rule 5s (`by_strength`); 'unconfirmed_ripple' for a ripple on an unfinished slow swing (`ripple`);
+        the inequality's key (e.g. 'great_inequality') for a ripple at a planetary inequality's period (`inequality`)."""
         routes = (
             ('wrong_sign', self.wrong_sign),
             ('lattice_line', self.on_line),
             ('strength', self.by_strength),
             ('unconfirmed_ripple', self.ripple),
+            (self.inequality, bool(self.inequality)),
         )
         return ';'.join(name for name, holds in routes if holds)
 
@@ -1257,6 +1318,12 @@ class Strength:
     e_snap_max: float = NAN
     sep_halfwidth_min_au: float = NAN  # 2 omega0_th / |c|, c = 1.5 |k| n / a of the same snapshot
     sep_halfwidth_max_au: float = NAN
+    # display only (the figure's expected libration period of every row, `strength.deepest_well_period`): T0_th in the
+    # deepest well of <D> at snapshots of the record's window, no observed swing read
+    deep_period_min_yr: float = NAN
+    deep_period_max_yr: float = NAN
+    deep_centre_deg: float = NAN
+    deep_reason: str = ''
 
     def to_columns(self) -> dict:
         """CSV columns `str_*`."""
@@ -1988,6 +2055,12 @@ class MMRAnalysis:
     subresonance_cheap: Optional[SubresonanceCheap] = None
     # W29: what the minimal policy layer counted and drew (`analysis.policy.PolicyResult`); None under policy v2
     policy: Optional[Any] = None
+    # the G5w numbers of the record (`slow_swing.SlowSwing`, measured before the angle decision)
+    slow_swing: Optional[Any] = None
+    # the baseline of the record read as its unfinished slow swing when that swing is one in the resonance's own well
+    # (G5w holds: `analyse._slow_swing_arc`); None otherwise. The policy's P2 gives the angle that word with it
+    # (`policy._outside_well_arc`), so it reads what the tree measured and computes nothing itself
+    slow_swing_arc_baseline: Optional[Baseline] = None
 
     def _results(self) -> list:
         return [
@@ -2129,6 +2202,7 @@ class MMRAnalysis:
             self.geometry.floor_well = None  # G1q: the quasi-satellite well per sample
             self.geometry.averaged_raw, self.geometry.averaged_raw_t_yr = None, None
             self.geometry.angle_f, self.geometry.angle_f_t_yr = None, None  # the union's bounded gap (A7)
+            self.geometry.well_model = None  # the union's span in the moving well (it holds the series)
             self.geometry.forget_derived()  # they read the centre and the averaged angle dropped here
         if self.energy is not None:
             self.energy.model_frame = None

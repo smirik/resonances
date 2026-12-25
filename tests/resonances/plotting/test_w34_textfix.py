@@ -364,7 +364,9 @@ def test_79653_prints_k2_once_and_r0_as_decisive():
     'example, derived, rule_id, name',
     [
         ('mmr2__82831__13M-24+0+11', '', 'S', 'member 13M-24+2+9 holds the center'),
-        ('mmr3__117306__1V+5J-7+0+0+1', '', 'W', 'driver 11M-20+0+9 drives a'),
+        # Jacobi record (2026-11-28): its meta names the run's solar-system cache, so Uranus and Neptune get catalogue
+        # longitudes (the heliocentric record had none) and the owner search carries the flag catalogue_longitudes
+        ('mmr3__117306__1V+5J-7+0+0+1', '', 'W', 'driver 11M-20+0+9 drives a (catalog λ, approx.)'),
         ('mmr3__1997_GK3__3M+5S-3+0+0-5', '', 'W', 'owner 10E-17+0+7 drives a'),
         ('mmr3__2001_HW7__5J+6S-2+0+0-9__150kyr', '', 'W', 'owner 5E-16+0+11 drives a'),
     ],
@@ -377,7 +379,8 @@ def test_the_decisive_label_names_the_accepted_member_or_owner(example, derived,
 def test_2897_the_strength_leaf_and_its_numbers():
     analysis, text = _mmr_text('mmr2__2897__35S-4+0-31')
     leaf = next(step for step in text.steps if step.state == vt.StepState.LEAF)
-    assert leaf.number == '5s' and leaf.ids == ('L4', 'R0', 'F') and 'would need 9.63e35 × the strength' in leaf.outcome
+    # Jacobi record (2026-11-28, same trajectory): 1.2e36 (9.63e35 on the heliocentric record; the term goes as e^31)
+    assert leaf.number == '5s' and leaf.ids == ('L4', 'R0', 'F') and 'would need 1.2e36 × the strength' in leaf.outcome
     assert _emphasis('mmr2__2897__35S-4+0-31', 'F').name == vt.STRENGTH_FAILED_NAME
     printed = ' '.join(row.text for section in text.physics for row in section.rows)
     assert not re.search(r'\d \d{3} \d{3} \d{3}', printed)  # no number of 1e9 or more in full

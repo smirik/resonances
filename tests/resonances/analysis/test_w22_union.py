@@ -161,15 +161,61 @@ def _edge_geometry(tp_times, tp_values=None, raw=(0.0, 0.0)):
 @pytest.mark.parametrize('tp_times, shortfall', [([800.0, 920.0], 0.8), ([800.0, 850.0], 1.5), ([800.0], 2.0)])
 def test_the_turning_points_beyond_the_episode_reach_the_edge(tp_times, shortfall):
     outer = SimpleNamespace(t_start_yr=500.0, t_end_yr=800.0, period_med_yr=100.0, exit_observed=False)
-    assert g._union_edge(_edge_geometry(tp_times), outer, 'end') == pytest.approx(shortfall)
+    assert g._union_edge(_edge_geometry(tp_times), outer, 'end', S) == pytest.approx(shortfall)
 
 
 def test_an_observed_exit_or_a_turn_closes_the_edge():
     outer = SimpleNamespace(t_start_yr=500.0, t_end_yr=800.0, period_med_yr=100.0, exit_observed=True)
-    assert g._union_edge(_edge_geometry([800.0, 920.0]), outer, 'end') == math.inf
+    assert g._union_edge(_edge_geometry([800.0, 920.0]), outer, 'end', S) == math.inf
     outer.exit_observed = False
-    assert g._union_edge(_edge_geometry([800.0, 920.0], raw=(0.0, 7.0)), outer, 'end') == math.inf  # 7 rad > 2 pi
-    assert g._union_edge(_edge_geometry([800.0, 920.0], [0.0, 7.0]), outer, 'end') == math.inf
+    assert g._union_edge(_edge_geometry([800.0, 920.0], raw=(0.0, 7.0)), outer, 'end', S) == math.inf  # 7 rad > 2 pi
+    assert g._union_edge(_edge_geometry([800.0, 920.0], [0.0, 7.0]), outer, 'end', S) == math.inf
+
+
+def _continuation(angle_tail_deg, hidden_p=0.2):
+    """An outer episode librating about 0 with half-amplitude 30 deg, its last turning point at 800 yr, the window
+    ending at 1000 yr: sigma_f after it is `angle_tail_deg` (the stretch to the edge)."""
+    t = np.linspace(800.0, 1000.0, len(angle_tail_deg))
+    geometry = SimpleNamespace(
+        window=(0.0, 1000.0),
+        turning_points=SimpleNamespace(times_yr=np.array([800.0]), values_rad=np.array([math.radians(30.0)])),
+        averaged_raw=np.zeros(2),
+        averaged_raw_t_yr=np.array([800.0, 1000.0]),
+        angle_f=np.radians(np.asarray(angle_tail_deg, float)),
+        angle_f_t_yr=t,
+    )
+    outer = SimpleNamespace(
+        t_start_yr=200.0,
+        t_end_yr=800.0,
+        period_med_yr=100.0,
+        exit_observed=False,
+        entry_observed=False,
+        tp_times_yr=[200.0, 300.0, 450.0, 550.0, 650.0, 800.0],  # the slowest half-cycle 150 yr: a cycle of 300 yr
+        tp_values_rad=[math.radians(30.0), math.radians(-30.0), math.radians(30.0)],
+        half_amp_max_rad=math.radians(30.0),
+        window_end_hidden_p=hidden_p,
+        window_start_hidden_p=hidden_p,
+    )
+    return geometry, outer
+
+
+def test_a_bounded_continuation_reaches_the_edge():
+    # 2 P without a turning point (within one cycle at the episode's slowest pace, 300 yr), sigma_f inside the band
+    # 0 +- 30 deg: the same libration (A7 at the edge; 709123 2J-1 20 kyr); 10 deg beyond the band (more than the
+    # margin) or a filter trim hiding 1.5 P: the old shortfall, 2 P
+    geometry, outer = _continuation([30.0, 25.0, 10.0, -5.0, -20.0])
+    assert g.bounded_continuation(geometry, outer, 'end', S)
+    assert g._union_edge(geometry, outer, 'end', S) == 0.0
+    margin = S.libration_union_band_margin_deg
+    geometry, outer = _continuation([30.0, 40.0, 30.0 + margin + 10.0, 30.0])
+    assert not g.bounded_continuation(geometry, outer, 'end', S)
+    assert g._union_edge(geometry, outer, 'end', S) == pytest.approx(2.0)
+    geometry, outer = _continuation([30.0, 25.0, 10.0], hidden_p=1.5)
+    assert g._union_edge(geometry, outer, 'end', S) == pytest.approx(2.0)
+    # a stall: 200 yr without a turn against a slowest half-cycle of 50 yr (a cycle of 100 yr) is no swing (2003 TG2)
+    geometry, outer = _continuation([30.0, 25.0, 10.0, -5.0, -20.0])
+    outer.tp_times_yr = [600.0, 650.0, 700.0, 750.0, 800.0]
+    assert not g.bounded_continuation(geometry, outer, 'end', S)
 
 
 # --- the physics guard ----------------------------------------------------------------------------------------------
@@ -340,26 +386,15 @@ def test_136108_g2c_comes_before_the_union():
     assert analysis.prep.cutoff.binding == 'centre_scale'
 
 
-@pytest.mark.benchmark
-@pytest.mark.parametrize('example', ['mmr2__2002_XA__5J-2+0-3'])
-def test_xa_and_wk15_gaps_longer_than_the_two_periods_are_bounded(example):
-    """Author 2026-10-31 (W28 g06-5 A, cancelling D1b): sigma_f stays inside the band through gaps of 1.05 (XA) and
-    1.5, 1.7 (WK15) x (P_left + P_right), so the episodes join and the dynamic transient becomes resonant (6u). W31
-    (the author 2026-11-03: WK15 is one libration over the record): its gaps were turning points the 150-yr floor
-    lost; read with the floor's thin band it has no gap left (`test_wk15_is_one_libration`)."""
-    analysis = _analysis(example)
-    episodes = sorted(decide.librating_episodes(analysis.geometry, S), key=lambda e: e.t_start_yr)
-    pairs = list(zip(episodes, episodes[1:]))
-    assert max((b.t_start_yr - a.t_end_yr) / (a.period_med_yr + b.period_med_yr) for a, b in pairs) > 1.0
-    margin = math.radians(S.libration_union_band_margin_deg)
-    assert all(g.gap_band_overshoot(analysis.geometry, a, b) <= margin for a, b in pairs)
-    assert analysis.extra_columns['geo_union_n_episodes'] >= 2
-    assert _word(analysis.verdict) == ('resonant', 'libration', 'regime_change', 'medium')
+# test_xa_and_wk15_gaps_longer_than_the_two_periods_are_bounded (2002 XA 5J-2, author 2026-10-31, W28 g06-5 A: a gap of
+# 1.05 (P_left + P_right) inside the band joins the episodes) was removed on 2026-11-28: the Jacobi record of 2002 XA
+# left the heliocentric trajectory at 3.2 kyr and circulates (invalid/circulation, the author's label on the new
+# record; E59 known_fail); WK15 is one libration since W31 (below), and the synthetic union tests keep the rule
 
 
 @pytest.mark.benchmark
 def test_wk15_is_one_libration():
-    # the author 2026-11-03 (E60): "весь промежуток интегрирования — эпизод"; 252 turning points, 142.9-yr period
+    # the author 2026-11-03 (E60): the whole integration is one episode; 252 turning points, 142.9-yr period
     analysis = _analysis('mmr2__2001_WK15__32E-39+0+7')
     episodes = decide.librating_episodes(analysis.geometry, S)
     assert len(episodes) == 1 and episodes[0].n_tp > 200
@@ -370,7 +405,9 @@ def test_wk15_is_one_libration():
 @pytest.mark.parametrize(
     'example, word',
     [
-        ('mmr2__138537__13N-25+0+12', ('non_resonant', 'episodic', 'recurrent', 'low')),  # 48 episodes, centre goes round
+        # the Jacobi record (2026-11-28, same trajectory; the heliocentric one read 48 episodes, non_resonant/episodic/
+        # low): circulation, the author's label of 2026-11-28 (non_resonant/medium/circulation); xfail cleared 2026-12-01
+        ('mmr2__138537__13N-25+0+12', ('non_resonant', 'circulation', '', 'medium')),
         ('mmr3__2003_TG2__4E-1M-3+0+0+0__step0.5yr', ('transient', 'episodic', 'recurrent', 'low')),  # a stall of 12.6 P
         ('mmr2__15875__2N-3+0+1', ('resonant', 'libration', 'stationary', 'high')),
     ],

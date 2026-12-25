@@ -142,9 +142,9 @@ def test_member_key_matches_the_package_notation():
     assert sr.member_key(base, (-1, 2, -2, 0, 0, 0)) == '3J-1S-1+2-2-1'
     assert sr.member_spec(base, (-1, 2, -2, 0, 0, 0)).key == '3J-1S-1+2-2-1'
     assert _coeffs(sr.member_spec(base, (-1, 2, -2, 0, 0, 0))) == (-1, 2, -2, 0, 0, 0)
-    # the nodal member of 12218 quoted in the docstring: 4M-7+2+1[N-1,NM+1] (p = 1, p_M = 2, v = -1, v_M = +1)
+    # the nodal member of 12218 quoted in the docstring: 4M-7+2+1+1-1 (p = 1, p_M = 2, v = -1, v_M = +1)
     base2 = ResonanceSpec.from_key('4M-7+1+2')
-    assert sr.member_key(base2, (1, 2, -1, 1)) == '4M-7+2+1[N-1,NM+1]'
+    assert sr.member_key(base2, (1, 2, -1, 1)) == '4M-7+2+1+1-1'
 
 
 def test_coorbital_flag():

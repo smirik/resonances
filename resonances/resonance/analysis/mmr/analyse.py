@@ -86,9 +86,10 @@ from resonances.resonance.analysis.mmr import preprocess as preprocess_module, r
 from resonances.resonance.analysis.mmr import quasi_satellite as quasi_satellite_module
 from resonances.resonance.analysis.mmr import roles as roles_module
 from resonances.resonance.analysis.mmr import sampling as sampling_module, strength as strength_module
-from resonances.resonance.analysis.mmr import slow_swing as slow_swing_module
+from resonances.resonance.analysis.mmr import slow_swing as slow_swing_module, stall as stall_module
 from resonances.resonance.analysis.mmr import subresonances as subresonances_module, zone as zone_module
 from resonances.resonance.analysis.mmr.models import (
+    Baseline,
     MMRAnalysis,
     MMRSeries,
     OwnerResult,
@@ -118,6 +119,7 @@ from resonances.resonance.analysis.verdict import (
     Status,
     Verdict,
     best_status,
+    own_reading_ran,
     default_action,
     join_list,
     unmeasured_checks,
@@ -330,6 +332,8 @@ def _finish(geometry, angle, energy, context, sampling, local, settings) -> Geom
         settings,
         regime_prominence=local,
         cycle_spans_yr=np.array([(c.t_start_yr, c.t_end_yr) for c in cycles], dtype=float).reshape(-1, 2),
+        potential=potential,
+        frame=energy.model_frame if energy is not None else None,
     )
     key = _ROW_KEY.get()
     finished.action_steps = [replace(step, key=key) for step in finished.action_steps]
@@ -354,7 +358,7 @@ def _pass_fast(prep: Preprocessed, settings: AnalysisSettings, run_floor) -> Tup
     return part, (fast_residual(prep, settings, part=part) if part is not None else 0.0)
 
 
-def _measure(series, context, sampling, prep, prominence, settings, floor_well, run_floor, part):
+def _measure(series, context, sampling, prep, prominence, settings, floor_well, run_floor, part, catalogue_row=False):
     """Geometry, slow parts, response and energy; measured again on the last regime after a jump of a. Every run of
     turning points and every regime between jumps is selected at its own prominence (`regime_prominence`). A two-body
     angle with its planet saved carries the track of its moving well (`centre_track`): a run whose centre moves is
@@ -368,7 +372,13 @@ def _measure(series, context, sampling, prep, prominence, settings, floor_well, 
     edge_turn = coorbital_geometry.coorbital_edge_turn(series, context, prep.t_yr, prep.angle_clean, context.orbital_period_yr, settings)
     # a 1:1 episode ends only at a separatrix; its changes of well and amplitude are annotations (W28 C7)
     wells = coorbital_geometry.coorbital_wells(series, context, settings)
-    angle = replace(angle, well_model=well, run_floor=run_floor, edge_turn=edge_turn, coorbital_wells=wells)
+    # P3: the residences in the moving well of a prograde two-body angle other than 1:1 (`analysis.residence`), read on
+    # the catalogue row only: the moving well is the composite of every member, so it belongs to the commensurability's
+    # own angle; a member row reading it again would hand the catalogue row the composite libration through rule C
+    # (642537 8J-3-1-4). A member row keeps the reading of its own sigma
+    applies = settings.mmr_well_residences and catalogue_row and not coorbital and not series.resonance.retrograde
+    record_well = well if (well is not None and applies) else None
+    angle = replace(angle, well_model=well, run_floor=run_floor, edge_turn=edge_turn, coorbital_wells=wells, record_well=record_well)
     local = regime_prominence(prep, settings, run_floor, part)
     geometry = geometry_module.measure_geometry(angle, prominence, settings, local)
     prep.filter_too_slow, prep.gain_at_period_cycle = preprocess_module.filter_guard(
@@ -449,16 +459,29 @@ def _episode_responses(series, prep, slow, geometry, context, sampling, energy, 
     return episodes
 
 
+def _slow_swing_arc(geometry, prep, sampling, response, kinematics, slow_swing, settings: AnalysisSettings) -> Optional[Baseline]:
+    """The baseline of the record read as its unfinished slow swing (`MMRAnalysis.slow_swing_arc_baseline`): when G5w
+    holds on the record's slow swing (`decide._g5w`, on a scratch ledger: the tree's own ledger holds G5w only where its
+    path reaches it), the baseline of insufficient_time/arc with G5w's slow cycles (`decide.baseline`); None otherwise."""
+    if slow_swing is None or geometry is None or not decide._g5w(slow_swing, settings, Ledger.from_settings(settings)):
+        return None
+    arc = decide.AngleDecision(AngleStatus.INSUFFICIENT_TIME, AngleSubtype.ARC, decide.RULE_G5W)
+    return decide.baseline(geometry, prep.cutoff.cutoff_yr, sampling.span_yr, response.b5_period_min_yr, settings, arc, kinematics)
+
+
 FORCED_WAVE, INDUCED = 'forced_wave', 'induced'  # the kinds of accepted runs `_without_episodes` takes out
 
 
 def _without_forced_waves(series, prep, slow, angle, geometry, context, sampling, energy, response, episodes, settings, measured=None):
     """`_without_episodes` of the accepted runs that are forced waves of another argument (`decide.forced_wave_episodes`,
-    W20 F6), and the unconfirmed ripples on an unfinished slow swing (`decide.ripple_waves`, W28 B6b, rule
-    `ripple_on_arc`): they go to `Geometry.forced_waves`. Unchanged when there is none."""
-    waves = decide.forced_wave_episodes(response.episode_responses, settings, geometry)
+    W20 F6), the unconfirmed ripples on an unfinished slow swing (`decide.ripple_waves`, W28 B6b, rule
+    `ripple_on_arc`) and the ripples of the planetary inequalities (`decide.planet_inequality_waves`, F6g): they go to
+    `Geometry.forced_waves`. Unchanged when there is none."""
+    waves = decide.forced_wave_episodes(response.episode_responses, settings, geometry, context.near_commensurability_periods_yr)
     if any(wave.ripple for wave in waves):
         geometry.rules_fired = fire(geometry.rules_fired, Rule.RIPPLE_ON_ARC)
+    if any(wave.inequality for wave in waves):
+        geometry.rules_fired = fire(geometry.rules_fired, Rule.PLANET_INEQUALITY_RIPPLE)
     args = (series, prep, slow, angle, geometry, context, sampling, energy, response, episodes, settings)
     return _without_episodes(*args, FORCED_WAVE, waves, measured)
 
@@ -489,8 +512,8 @@ def _without_episodes(
 class _InducedPass:
     """The second pass of a row whose accepted owner induces some of its episodes but not all (A1, card g04-3): the
     owner of the first pass, the ids of the induced episodes, and what the first pass measured at other scales
-    (G1q's well and outcome, the G2c columns of a rejected union, G1f's columns), which the second pass does not
-    measure again."""
+    (G1q's well and outcome, the G2c columns of a rejected union, G1f's columns, a G2c analysis the guard holds), which
+    the second pass does not measure again (the held analysis is judged against the second pass's decision)."""
 
     owner: OwnerResult
     ids: frozenset
@@ -498,6 +521,19 @@ class _InducedPass:
     qs_outcome: str
     rejected: dict
     subfloor: dict  # the first pass's G1f columns (`subfloor_columns`)
+    held: Optional['_HeldCentreScale'] = None  # the first pass's G2c analysis the guard holds (`_held_centre_scale`)
+
+
+@dataclass(frozen=True)
+class _HeldCentreScale:
+    """A G2c analysis held while the fine pass decides (LIBRATION_CENTRE_SCALE_OBJECTION_GUARD,
+    `decide.centre_scale_displaced`): it carries a measured objection (an objection leaf, origin unknown), so it replaces
+    the fine verdict only when the fine pass does not establish the origin as dynamic. `cuts`: the G2a cuts of the
+    record when it was held; the fine pass's later cuts go when it is returned (`_return_held`), so the returned
+    analysis is the one G2c kept before the guard, its arrays included (held until the fine pass decides)."""
+
+    analysis: MMRAnalysis
+    cuts: int
 
 
 def _episode_tp_counts(prep: Preprocessed, geometry: Geometry, episode_id) -> dict:
@@ -706,8 +742,11 @@ def _mixed_owner(owner: Optional[OwnerResult], settings: AnalysisSettings) -> fr
 
 
 def _derived(series: MMRSeries, subresonances: Optional[SubresonanceResult], settings, cells) -> List[MMRAnalysis]:
-    """The accepted planar subresonance analysed as its own row (depth 1)."""
-    if subresonances is None or subresonances.accepted is None or subresonances.accepted.nodal:
+    """The accepted subresonance analysed as its own row (depth 1): planar, or nodal with mmr_subresonance_nodal_accept
+    (its series from the invariable plane, `subresonances.member_series`)."""
+    if subresonances is None or subresonances.accepted is None:
+        return []
+    if subresonances.accepted.nodal and not settings.mmr_subresonance_nodal_accept:
         return []
     member_series = subresonances_module.member_series(series, subresonances.accepted.spec)
     derived = analyse_mmr(member_series, settings, cells, scan_subresonances=False, scan_owner=False, parent=series.resonance.key)
@@ -813,8 +852,9 @@ def _undersampled(series, context, sampling, settings, cells, parent: str, cutof
 
 def _verdict_only(series: MMRSeries, verdict: Verdict, settings, cells, **fields) -> MMRAnalysis:
     """The analysis of a record stopped before the measurements: the verdict and what `fields` give (context, sampling,
-    parent, columns); every measurement None, no rejected G2c analysis (geo_cs_rej_* empty)."""
-    fields['extra_columns'] = {**CS_REJECTED_NONE, **fields.get('extra_columns', {})}
+    parent, columns); every measurement None, no rejected or displaced G2c analysis (geo_cs_rej_*, geo_cs_displaced_*
+    empty)."""
+    fields['extra_columns'] = {**CS_REJECTED_NONE, **CS_DISPLACED_NONE, **fields.get('extra_columns', {})}
     verdict.commensurability = roles_module.commensurability(series.resonance)
     return MMRAnalysis(
         series_name=series.name,
@@ -924,13 +964,164 @@ def analyse_mmr(
     W29: the outermost call ends with the policy layer (`policy.apply_mmr`: the minimal policy re-reads the finished
     analysis); a pass inside a record's analysis (a derived row,
     the centre scale, an owner's identity) returns the raw v2 analysis, which the outermost call's layer reads. After
-    the policy only the 1:1 coverage audit runs (`coverage_audit`, flags and aud_* columns, never a status)."""
+    the policy run G1w (`_forced_wave_scale`: a forced-wave veto analysed again at the theory's libration scale, kept
+    only when resonant or transient with F passing; its attempt in geo_forced_wave_scale_*) and the 1:1 coverage audit
+    (`coverage_audit`, flags and aud_* columns, never a status), then display columns."""
     options = (scan_subresonances, scan_owner, parent, centre_scale, quasi_satellite, subfloor)
-    if _ACTION_STEP_CUTS.get() is not None:  # a pass inside a record's analysis: no policy, the outermost call applies it
-        return _analyse_mmr_record(series, settings, cells, *options)
-    analysis = policy_module.apply_mmr(_analyse_mmr_record(series, settings, cells, *options), settings)
-    _coverage_audit(series, analysis, settings)
-    return analysis
+    token = context_module.PRIMARY_MASS_RATIO.set(float(series.primary_mass_ratio))  # item 7: the frame's mu for a <-> n
+    try:
+        if _ACTION_STEP_CUTS.get() is not None:  # a pass inside a record's analysis: no policy, the outermost call applies it
+            return _analyse_mmr_record(series, settings, cells, *options)
+        analysis = policy_module.apply_mmr(_analyse_mmr_record(series, settings, cells, *options), settings)
+        analysis = _forced_wave_scale(series, analysis, settings, cells, options)
+        _argument_reading(series, analysis, settings, cells, options)
+        _coverage_audit(series, analysis, settings)
+        _stall_diagnostic(series, analysis, settings)
+        analysis.extra_columns.update(well_exit_columns(analysis, settings))
+        return analysis
+    finally:
+        context_module.PRIMARY_MASS_RATIO.reset(token)
+
+
+def _stall_diagnostic(series: MMRSeries, analysis: MMRAnalysis, settings: AnalysisSettings) -> None:
+    """The `stl_*` columns of a row whose angle circulates (`mmr.stall`: the longest stall and what holds it, sigma's
+    mean-motion part against its perihelion term; the figure's Why reads them, no decision does)."""
+    prep = analysis.prep
+    if prep is None or analysis.verdict.angle_status != AngleStatus.CIRCULATION or series.resonance is None:
+        return
+    t, t_series = np.asarray(prep.t_yr, dtype=float), np.asarray(series.t_yr, dtype=float)
+    varpi, a = np.unwrap(np.asarray(series.varpi, dtype=float)), np.asarray(series.a, dtype=float)
+    if len(t) != len(t_series) or not np.array_equal(t, t_series):  # prep holds the last regime only
+        varpi, a = np.interp(t, t_series, varpi), np.interp(t, t_series, a)
+    columns = stall_module.stall_columns(t, prep.angle_clean, varpi, a, series.resonance.body_varpi_coefficient, prep.window, settings)
+    analysis.extra_columns.update(columns)
+
+
+WELL_EXIT_COLUMNS = ('geo_well_exit_yr', 'geo_well_exit_episode_id', 'geo_well_exit_episode_end_yr', 'geo_well_exit_half_width_au')
+
+
+def well_exit_columns(analysis: MMRAnalysis, settings: AnalysisSettings) -> dict:
+    """Where a leaves the well of the last librating episode before the last jump of a (the author 2026-11-28 on 1580
+    4M-7J-5: "the drop of a at 6.5-7.5 kyr takes it out of the resonance", not the jump at 17.7 kyr). a_f averaged over
+    one period of that episode first leaves the episode's median a by more than its well's half-width in a (from T0,
+    `EpisodePhysics.half_width_au`) after the episode's end and before the jump. For the caveat of
+    `last_regime_after_jump` only; no decision reads it. NaN without such an episode, a measured half-width or an exit
+    before the jump."""
+    out = dict.fromkeys(WELL_EXIT_COLUMNS, NAN)
+    geometry, prep = analysis.geometry, analysis.prep
+    if geometry is None or prep is None or Flag.LAST_REGIME_AFTER_JUMP not in geometry.flags or not geometry.jumps:
+        return out
+    earlier = decide.librating_episodes(geometry, settings, before_jump=True)
+    if not earlier:
+        return out
+    last = max(earlier, key=lambda run: run.t_end_yr)
+    widths = {ep.episode_id: ep.half_width_au for ep in analysis.episode_physics}
+    width, period = widths.get(last.episode_id, NAN), last.period_med_yr
+    jump = min((j.time_yr for j in geometry.jumps if j.time_yr > last.t_end_yr and not j.kick), default=NAN)
+    t, a = np.asarray(prep.t_yr, dtype=float), np.asarray(prep.a_f, dtype=float)
+    if not (is_finite(width) and width > 0 and is_finite(period) and period > 0 and is_finite(jump)) or t[0] > last.t_start_yr:
+        return out
+    inside = (t >= last.t_start_yr) & (t <= last.t_end_yr)
+    step = float(np.median(np.diff(t)))
+    n = max(1, int(round(period / step)))
+    smooth = np.convolve(a, np.ones(n) / n, mode='same')  # the mean of a over one libration period
+    after = np.flatnonzero((t > last.t_end_yr) & (t < jump) & (np.abs(smooth - np.median(a[inside])) > width))
+    out.update(
+        {
+            'geo_well_exit_episode_id': float(last.episode_id),
+            'geo_well_exit_episode_end_yr': float(last.t_end_yr),
+            'geo_well_exit_half_width_au': float(width),
+        }
+    )
+    if len(after):
+        out['geo_well_exit_yr'] = float(t[after[0]])
+    return out
+
+
+FORCED_WAVE_SCALE_CUTOFF = "G1w the forced wave's scale: the cutoff of the theory's shortest libration exceeds the fine cutoff"
+
+
+def _forced_wave_scale(series: MMRSeries, analysis: MMRAnalysis, settings: AnalysisSettings, cells, options) -> MMRAnalysis:
+    """G1w (MMR_FORCED_WAVE_SCALE; the author 2026-11-21, "of two scales keep the one whose period is consistent with
+    the theoretical strength"): the outermost analysis, after its policy, when the policy vetoed the row as the
+    background's forced wave. Its fine cycles are then no libration of this resonance (their strength is far outside
+    the band), so the fine cutoff is the wave's scale, not the resonance's. A two-body angle that is not 1:1 (a direct
+    theory) is analysed again at the cutoff of the shortest libration its own averaged potential admits, P_min =
+    T0_th / sqrt(mmr_strength_check_ratio) (the band's fast edge; T0_th from the record's strength), cutoff P_min /
+    filter_min_libration_cutoffs; the G1f floor's reasoning, here for a wave above the floor. That reading replaces the
+    fine one only when it is resonant or transient, carries no veto and F passes by direct averaging on its decisive
+    episode; else the fine analysis stays, with the attempt in its geo_forced_wave_scale_* columns. 523616 5M-4 (NEA, 20
+    kyr): the 155-yr wave needs 820x the strength; T0_th 4.49 kyr gives 711 yr, where a 1.4-kyr libration from ~1 to
+    8.4 kyr and a second at 9.7-10.4 kyr pass F (ratio 6.8), then circulation. No second level: the pass runs with the
+    rule off, without G2c, G1q, G1f."""
+    _, _, parent, centre_scale, quasi_satellite, subfloor = options
+    if not settings.mmr_forced_wave_scale or not centre_scale or quasi_satellite is not None or subfloor is not None:
+        return analysis
+    if analysis.verdict.veto != policy_module.VETO_FORCED_WAVE or not strength_module.direct_applicable(series.resonance):
+        return analysis
+    strength, prep = analysis.strength, analysis.prep
+    period = strength.period_theory_yr if strength is not None else NAN
+    if prep is None or not is_finite(period) or period <= 0:
+        return analysis
+    cutoff = period / math.sqrt(settings.mmr_strength_check_ratio) / settings.filter_min_libration_cutoffs
+    ledger = Ledger.from_settings(settings)
+    if not ledger.compare(FORCED_WAVE_SCALE_CUTOFF, cutoff, Op.GT, prep.cutoff.cutoff_yr, 'yr', 'geo_forced_wave_scale_cutoff_yr'):
+        return analysis
+    scan_subresonances, scan_owner = options[0], options[1]
+    second = analyse_mmr(
+        series,
+        replace(settings, mmr_filter_cutoff_yr=cutoff, mmr_forced_wave_scale=False),
+        cells,
+        scan_subresonances=scan_subresonances,
+        scan_owner=scan_owner,
+        parent=parent,
+        centre_scale=False,
+    )
+    v = second.verdict
+    method = second.strength.method if second.strength is not None else ''
+    kept = (
+        v.status in (Status.RESONANT, Status.TRANSIENT)
+        and not v.veto
+        and v.checks.get('check_mmr_strength') == CheckValue.PASS
+        and method in strength_module.DIRECT_METHODS
+    )
+    columns = {
+        'geo_forced_wave_scale_cutoff_yr': cutoff,
+        'geo_forced_wave_scale_kept': float(kept),
+        'geo_forced_wave_scale_status': str(v.status),
+    }
+    if not kept:
+        analysis.extra_columns.update(columns)
+        return analysis
+    v.decision_path = list(ledger) + list(v.decision_path)
+    v.rules_fired = fire(v.rules_fired, Rule.FORCED_WAVE_SCALE)
+    second.extra_columns.update(columns)
+    return second
+
+
+def _argument_reading(series: MMRSeries, analysis: MMRAnalysis, settings: AnalysisSettings, cells, options) -> None:
+    """`argument_status`, `argument_confidence`, `argument_reason` of every row of the outermost analysis: the row's own
+    angle as the tree and the policy read it (round 9, the author's 1b). They equal the row's status, level and reason,
+    except on a catalogue row whose status a member gave (rule C, `borrowed_from_member`, its member row present):
+    there the angle is analysed again with the member scan off (`scan_subresonances=False`: no rule C, everything else
+    as in the main pass, the policy included), the measured reading of that angle; nothing else of the row changes and
+    the second analysis is not kept. In an overlapped (composite) multiplet several members read bounded at once (one
+    libration of the composite well in several frames); in a separated one the catalogue angle winds while the member
+    librates (462672 8J-3+0-5: its centre turns ~7 times, member 8J-3-1+0+0-4 resonant)."""
+    rows = [analysis] + list(analysis.derived)
+    for row in rows:
+        v = row.verdict
+        v.argument_status, v.argument_confidence, v.argument_reason = str(v.status), str(v.confidence), str(v.reason)
+    if not own_reading_ran(analysis.verdict, analysis.derived):
+        return
+    v = analysis.verdict
+    scan_subresonances, scan_owner, parent, centre_scale, quasi_satellite, subfloor = options
+    if parent or not scan_subresonances or not centre_scale or quasi_satellite is not None or subfloor is not None:
+        # an inner or reduced pass reads no angle alone: the columns stay empty, never the row's status in their place
+        v.argument_status, v.argument_confidence, v.argument_reason = '', '', ''
+        return
+    own = analyse_mmr(series, settings, cells, scan_subresonances=False, scan_owner=scan_owner).verdict
+    v.argument_status, v.argument_confidence, v.argument_reason = str(own.status), str(own.confidence), str(own.reason)
 
 
 def _coverage_audit(series: MMRSeries, analysis: MMRAnalysis, settings: AnalysisSettings) -> None:
@@ -1165,7 +1356,9 @@ def _analyse_mmr(
     induced: Optional[_InducedPass] = None,
 ) -> MMRAnalysis:
     """`analyse_mmr` inside the record's table scope; `induced`: the second pass of a row whose owner induces some of
-    its episodes but not all (A1: those episodes out of the geometry, the first pass's owner, no other scales)."""
+    its episodes but not all (A1: those episodes out of the geometry, the first pass's owner, no other scales). A G2c
+    analysis with a measured objection is held, not returned, until the fine pass has decided: it is returned unless the
+    fine origin is dynamic (the G2c guard, `_held_centre_scale`, `decide.centre_scale_displaced`)."""
     series.validate()
     cells = cells if cells is not None else confidence_module.cells_from_settings(settings)
     problems = series.domain_problems()
@@ -1184,7 +1377,12 @@ def _analyse_mmr(
     run_floor = _run_floor_model(series, context, prep, settings, floor_well)
     part, fast = _pass_fast(prep, settings, run_floor)
     prominence = _prominence(prep, settings, fast)
-    angle, geometry, slow, response, energy = _measure(series, context, sampling, prep, prominence, settings, floor_well, run_floor, part)
+    # P3 reads the catalogue row's own pass only: not a derived member row, nor the second passes at another scale (G1f,
+    # G1q, G2c, G1w), whose cutoff is chosen for sigma's own reading (a lift there displaced 182223's G2c reading)
+    main_pass = not parent and subfloor is None and quasi_satellite is None and centre_scale
+    angle, geometry, slow, response, energy = _measure(
+        series, context, sampling, prep, prominence, settings, floor_well, run_floor, part, catalogue_row=main_pass
+    )
     del part
     period = geometry.period_cycle_yr
     sampling.aliased_lines_yr = sampling_module.aliased_lines(
@@ -1214,8 +1412,11 @@ def _analyse_mmr(
     args = (series, context, sampling, prep, angle, geometry, prominence, angle_decision, ledger, settings, cells, options)
     seen = []  # the slow tracks of G2c's centre-scale geometries, for the slow scale (B10a)
     qs, qs_outcome, other_scale, rejected, subfloor_found = _other_scales(*args, induced=induced, seen=seen)
-    if other_scale is not None:
+    # the G2c guard: a center-scale reading with a measured objection waits for the fine decision (`_held_centre_scale`)
+    held = induced.held if induced is not None else _held_centre_scale(other_scale, settings)
+    if other_scale is not None and held is None:
         return other_scale
+    del other_scale
     union_word = bool(rejected)  # G2c found a union of episodes read as episodic (`_at_centre_scale`)
     decisive_id = decide.status_basis(angle_decision).episode_id  # G1e: the episode before the last jump of a
     # the short-period scatter of a over the decisive a half-excursion, once: R-ALIAS-A and the flag read it
@@ -1225,7 +1426,9 @@ def _analyse_mmr(
     # the filter guard before the tree (W21 Q9, principle b): the last regime's own prominence, the decisive episode
     # against its counterpart at 2 P_c; a passed check it withdraws is not_measured for the tree (`tree_energy`)
     last_prominence = geometry.turning_points.prominence_rad
-    sensitivity = preprocess_module.filter_sensitivity(prep, angle, geometry, energy, last_prominence, settings, decisive_id)
+    # pattern B's stall is compared only where G3 can read it: a record without librating episodes
+    compare_stall = not decide.librating_episodes(geometry, settings)
+    sensitivity = preprocess_module.filter_sensitivity(prep, angle, geometry, energy, last_prominence, settings, decisive_id, compare_stall)
     if sensitivity.sensitive and str(Flag.FILTER_SENSITIVE) not in prep.flags:
         prep.flags.append(str(Flag.FILTER_SENSITIVE))
     tree_energy, withdrawn = decide.energy_for_tree(energy, sensitivity, ledger)
@@ -1234,26 +1437,18 @@ def _analyse_mmr(
         series, prep, context, sampling, geometry, response, tree_energy, kinematics, angle_decision, settings, scan_subresonances, cheap
     )
     basis = decide.status_basis(angle_decision)
-    if basis.angle_status in decide.LIBRATING:
-        # the slow-angle test does not judge an episode, its cycle is judged instead (decide.kinematic_check)
-        period = decide.decisive_period(basis, geometry)
-        check = decide.kinematic_check(basis, kinematics, response, period, settings, geometry)
-        ripple = context.great_inequality.period_yr if context.great_inequality is not None else NAN
-        kinematics.detail = kinematics_module.origin_detail(kinematics, response, settings, period, ripple, check)
-        # A5: K1 and the swing shares on the decisive episode, at its response cutoff (the margin K1e reads them)
-        window, _ = decisive_window(basis, geometry, prep)
-        cutoff = response_module.response_cutoff_yr(prep.cutoff.cutoff_yr, period, settings)
-        k1e = kinematics_module.episode_kinematics(series, prep, window, cutoff, settings)
-        kinematics.k1_episode, kinematics.swing_share, kinematics.lambda_swing_share, kinematics.k1_episode_reason = k1e
+    _decisive_kinematics(series, prep, context, geometry, response, kinematics, basis, settings)
     episodes = sorted(episodes, key=lambda p: p.episode_id != decisive_id)  # the decisive episode first (strength)
-    strength = strength_module.analyse_strength(context, episodes, settings, series, geometry, prep.cutoff.cutoff_yr)
+    strength = strength_module.analyse_strength(
+        context, episodes, settings, series, geometry, prep.cutoff.cutoff_yr, (prep.t_yr, prep.angle_f)
+    )
     # W28 B8: the direct averaged-force law where L4 fails or is thin (lifts L4 only); F then reads the large turns
     response = response_module.with_direct_force(response, series, prep, geometry, context, strength, settings, sampling)
     # W28 B8b: the lattice lines that carry a_dot on the decisive window (columns rsp_line_*, no status reads them)
     response = response_module.with_line_share(response, series, prep, context, *decisive_window(basis, geometry, prep), settings)
     strength = strength_module.at_large_period(strength, decide.taken_direct_law(response, angle_decision), settings)
     args = (series, prep, context, geometry, response, strength, angle_decision, settings, cells, scan_owner, ledger)
-    owner, again = _owner_per_episode(*args, induced, (qs, qs_outcome, rejected, subfloor_found))
+    owner, again = _owner_per_episode(*args, induced, (qs, qs_outcome, rejected, subfloor_found, held))
     if again is not None:  # A1, card g04-3: some episodes induced, others the row's own -> the own episodes decide
         return _analyse_mmr(series, settings, cells, *options, induced=again)
     derived = _derived(series, subresonances, settings, cells)  # before the status: the catalogue row may take its status
@@ -1279,6 +1474,10 @@ def _analyse_mmr(
         slow_scale=slow_scale,
     )
     decision.rules_fired = decision.rules_fired | _slow_scale_rules(slow_scale) | subresonance_rules
+    kept, displaced = _centre_scale_guard(held, decision, ledger, prep.cutoff.cutoff_yr)
+    if kept is not None:  # the held center-scale reading keeps its precedence: the fine origin is not dynamic
+        return kept
+    held = None  # a displaced reading's arrays go
     # A3a: the decision's other key split by its role (owner/driver, neighbours, resonant argument, cause term)
     roles = roles_module.verdict_roles(
         series.resonance, decision.origin, decision.origin_detail, decision.owner, decision.flags, owner, settings
@@ -1461,6 +1660,8 @@ def _analyse_mmr(
         parent=parent,
         decisive_episode_id=decisive_id,
         background_waves=waves,
+        slow_swing=slow_swing,
+        slow_swing_arc_baseline=_slow_swing_arc(geometry, prep, sampling, read, kinematics, slow_swing, settings),
         extra_columns={
             **_extra_columns(
                 geometry, read, counts, sensitivity, decision, prep, fast, settings, view.angle, member, kinematics, decisive_half
@@ -1479,6 +1680,8 @@ def _analyse_mmr(
             'geo_union_read_episodic': union_episodic,
             'geo_union_word_centre_scale': float(rewritten),
             **(rejected or CS_REJECTED_NONE),
+            # the G2c reading the guard did not let displace this verdict (geo_cs_displaced_*, `_displaced_columns`)
+            **displaced,
             # the passed checks the filter guard withdrew before the tree read them (W21 Q9)
             'flt_withdrawn_before_tree': join_list(decide.withdrawn_checks(decision, decide.WITHDRAWN_FILTER_GUARD)),
             **quasi_satellite_module.columns(qs, qs_outcome),
@@ -1495,6 +1698,22 @@ def _analyse_mmr(
     if analysis.derived:
         _share_multiplet_status(analysis)
     return analysis
+
+
+def _decisive_kinematics(series, prep, context, geometry, response, kinematics, basis, settings) -> None:
+    """The kinematic numbers of the decisive episode of a librating angle (`basis`), set on `kinematics`: the slow-angle
+    test does not judge an episode, its cycle is judged instead (`decide.kinematic_check`, origin_detail); A5: K1 and the
+    swing shares on that episode, at its response cutoff (the margin K1e reads them). Nothing for another angle."""
+    if basis.angle_status not in decide.LIBRATING:
+        return
+    period = decide.decisive_period(basis, geometry)
+    check = decide.kinematic_check(basis, kinematics, response, period, settings, geometry)
+    ripple = context.great_inequality.period_yr if context.great_inequality is not None else NAN
+    kinematics.detail = kinematics_module.origin_detail(kinematics, response, settings, period, ripple, check)
+    window, _ = decisive_window(basis, geometry, prep)
+    cutoff = response_module.response_cutoff_yr(prep.cutoff.cutoff_yr, period, settings)
+    k1e = kinematics_module.episode_kinematics(series, prep, window, cutoff, settings)
+    kinematics.k1_episode, kinematics.swing_share, kinematics.lambda_swing_share, kinematics.k1_episode_reason = k1e
 
 
 def _slow_scale(series, prep, geometry, kinematics, context, owner, seen, basis, settings) -> Optional[SlowScale]:
@@ -1965,6 +2184,88 @@ def _span(run) -> str:
     return f'{run.t_start_yr:.0f}-{run.t_end_yr:.0f}'
 
 
+# the G2c guard's ledger name (the fine verdict kept; its column is the displaced reading's W_c)
+CENTRE_SCALE_DISPLACED = 'G2c guard: the center-scale reading carries a measured objection; the fine dynamic libration stays'
+
+
+def _held_centre_scale(analysis: Optional[MMRAnalysis], settings: AnalysisSettings) -> Optional[_HeldCentreScale]:
+    """The analysis `_other_scales` kept, held for the fine decision (`_HeldCentreScale`) when the guard is on
+    (libration_centre_scale_objection_guard), it is a G2c analysis (geo_centre_scale_cutoff_yr finite: G1q and G1f
+    passes are not judged) and the tree left its origin unknown on a leaf where a measurement contradicts it
+    (`decide.objection_leaf` of its rec_rule); None otherwise, and the analysis is returned as before."""
+    if analysis is None or not settings.libration_centre_scale_objection_guard:
+        return None
+    columns = analysis.extra_columns
+    if not is_finite(columns.get('geo_centre_scale_cutoff_yr', NAN)):
+        return None
+    if analysis.verdict.libration_origin != LibrationOrigin.UNKNOWN or not decide.objection_leaf(columns.get('rec_rule', '')):
+        return None
+    cuts = _ACTION_STEP_CUTS.get()
+    return _HeldCentreScale(analysis, len(cuts) if cuts is not None else 0)
+
+
+def _centre_scale_guard(
+    held: Optional[_HeldCentreScale], decision: decide.StatusDecision, ledger: Ledger, fine_cutoff_yr: float
+) -> Tuple[Optional[MMRAnalysis], dict]:
+    """(the analysis to return instead of the fine one, the geo_cs_displaced_* columns): the held G2c analysis when
+    the fine decision does not displace it (`decide.centre_scale_displaced`: the fine origin is not dynamic), else None
+    and its columns (`_displaced_columns`), with rule centre_scale_displaced on the decision and its ledger entry
+    (W_c against the fine cutoff); (None, empty columns) without a held analysis."""
+    if held is None:
+        return None, CS_DISPLACED_NONE
+    coarse = held.analysis
+    if not decide.centre_scale_displaced(decision, coarse.extra_columns.get('rec_rule', ''), coarse.verdict.libration_origin):
+        return _return_held(held), CS_DISPLACED_NONE
+    displaced = _displaced_columns(coarse)
+    decision.rules_fired = fire(decision.rules_fired, Rule.CENTRE_SCALE_DISPLACED)
+    cutoff = displaced['geo_cs_displaced_cutoff_yr']
+    ledger.compare(CENTRE_SCALE_DISPLACED, cutoff, Op.GT, fine_cutoff_yr, 'yr', 'geo_cs_displaced_cutoff_yr')
+    return None, displaced
+
+
+def _return_held(held: _HeldCentreScale) -> MMRAnalysis:
+    """The held G2c analysis as G2c kept it: the G2a cuts the fine pass made after it was held are dropped (without the
+    guard that pass would have stopped there)."""
+    cuts = _ACTION_STEP_CUTS.get()
+    if cuts is not None:
+        del cuts[held.cuts :]
+    return held.analysis
+
+
+# the G2c reading the guard did not let displace the fine verdict: empty values when there is none
+CS_DISPLACED_NONE = {
+    'geo_cs_displaced_cutoff_yr': NAN,
+    'geo_cs_displaced_leaf': '',
+    'geo_cs_displaced_status': '',
+    'geo_cs_displaced_angle_status': '',
+    'geo_cs_displaced_reason': '',
+    'geo_cs_displaced_origin': '',
+    'geo_cs_displaced_failed': '',
+    'geo_cs_displaced_period_yr': NAN,
+    'geo_cs_displaced_decisive': '',
+}
+
+
+def _displaced_columns(analysis: MMRAnalysis) -> dict:
+    """The geo_cs_displaced_* columns of a G2c analysis the guard set aside (`decide.centre_scale_displaced`): its cutoff
+    W_c [yr], leaf (rec_rule), the tree's verdict there (status, angle word, reason, origin), the checks that failed
+    there (the objection kept with its reading), its libration period [yr] (`_libration_period`) and the decisive
+    episode's span; its slow runs are the slow scale (`_slow_scale`)."""
+    verdict = analysis.verdict
+    decisive = geometry_module.run_of(analysis.geometry, analysis.decisive_episode_id) if analysis.geometry is not None else None
+    return {
+        'geo_cs_displaced_cutoff_yr': analysis.extra_columns.get('geo_centre_scale_cutoff_yr', NAN),
+        'geo_cs_displaced_leaf': analysis.extra_columns.get('rec_rule', ''),
+        'geo_cs_displaced_status': str(verdict.status),
+        'geo_cs_displaced_angle_status': str(verdict.angle_status),
+        'geo_cs_displaced_reason': str(verdict.reason),
+        'geo_cs_displaced_origin': str(verdict.libration_origin),
+        'geo_cs_displaced_failed': join_list(name for name, value in verdict.checks.items() if value == CheckValue.FAIL),
+        'geo_cs_displaced_period_yr': _libration_period(analysis),
+        'geo_cs_displaced_decisive': _span(decisive) if decisive is not None else '',
+    }
+
+
 def _centre_scale_union_word(reported, union_word: bool, decision, ledger: Ledger):
     """The word of an episodic verdict at the fine scale when G2c found a union of episodes at the scale of the centre
     that the status read as episodic (`_at_centre_scale`): the fine verdict stays, but the record never goes round
@@ -2089,10 +2390,22 @@ def _other_scales(
     second, found = _subfloor_pass(*sub_args)
     if second is not None:
         return qs, outcome, second, {}, found
-    if angle_decision.angle_status != AngleStatus.LIBRATION and not decide.edge_observed(geometry, ledger):
-        args = (series, angle, geometry, prep, prominence, settings, cells, scan_subresonances, scan_owner, parent, seen)
+    # P3: a fine reading that rests on lifted residences only (`analysis.residence`) never displaces G2c: the centre
+    # scale is tried as if sigma had no episode, and its libration is kept when it finds one (182223 7N-19)
+    lifted_only = _lifted_only(geometry, settings)
+    # an unfinished slow swing of the own well (G5w) is not read again at the centre scale (`decide.slow_swing_decided`)
+    fine_open = not decide.edge_observed(geometry, ledger) and not decide.slow_swing_decided(angle_decision, ledger)
+    if lifted_only or (angle_decision.angle_status != AngleStatus.LIBRATION and fine_open):
+        coarse = replace(angle, record_well=None)  # the centre scale reads sigma only (P3 is the fine pass's)
+        args = (series, coarse, geometry, prep, prominence, settings, cells, scan_subresonances, scan_owner, parent, seen)
         return (qs, outcome, *_at_centre_scale(*args), found)
     return qs, outcome, None, {}, found
+
+
+def _lifted_only(geometry, settings: AnalysisSettings) -> bool:
+    """Every librating episode of the fine pass is a lifted residence of the moving well (P3), none of sigma's own."""
+    episodes = decide.librating_episodes(geometry, settings) if geometry is not None else []
+    return bool(episodes) and all(episode.well_residence is not None for episode in episodes)
 
 
 # G1f's ledger names (the explained verdict column reads them, E19a)

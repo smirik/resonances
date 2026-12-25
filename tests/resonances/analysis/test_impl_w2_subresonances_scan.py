@@ -8,6 +8,7 @@ prototype numbers of SISTERS §2 and codex B-review §4 (phi0 coherence 0.94/0.8
 
 import itertools
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -91,7 +92,7 @@ def test_nodal_members_have_an_even_node_sum_and_a_notation_of_their_own():
     members = sr.enumerate_subresonances(ResonanceSpec.from_key('6M-11+0+5'), 7, nodal=True)
     nodal = [m for m, _, n in members if n]
     assert nodal and all((m.body_node_coefficient + m.planet_node_coefficient(0)) % 2 == 0 for m in nodal)
-    assert '6M-11+2+3[N-1,NM+1]' in {m.key for m in nodal}
+    assert '6M-11+2+3+1-1' in {m.key for m in nodal}
     # sorted by degree, planar first
     orders = [sr.member_degree(m) for m, _, _ in members]
     assert orders == sorted(orders)
@@ -280,7 +281,12 @@ def test_decide_tie_goes_to_the_lower_order_then_the_larger_coefficient():
 
 def test_decide_nodal_winner_beta_librating_and_test_e():
     nodal = _candidate('6M-11+2+3', 0.5, 0.95, centre_deg=0.0, nodal=True)
-    assert sr.decide([nodal], 0.25, 0.14, 0.1, S) == (None, False, False)
+    # a nodal winner is accepted since 2026-11-27 (MMR_SUBRESONANCE_NODAL_ACCEPT, 462672 8J-3); off: listed only
+    assert sr.decide([nodal], 0.25, 0.14, 0.1, replace(S, mmr_subresonance_nodal_accept=False)) == (None, False, False)
+    assert sr.decide([nodal], 0.25, 0.14, 0.1, S) == (nodal, False, False)
+    # test E reads the planar multiplet: it rejects a planar member, not a nodal one (its nodes are not in that theory)
+    weak = sr.TheoryCheck(composite_rms_rad=math.radians(88), t0_ratio=45 / 0.94)
+    assert sr.decide([nodal], 0.25, 0.14, 0.1, S, theory=weak)[0] is nodal
     assert sr.decide([_candidate('9M-16+2+5', 0.9, 0.95)], 0.3, 0.16, 0.1, S, beta_librates=True) == (None, False, True)
     good = _candidate('9M-16+2+5', 0.9, 0.95)
     # 49030: the strongest predicted T0 is 45 kyr against an observed 0.94 kyr (SISTERS §2)
@@ -402,13 +408,13 @@ def _sin_half_inc_invariable(inc, Omega) -> float:
 
 @pytest.mark.benchmark
 def test_nodal_twin_is_vetoed_by_test_b_and_e_prime_rejects_it():
-    # SISTERS §1.4: the node member 6M-11+2+3[N-1,NM+1] drifts at nearly the rate of 6M-11+1+4 (g - g_P ~ s_P - s).
+    # SISTERS §1.4: the node member 6M-11+2+3+1-1 drifts at nearly the rate of 6M-11+1+4 (g - g_P ~ s_P - s).
     # 65366 has i = 4.6 deg, below MMR_SUBRESONANCE_NODAL_INC_MIN_DEG: the nodal members are forced in here. Before W28
     # A6b the twin tied with 6M-11+1+4 on W and lost by degree (test C, cap subresonance_tie); since A6b test B is a veto
     # before the choice (card g06-8c A) and the twin's centre, 231 deg, is 51 deg from pi (> 30): it never reaches C.
     series, _, result = _scan('mmr2__65366__6M-11+0+5', mmr_subresonance_nodal_inc_min_deg=0.0, mmr_subresonance_strength_rel_min=0.0)
     assert result.nodal_scanned and result.accepted.spec.key == '6M-11+1+4' and not result.tie_by_order
-    twin = next(c for c in result.candidates if c.spec.key == '6M-11+2+3[N-1,NM+1]')
+    twin = next(c for c in result.candidates if c.spec.key == '6M-11+2+3+1-1')
     assert twin.nodal and twin.reason == sr.REASON_B and math.degrees(twin.centre_distance_rad) > S.mmr_subresonance_centre_tol_deg
     assert np.isfinite(result.plane_offset_rad) and result.plane_offset_rad < math.radians(5)
     # its d'Alembert factor e_M^2 e^3 sin(i/2) sin(i_M/2) against the strongest term e^5 (e = 0.126 > e_M = 0.097)
@@ -418,11 +424,11 @@ def test_nodal_twin_is_vetoed_by_test_b_and_e_prime_rejects_it():
     expected = e_m**2 * e**3 * s * s_m / max(e, e_m) ** 5
     assert twin.strength_rel == pytest.approx(expected, rel=0.05) and expected < 1e-3
     # test E' (default 1e-3) rejects it before step 1 (a weak nodal member is only counted). The other twin
-    # 6M-11+0+5[N+1,NM-1] (e^5 sin(i/2) sin(i_M/2), factor 1.03e-3) just passes E' and is vetoed by B (centre 125 deg)
+    # 6M-11+0+5-1+1 (e^5 sin(i/2) sin(i_M/2), factor 1.03e-3) just passes E' and is vetoed by B (centre 125 deg)
     _, _, default = _scan('mmr2__65366__6M-11+0+5', mmr_subresonance_nodal_inc_min_deg=0.0)
-    assert all(c.spec.key != '6M-11+2+3[N-1,NM+1]' for c in default.candidates) and default.n_weak > 0
+    assert all(c.spec.key != '6M-11+2+3+1-1' for c in default.candidates) and default.n_weak > 0
     assert any("E' " in entry.name and not entry for entry in default.entries)
-    other = next(c for c in default.candidates if c.spec.key == '6M-11+0+5[N+1,NM-1]')
+    other = next(c for c in default.candidates if c.spec.key == '6M-11+0+5-1+1')
     assert other.strength_rel == pytest.approx(e**5 * s * s_m / max(e, e_m) ** 5, rel=0.05) and other.reason == sr.REASON_B
     assert default.accepted.spec.key == '6M-11+1+4' and not default.tie_by_order
 

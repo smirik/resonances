@@ -67,7 +67,9 @@ sim.add_body(elements, resonances.TwoBody('3J-1'), name='synthetic')
 A body is given by its number or designation (the elements are then taken from `source` at `date`) or by a dict of
 osculating heliocentric elements in the J2000 ecliptic: `a` in au, `e`, and `inc`, `Omega`, `omega`, `M` in
 radians. An `epoch` key (MJD) is checked against `date`: elements at another epoch are refused, since the planets are
-placed at `date`. With `source='mpc'` an MPC row at another epoch is integrated to `date` first
+placed at `date`. The saved series are read in `ELEMENTS_FRAME` (default `jacobi`: barycentric for a TNO,
+heliocentric for the main belt; [The frame of the elements](physics/signal.md#the-frame-of-the-elements)), the input
+stays heliocentric. With `source='mpc'` an MPC row at another epoch is integrated to `date` first
 ([Configuration](config.md)).
 
 ## Resonances
@@ -87,7 +89,7 @@ print(round(mmr3.resonant_axis, 4))  # nominal catalogue axis a_res [au]; the an
 
 | class | notation | angle |
 |---|---|---|
-| `TwoBody` | `3J-1` (short) or `3J-1+0-2` (full) | $3\lambda_J - \lambda - 2\varpi$ ([Resonance matrices](matrix.md)) |
+| `TwoBody` | `3J-1` (short) or `3J-1+0-2` (full); nodal `3J-1+0+0+0-2` or `3J-1n0-2` | $3\lambda_J - \lambda - 2\varpi$; $3\lambda_J - \lambda - 2\Omega$ ([Resonance matrices](matrix.md)) |
 | `ThreeBody` | `4J-2S-1` or `4J-2S-1+0+0-1` | $4\lambda_J - 2\lambda_S - \lambda - \varpi$ |
 | `RetrogradeTwoBody` | `1J-3r0` (p, planet, q, k) | p/−q resonance of an orbit with $i > 90°$ ([Resonance matrices](matrix.md#retrograde-resonances)) |
 | `SecularResonance` | `g-g6`, `g-g6+s-s6`, `2(g-g6)+(s-s6)` | combinations of the body's and the planets' secular frequencies ([Secular resonances](secular.md)) |
@@ -96,6 +98,15 @@ print(round(mmr3.resonant_axis, 4))  # nominal catalogue axis a_res [au]; the an
 The full key (`4J-2S-1+0+0-1`) is the one in the output files and in `body.statuses`. The short form fills the
 perihelion coefficients so that the coefficients sum to zero (d'Alembert's rule), putting the remainder on the body's
 $\varpi$.
+
+Node terms. After the λ part come the ϖ coefficients and then the Ω coefficients, planets first, the body last:
+`3J-1+0+0-1-1` is $3\lambda_J - \lambda - \Omega_J - \Omega$, `6J-2S-2+0+0+0+0-1-1` is
+$6\lambda_J - 2\lambda_S - 2\lambda - \Omega_S - \Omega$. With markers, `p` precedes the ϖ coefficients and `n` the
+Ω coefficients, and a part not written is zero: `3J-1n-1-1`, `5J-1p0-2n0-2` ($5\lambda_J - \lambda - 2\varpi -
+2\Omega$). Every coefficient counts in d'Alembert's sum, and the Ω coefficients sum to an even number. The key of a
+nodal resonance is the positional form; a planar key is unchanged. A nodal angle is measured from the invariable
+plane: every longitude, perihelion and node of the body and its planets is rotated there ($\lambda' = \varpi' + M$),
+whatever the element frame of the run.
 
 ## `check` and `find`
 

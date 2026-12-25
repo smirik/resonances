@@ -92,7 +92,7 @@ def _cycles(state: str) -> str:
 # how N was counted (the basis in the column confidence_basis, `policy.Evidence.basis`), its grey gloss: N is
 # (turning points − 1)/2 plus the covered edges in periods (`policy.episode_cycles`), core the same without the edges
 N_BASIS_WORDS = {
-    'episode': 'from the deciding episode’s turning points, covered edges added',
+    'episode': 'from the turning points of the episode with most cycles, covered edges added',  # round 9: the best
     'cover': 'from the deciding episode’s turning points, covered edges added',
     'union': 'summed over the counted episodes',
     'leg': 'of the 1:1 legs',
@@ -126,11 +126,14 @@ def _n_words(state: str, detail: str, ceiling: str, row: Mapping[str, Any]) -> s
     return f'{counted} [[{gloss}]]' if gloss else counted
 
 
-def _core_words(state: str, detail: str, ceiling: str) -> str:
+def _core_words(state: str, detail: str, ceiling: str, row: Mapping[str, Any]) -> str:
+    """The core in words: the own cycles of the episode N counts (separate episodes, basis 'episode': the one with
+    most cycles, `policy.best_episode`; else the deciding one)."""
+    whose = 'that episode’s' if _n_basis(row) == N_BASIS_WORDS['episode'] else 'the deciding episode’s'
     if _number(state) == 'none':  # no deciding episode: the level reads the core as 0 cycles
         head, note = 'no cycles between turning points', 'no deciding episode'
     else:
-        head, note = f'{_number(state)} {_cycles(state)} between the deciding episode’s turning points', 'edges not added'
+        head, note = f'{_number(state)} {_cycles(state)} between {whose} turning points', 'edges not added'
     gloss = '; '.join(part for part in (note, _bar(detail, ceiling) if detail else '') if part)
     return f'{head} [[{gloss}]]'
 
@@ -179,7 +182,7 @@ def pill_text(name: str, state: str, detail: str, row: Mapping[str, Any], ceilin
     if name == 'N':
         return _n_words(state, detail, ceiling, row)
     if name == 'core':
-        return _core_words(state, detail, ceiling)
+        return _core_words(state, detail, ceiling, row)
     if name == 'circulation':
         return _circulation_words(state, row)
     if name == 'V' and state == 'ambiguous':

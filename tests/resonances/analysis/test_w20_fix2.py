@@ -205,27 +205,25 @@ def test_onset_is_a_test_of_a_capture(origin, detail, claimed):
 
 
 @pytest.mark.benchmark
-def test_385266_forced_wave_is_no_episode_and_the_owner_names_it():
-    """385266 16N-27 (author 2026-10-19: non_resonant/episodic/medium, "55-100 kyr cycles = forced wave"). Before W20
-    CS7 the episodes at 56-68 and 68-99 kyr decided (episodic/low: L3 0.823, L5 4.48 of the decisive one). Since CS7
-    they are forced waves (F6): their periods sit on the lattice lines 3N-5 (4444 yr) and 6N-10 (1695 yr) and their
-    identity fails (slope 0.72 c, corr 0.82); without them sigma circulates and the owner 3N-5+0+2 still names the
-    wave: non_resonant/circulation/medium. W20 round C: the word is the geometry's with the forced waves (their loops
-    are librations of sigma), episodic as the author's; status, reason and confidence stay those without them."""
+def test_385266_circulates_and_the_owner_names_it():
+    """385266 16N-27 (author 2026-10-19 on the heliocentric record: non_resonant/episodic/medium, "55-100 kyr cycles =
+    forced wave"). There, since W20 CS7, the 56.6-98.7 kyr run was a forced wave (F6) on the lattice line 6N-10 and the
+    word episodic. On the Jacobi record of the same trajectory (2026-11-28) that run is gone: sigma circulates, no forced
+    wave is left, and the owner 3N-5+0+2 still names the motion: non_resonant/circulation/high, which the author accepted
+    (2026-11-28: 385266 accepted; E30 retired)."""
     example = 'mmr2__385266__16N-27+0+11'
     if not io.example_path(example).exists():
         pytest.skip('benchmark data not available')
     analysis = analyse_mmr(io.load_series(example), S)
     v = analysis.verdict
-    assert (str(v.status), str(v.angle_status), str(v.origin_detail), v.owner) == (
+    assert (str(v.status), str(v.angle_status), str(v.confidence), str(v.reason)) == (
         'non_resonant',
-        'episodic',
-        'owner_forced_wave',
-        '3N-5+0+2',
+        'circulation',
+        'high',
+        'circulation',
     )
-    # W28 B1 stall_join (g11-3, E30): the two waves are one run 56.6-98.7 kyr, P 2222 yr on 6N-10 (twice 3N-5)
-    assert sorted(w.force_line for w in analysis.geometry.forced_waves) == ['6N-10']
-    assert 'onset_failed' not in v.caps and str(v.confidence) == 'medium' and str(v.reason) == 'circulation'
+    assert (str(v.origin_detail), v.owner) == ('owner_forced_wave', '3N-5+0+2')
+    assert not analysis.geometry.forced_waves and 'onset_failed' not in v.caps
 
 
 @pytest.mark.benchmark

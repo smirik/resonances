@@ -189,7 +189,7 @@ def test_an_uncertain_row_gets_the_final_regime_and_the_flag_but_no_cap():
     [
         (slowdown(duration=40.0), {}, AngleStatus.CIRCULATION),  # a circulation to the end: 40 yr < its 50-yr revolution
         (slowdown(duration=150.0, last_rev=100.0), {}, AngleStatus.CIRCULATION),  # 1.5 x: a drifting rate, no slowdown
-        (slowdown(duration=45.0, last_rev=20.0), {}, AngleStatus.CIRCULATION),  # 2.25 x slower, but 2 x 45 yr < one floor
+        (slowdown(duration=40.0, last_rev=15.0), {}, AngleStatus.CIRCULATION),  # 2.67 x slower, but 2 x 40 yr < 0.9 floor (thin band)
         (slowdown(), {}, AngleStatus.LIBRATION),  # the word already says how the record ends
         (slowdown(), {}, AngleStatus.DRIFT),
         (slowdown(), {'runs': [make_episode(tp_times_yr=np.linspace(400.0, 700.0, 5), period_med_yr=150.0)]}, AngleStatus.CIRCULATION),

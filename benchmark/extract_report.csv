@@ -482,6 +482,23 @@ c0805,165548,s-g5+g6-s6,secular,extracted,,secular__165548__s-g5+g6-s6,experimen
 c0806,348018,g-g5+s-s7,secular,extracted,,secular__348018__g-g5+s-s7,experiments/2026-11-pairs-secular-zlk/output/secular-w1/data/data-348018.csv
 c0807,455327,s-s3,secular,extracted,,secular__455327__s-s3,experiments/2026-11-pairs-secular-zlk/output/secular-w1-ias15-p12/data/data-455327.csv
 c0808,455327,g-s-g5+s6,secular,extracted,,secular__455327__g-s-g5+s6,experiments/2026-11-pairs-secular-zlk/output/secular-w1-ias15-p12/data/data-455327.csv
+c0815,156048,22J-7+0-15,mmr2,extracted,,mmr2__156048__22J-7+0-15,experiments/2026-11-fair-borderline/pilot/output/1M-2/data/data-156048.csv
+c0816,755140,2E-3+0+1,mmr2,extracted,,mmr2__755140__2E-3+0+1,experiments/2026-11-fair-borderline/pilot/output/nea/data/data-755140.csv
+c0817,755140,7E-11+0+4,mmr2,extracted,,mmr2__755140__7E-11+0+4,experiments/2026-11-fair-borderline/pilot/output/nea/data/data-755140.csv
+c0818,709123,2J-1+0-1,mmr2,extracted,,mmr2__709123__2J-1+0-1,experiments/2026-11-fair-borderline/pilot/output/2J-1/data/data-709123.csv
+c0819,709123,2J-1+0-1,mmr2,extracted,,mmr2__709123__2J-1+0-1__stage1-20kyr,experiments/2026-11-fair-borderline/stage1/bench709123/20kyr/data/data-709123.csv
+c0820,13060,5S-2+0-3,mmr2,extracted,,mmr2__13060__5S-2+0-3,experiments/2026-11-fair-borderline/stage1/bench13060/13060-20kyr/data/data-13060.csv
+c0821,523683,2U-9+0+7,mmr2,extracted,,mmr2__523683__2U-9+0+7__stage1-50kyr,experiments/2026-11-fair-borderline/stage1/bench523683/50kyr/data/data-523683.csv
+c0822,523616,5M-4+0-1,mmr2,extracted,,mmr2__523616__5M-4+0-1,experiments/2026-11-fair-borderline/stage1/bench523616/523616-20kyr/data/data-523616.csv
+c0823,244504,8J-3+0-5,mmr2,extracted,,mmr2__244504__8J-3+0-5,experiments/2026-11-fair-borderline/stage2/bench/244504_8J-3/data/data-244504.csv
+c0824,642537,8J-3+0-5,mmr2,extracted,,mmr2__642537__8J-3+0-5,experiments/2026-11-fair-borderline/stage2/bench/642537_8J-3/data/data-642537.csv
+c0825,476403,11J-5+0-6,mmr2,extracted,,mmr2__476403__11J-5+0-6,experiments/2026-11-fair-borderline/stage2/bench/476403_11J-5/data/data-476403.csv
+c0826,598244,11J-5+0-6,mmr2,extracted,,mmr2__598244__11J-5+0-6,experiments/2026-11-fair-borderline/stage2/bench/598244_11J-5/data/data-598244.csv
+c0827,511724,8J-3+0-5,mmr2,extracted,,mmr2__511724__8J-3+0-5,experiments/2026-11-fair-borderline/stage2/bench/511724_8J-3/data/data-511724.csv
+c0828,527970,9J-4+0-5,mmr2,extracted,,mmr2__527970__9J-4+0-5,experiments/2026-11-fair-borderline/stage2/bench/527970_9J-4/data/data-527970.csv
+c0829,500732,11J-5+0-6,mmr2,extracted,,mmr2__500732__11J-5+0-6,experiments/2026-11-fair-borderline/stage2/bench/500732_11J-5/data/data-500732.csv
+c0830,279600,7J-3+0-4,mmr2,extracted,,mmr2__279600__7J-3+0-4,experiments/2026-11-fair-borderline/stage2/bench/279600_7J-3/data/data-279600.csv
+c0852,56232,2(g-g6)+(s-s6),secular,extracted,,secular__56232__2_g-g6_+_s-s6_,experiments/2026-11-pairs-secular-zlk/output/secular-p53-40myr/data/data-56232.csv
 c0669,9068,all secular angles,secular,failed,"resonance ""all secular angles"" names no single angle",,experiments/2026-09-binary-asteroids/output/secular-10myr-ias15-pair12-v4/data-9068.csv
 c0001,620082,4J-1+0-3,mmr2,skipped,needs_integration=yes (batches A-E),,
 c0002,12123,46J-15+0-31,mmr2,skipped,needs_integration=yes (batches A-E),,

@@ -79,9 +79,9 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 
 from resonances.resonance.analysis import filtering
-from resonances.resonance.analysis.geometry import Episode, Geometry, run_of
+from resonances.resonance.analysis.geometry import FRAME_PSI, Episode, Geometry, MovingWell, find_turning_points, run_of
 from resonances.resonance.analysis.mmr import averaged_potential as averaging
-from resonances.resonance.analysis.mmr.coorbital import GM_SUN, PLANET_MEAN_ORBITS_J2000, Orbit
+from resonances.resonance.analysis.mmr.coorbital import GM_SUN, PLANET_MEAN_ORBITS_J2000, Orbit  # noqa: F401 (GM_SUN: re-exported)
 from resonances.resonance.analysis.mmr.models import Context, EpisodePhysics, MMRSeries, ResonanceKind, ResonanceSpec, Strength
 from resonances.resonance.analysis.mmr.preprocess import law_planet
 from resonances.resonance.analysis.settings import AnalysisSettings
@@ -101,6 +101,7 @@ REASON_NO_EPISODE = 'no_required_strength'
 REASON_NO_PLANET = 'no_planet_orbit'
 REASON_CLOSE_APPROACH = 'close_approach_at_centre'
 REASON_CENTRE_OUTSIDE_WELL = 'centre_outside_well'  # measured, but no observed swing is a libration in the well (F fails)
+REASON_NEEDS_EXTENDED_PRECISION = 'needs_extended_precision'  # `deepest_well_period` (column str_deep_reason) only
 
 
 # how the small-divisor envelope was bounded (column str_divisor_kind; '' = not evaluated)
@@ -271,8 +272,46 @@ def snapshot_times(t_start_yr: float, t_end_yr: float, count: int) -> np.ndarray
     return t_start_yr + (np.arange(count) + 0.5) / count * (t_end_yr - t_start_yr)
 
 
-def observed_centre(episode: Episode, t_yr: float) -> float:
-    """The midpoint (sigma(TP_i) + sigma(TP_i+1)) / 2 of the half-cycle nearest to `t_yr` [rad, 0..2pi)."""
+@dataclass(frozen=True)
+class WellFrame:
+    """The frame of the moving well an episode was accepted in (`Episode.frame` psi; round 9 step 4a, the author's 4a):
+    its well's track c(t) and the turning points of psi = sigma_f - c(t) itself over the episode (`well_frame`). F's
+    snapshot test reads the swing in this frame: a well that moves 174-233 deg per return (46598 10J-3) holds the
+    libration of psi, while sigma's half-cycle need not contain the frozen minimum."""
+
+    well: MovingWell
+    times_yr: np.ndarray
+    psi_rad: np.ndarray
+
+
+def well_frame(episode: Optional[Episode], t_yr: Optional[np.ndarray], angle_f: Optional[np.ndarray]) -> Optional[WellFrame]:
+    """The `WellFrame` of an episode accepted in psi with its well's track, from sigma_f (`angle_f` on `t_yr`, the
+    series its geometry read): psi's own turning points at the episode's prominence over its span widened by its
+    longest TP step on each side (psi turns where sigma_dot = c_dot, next to sigma's turning points, not at them);
+    None for an episode accepted in sigma, without a track or sigma_f, or with fewer than two turning points of psi."""
+    if episode is None or t_yr is None or angle_f is None or episode.frame != FRAME_PSI:
+        return None
+    well = episode.well
+    if well is None or not well.available or episode.n_tp < 2:
+        return None
+    t, sigma = np.asarray(t_yr, dtype=float), np.asarray(angle_f, dtype=float)
+    pad = float(episode.tp_step_max_yr) if np.isfinite(episode.tp_step_max_yr) else 0.0
+    window = (max(float(t[0]), episode.t_start_yr - pad), min(float(t[-1]), episode.t_end_yr + pad))
+    prominence = episode.selection_thresholds()[0]
+    if not (np.isfinite(prominence) and prominence > 0 and window[1] > window[0]):
+        return None
+    tp = find_turning_points(t, sigma - well.at(t), prominence, window)
+    if len(tp) < 2:
+        return None
+    return WellFrame(well, np.asarray(tp.times_yr, dtype=float), np.asarray(tp.values_rad, dtype=float))
+
+
+def observed_centre(episode: Episode, t_yr: float, frame: Optional[WellFrame] = None) -> float:
+    """The midpoint (sigma(TP_i) + sigma(TP_i+1)) / 2 of the half-cycle nearest to `t_yr` [rad, 0..2pi); in the frame
+    of the moving well (`frame`) its centre c(t) (the descent to the occupied minimum starts there, on the branch of the
+    track, not from sigma's midpoint, which can lie in another basin)."""
+    if frame is not None:
+        return float(np.mod(frame.well.at(t_yr), TWO_PI))
     times, values = np.asarray(episode.tp_times_yr, float), np.asarray(episode.tp_values_rad, float)
     if len(times) < 2:
         return float(np.mod(episode.centre_mod_2pi_rad, TWO_PI))
@@ -281,10 +320,15 @@ def observed_centre(episode: Episode, t_yr: float) -> float:
     return float(np.mod((values[i] + values[i + 1]) / 2, TWO_PI))
 
 
-def observed_swing(episode: Episode, t_yr: float) -> Tuple[float, float]:
+def observed_swing(episode: Episode, t_yr: float, frame: Optional[WellFrame] = None) -> Tuple[float, float]:
     """(lo, hi): the unwrapped sigma of the two turning points of the half-cycle nearest to `t_yr` (the one
-    `observed_centre` takes), sorted [rad]; (nan, nan) with fewer than two turning points."""
-    times, values = np.asarray(episode.tp_times_yr, float), np.asarray(episode.tp_values_rad, float)
+    `observed_centre` takes), sorted [rad]; (nan, nan) with fewer than two turning points. In the frame of the moving
+    well (`frame`): the half-cycle of psi itself nearest to `t_yr`, shifted by c(t): the swing about the well as it
+    stands at the snapshot, so the frozen minimum lies in it when psi swings through the bottom."""
+    if frame is not None:
+        times, values = frame.times_yr, frame.psi_rad + float(frame.well.at(t_yr))
+    else:
+        times, values = np.asarray(episode.tp_times_yr, float), np.asarray(episode.tp_values_rad, float)
     if len(times) < 2:
         return NAN, NAN
     middles = (times[1:] + times[:-1]) / 2
@@ -344,7 +388,7 @@ def mean_planet(context: Context, name: str, turn_rad: float) -> Optional[Tuple[
     a = context.planet_axis_mean_au.get(name, NAN)
     if not (np.isfinite(a) and a > 0):
         n = context.planet_mean_motion_rad_yr.get(name, NAN)
-        a = (GM_SUN / n**2) ** (1.0 / 3.0) if np.isfinite(n) and n > 0 else NAN
+        a = (_gm() / n**2) ** (1.0 / 3.0) if np.isfinite(n) and n > 0 else NAN
     if not np.isfinite(a) or name not in PLANET_MEAN_ORBITS_J2000:
         return None
     e, inc_deg, node_deg, varpi_deg = PLANET_MEAN_ORBITS_J2000[name]
@@ -417,11 +461,17 @@ def _evaluations(series: MMRSeries, context: Context, episode: Episode, element_
 
 
 def direct_theory(
-    series: MMRSeries, context: Context, episode: Episode, element_window_yr: float, settings: AnalysisSettings
+    series: MMRSeries,
+    context: Context,
+    episode: Episode,
+    element_window_yr: float,
+    settings: AnalysisSettings,
+    frame: Optional[WellFrame] = None,
 ) -> DirectTheory:
     """mu_eff_theory = mu_P a <D>''(sigma_c) at the snapshots of `episode` (module docstring); reason when missing.
     Where double precision cannot resolve the well (`needs_harmonic`), every evaluation is the resonant harmonic in
-    extended precision instead (`harmonic_theory`)."""
+    extended precision instead (`harmonic_theory`). An episode accepted in psi is read in its well's frame (`frame`,
+    `well_frame`): the descent starts at c(t) and the swing is psi's own (`observed_centre`, `observed_swing`)."""
     spec = series.resonance
     _, mu, saved, evaluations = _evaluations(series, context, episode, element_window_yr, settings)
     if evaluations is None:
@@ -433,11 +483,11 @@ def direct_theory(
     e_all: List[float] = []
     centres, offsets, distances, nodes = [], [], [], []
     for time, body, phase, ellipse in evaluations:
-        sigma_observed = observed_centre(episode, time)
-        lo, hi = observed_swing(episode, time)
+        sigma_observed = observed_centre(episode, time, frame)
+        lo, hi = observed_swing(episode, time, frame)
         result = averaging.centre_curvature(body, ellipse, spec.body_coefficient, spec.planet_coefficients[0], phase, sigma_observed, rule)
         if needs_harmonic(result, settings):
-            return harmonic_theory(series, context, episode, evaluations, mu, saved, settings)
+            return harmonic_theory(series, context, episode, evaluations, mu, saved, settings, frame)
         nodes.append(result.nodes_per_turn)
         distance = result.min_distance_au / hill_radius(ellipse.a, mu)
         distances.append(distance)
@@ -454,7 +504,9 @@ def direct_theory(
         if no_swing or averaging.swing_in_well(result.centre_rad, result.global_max_rad, lo, hi):
             values.append(value)
         centres.append(result.centre_rad)
-        offsets.append(result.offset_rad)
+        # the distance from the measured centre: in the well's frame the middle of psi's swing about c(t), not the seed
+        middle = (lo + hi) / 2 if frame is not None and not no_swing else NAN
+        offsets.append(float(averaging.circular_distance(result.centre_rad, middle)) if np.isfinite(middle) else result.offset_rad)
     return DirectTheory(
         tuple(values),
         float(np.degrees(centres[0])),
@@ -472,7 +524,14 @@ def direct_theory(
 
 
 def harmonic_theory(
-    series: MMRSeries, context: Context, episode: Episode, evaluations, mu: float, saved: bool, settings: AnalysisSettings
+    series: MMRSeries,
+    context: Context,
+    episode: Episode,
+    evaluations,
+    mu: float,
+    saved: bool,
+    settings: AnalysisSettings,
+    frame: Optional[WellFrame] = None,
 ) -> DirectTheory:
     """mu_eff_theory = mu_P a 2 |C| of the resonant harmonic in extended precision at every evaluation
     (`averaging.harmonic_amplitude_mp`; method direct_harmonic). There is no well to test the observed swing against
@@ -502,7 +561,9 @@ def harmonic_theory(
         a_all.append(body.a)
         e_all.append(body.orbit.e)
         centres.append(harmonic.centre_rad)
-        offsets.append(float(averaging.circular_distance(harmonic.centre_rad, observed_centre(episode, time))))
+        lo, hi = observed_swing(episode, time, frame) if frame is not None else (NAN, NAN)
+        measured = (lo + hi) / 2 if np.isfinite(lo) and np.isfinite(hi) else observed_centre(episode, time)
+        offsets.append(float(averaging.circular_distance(harmonic.centre_rad, measured)))
     return DirectTheory(
         tuple(values),
         float(np.degrees(centres[0])),
@@ -582,6 +643,70 @@ def theory_period(series: MMRSeries, context: Context, swings, element_window_yr
     return TheoryPeriod(float(period), theory.n_consistent, len(theory.values_all), theory.method, theory.reason)
 
 
+@dataclass(frozen=True)
+class DeepestWell:
+    """`deepest_well_period`: the small-amplitude period T0_th [yr] of the deepest well of <D> over the snapshots
+    (min, max), the well's centre at the first snapshot [deg], the number of evaluations, the method and why it is
+    missing ('' when measured)."""
+
+    period_min_yr: float
+    period_max_yr: float
+    centre_deg: float
+    n_evaluations: int
+    method: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class _Span:
+    """The window `_evaluations` reads (its snapshots), without an episode."""
+
+    t_start_yr: float
+    t_end_yr: float
+
+
+def deepest_well_period(
+    series: MMRSeries, context: Context, t_start_yr: float, t_end_yr: float, element_window_yr: float, settings: AnalysisSettings
+) -> DeepestWell:
+    """T0_th = 2 pi / (|k| n sqrt(3 mu_th)), mu_th = mu_P a <D>'' at the GLOBAL minimum of <D>(sigma) (the deepest
+    well), at the `mmr_strength_snapshots` snapshots of [t_start, t_end] with the elements averaged over
+    `element_window_yr` (`_evaluations`, as the strength check): the period a small libration would have if the body
+    were captured in that well there. No observed swing is read (unlike `direct_theory`), so it exists for a
+    circulating angle too. For the verdict figure only (the expected libration period of every row, the author
+    2026-11-27); no decision reads it. Two-body, not 1:1 (`direct_applicable`). Its cost is bounded (it runs on every
+    two-body row, circulating ones too): double precision, one attempt at mmr_strength_nodes_per_turn (no doubling of
+    L: a curvature not converged there is reason quadrature_not_converged), and a measured curvature below
+    mmr_strength_double_floor x |D0| is REASON_NEEDS_EXTENDED_PRECISION, not the ~1 s per snapshot of
+    `averaging.harmonic_amplitude_mp`; the planet within mmr_strength_min_distance_hill Hill radii at the centre is
+    REASON_CLOSE_APPROACH, as in `direct_theory`. nan with a reason otherwise."""
+    spec = series.resonance
+    if not direct_applicable(spec):
+        return DeepestWell(NAN, NAN, NAN, 0, METHOD_SCALE, 'not_two_body')
+    _, mu, _, evaluations = _evaluations(series, context, _Span(float(t_start_yr), float(t_end_yr)), element_window_yr, settings)
+    if evaluations is None:
+        return DeepestWell(NAN, NAN, NAN, 0, METHOD_DIRECT, REASON_NO_PLANET)
+    k, k_p = spec.body_coefficient, spec.planet_coefficients[0]
+    base = quadrature(settings)
+    rule = replace(base, max_nodes_per_turn=base.nodes_per_turn)  # one attempt: the cost is bounded
+    coarse = np.arange(rule.sigma_grid) * TWO_PI / rule.sigma_grid
+    values, centres = [], []
+    for _, body, phase, ellipse in evaluations:
+        line = averaging.LineAverage(body, ellipse, k, k_p, phase, rule.nodes_per_turn)
+        profile, _, _ = line.evaluate(np.round(coarse * rule.nodes_per_turn / TWO_PI).astype(np.int64))
+        profile = np.where(np.isfinite(profile), profile, np.inf)  # a node on the planet is a peak, never a well
+        result = averaging.centre_curvature(body, ellipse, k, k_p, phase, float(coarse[int(np.argmin(profile))]), rule)
+        if not result.measured:
+            return DeepestWell(NAN, NAN, NAN, len(evaluations), METHOD_DIRECT, result.reason)
+        if result.min_distance_au / hill_radius(ellipse.a, mu) < settings.mmr_strength_min_distance_hill:
+            return DeepestWell(NAN, NAN, NAN, len(evaluations), METHOD_DIRECT, REASON_CLOSE_APPROACH)
+        if needs_harmonic(result, settings):  # measured, but below the rounding of <D>
+            return DeepestWell(NAN, NAN, NAN, len(evaluations), METHOD_DIRECT, REASON_NEEDS_EXTENDED_PRECISION)
+        values.append(float(mu * body.a * result.curvature))
+        centres.append(float(result.centre_rad))
+    periods = [_period(omega0_theory(k, context.mean_motion_rad_yr, value)) for value in values]
+    return DeepestWell(float(np.min(periods)), float(np.max(periods)), float(np.degrees(centres[0])), len(values), METHOD_DIRECT, '')
+
+
 def _missing(reason, centres, offsets, distances, nodes, saved, method: str = METHOD_DIRECT) -> DirectTheory:
     return DirectTheory(
         (),
@@ -605,13 +730,15 @@ def analyse_strength(
     series: Optional[MMRSeries] = None,
     geometry: Optional[Geometry] = None,
     element_window_yr: float = NAN,
+    angle_f: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> Strength:
     """Theory, required strength from the decisive episode's T0, ratio, the support check and the implausible flag.
 
     The decisive episode is the first of `episodes` with a measured mu_eff (the orchestration passes the decisive one
     first). A two-body angle that is not 1:1 (`direct_applicable`) with `series` and `geometry` is judged by the direct
     averaging at snapshots of that episode (elements averaged over `element_window_yr`, the cutoff P_c); anything else
-    by the e^q scale (module docstring). mu_scale is a column on both paths.
+    by the e^q scale (module docstring). mu_scale is a column on both paths. `angle_f`: (t, sigma_f) of the series the
+    geometry read, for an episode accepted in psi (`well_frame`).
     """
     legal = eq_legal(context.e_med, context.crosses, settings)
     scale = mu_scale(context.mu_scale_no_eq, context.e_med, context.order)
@@ -620,7 +747,7 @@ def analyse_strength(
     required = decisive.mu_eff if decisive is not None else NAN
     spec = series.resonance if series is not None else None
     if series is not None and geometry is not None and direct_applicable(spec):
-        return _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings)
+        return _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings, angle_f)
     omega0 = omega0_theory(k, context.mean_motion_rad_yr, scale)
     observed = _display_numbers(DirectTheory((), NAN, NAN, NAN, 0, '', ''), _decisive_run(geometry, decisive), required, k, context)
     reference = scale if legal else context.mu_scale_no_eq
@@ -674,12 +801,13 @@ def _period(omega0: float) -> float:
     return TWO_PI / omega0 if np.isfinite(omega0) and omega0 > 0 else NAN
 
 
-def _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings) -> Strength:
+def _direct_strength(context, decisive, required, scale, legal, k, series, geometry, element_window_yr, settings, angle_f=None) -> Strength:
     episode = _decisive_run(geometry, decisive)
     if episode is None or not np.isfinite(required):
         theory = DirectTheory((), NAN, NAN, NAN, 0, '', REASON_NO_EPISODE)
     else:
-        theory = direct_theory(series, context, episode, element_window_yr, settings)
+        frame = well_frame(episode, *angle_f) if angle_f is not None else None
+        theory = direct_theory(series, context, episode, element_window_yr, settings, frame)
     # outside the well: the theory is a value but no observed swing librates in its well, so F fails; its numbers
     # over every evaluation are kept for the columns only
     outside = theory.reason == REASON_CENTRE_OUTSIDE_WELL
@@ -714,7 +842,23 @@ def _direct_strength(context, decisive, required, scale, legal, k, series, geome
         planet_elements=theory.planet_elements,
         not_measured_reason=theory.reason,
         **_display_numbers(theory, episode, required, k, context),
+        **_deepest_fields(series, context, geometry, element_window_yr, settings),
     )
+
+
+def _deepest_fields(series, context, geometry, element_window_yr, settings) -> dict:
+    """The `Strength.deep_*` fields: `deepest_well_period` over the geometry's analysis window (the record when the
+    window is not finite). Display only."""
+    start, end = getattr(geometry, 'window', None) or (NAN, NAN)  # display only: a stub geometry has no window
+    if not (np.isfinite(start) and np.isfinite(end) and end > start):
+        start, end = float(series.t_yr[0]), float(series.t_yr[-1])
+    deep = deepest_well_period(series, context, start, end, element_window_yr, settings)
+    return {
+        'deep_period_min_yr': deep.period_min_yr,
+        'deep_period_max_yr': deep.period_max_yr,
+        'deep_centre_deg': deep.centre_deg,
+        'deep_reason': deep.reason,
+    }
 
 
 def at_large_period(strength: Optional[Strength], law, settings: AnalysisSettings) -> Optional[Strength]:
@@ -760,7 +904,7 @@ def _display_numbers(theory: DirectTheory, episode: Optional[Episode], required:
     if not len(mu) or len(theory.a_all) != len(mu):
         return out
     a = np.asarray(theory.a_all, float)
-    n = np.sqrt(GM_SUN / a**3)
+    n = np.sqrt(_gm() / a**3)
     omega0 = abs(k) * n * np.sqrt(3 * mu)
     periods = TWO_PI / omega0
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -835,4 +979,15 @@ def strength_columns(strength: Strength) -> dict:
         'str_e_snap_max': strength.e_snap_max,
         'str_sep_halfwidth_min_au': strength.sep_halfwidth_min_au,
         'str_sep_halfwidth_max_au': strength.sep_halfwidth_max_au,
+        'str_P_deep_theory_min_kyr': strength.deep_period_min_yr / 1e3,
+        'str_P_deep_theory_max_kyr': strength.deep_period_max_yr / 1e3,
+        'str_deep_centre_deg': strength.deep_centre_deg,
+        'str_deep_reason': strength.deep_reason,
     }
+
+
+def _gm() -> float:
+    """mu of the record's frame (`context.gm_primary`; imported here: context imports this module's neighbours)."""
+    from resonances.resonance.analysis.mmr.context import gm_primary
+
+    return gm_primary()

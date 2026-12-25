@@ -10,10 +10,15 @@ The minimal policy's level is a pure function of five pieces of evidence (`polic
 `confidence_basis`; `policy.level_inputs`, column `pol_level_inputs`, lists each input the level read with the highest
 level it allows, and the level is the lowest of them):
 
-- **N**, complete libration cycles: $(n_{TP} - 1)/2$ of the decisive episode, plus the gap of each covered edge in
-  periods (a 2-TP run closed by its phase return counts 1, one 1:1 leg 0.5); a resonant row over several episodes
-  sums them, an overlap counted once; a subresonance parent's N is its member's (`N=…(member)`: no episode of its
-  own);
+- **N**, complete libration cycles: $(n_{TP} - 1)/2$ of one episode, plus the gap of each covered edge in periods (a
+  2-TP run closed by its phase return counts 1, one 1:1 leg 0.5; an episode lifted from the moving well counts its
+  holding revolutions of ψ once, $(n_{TP} - 1)/2$ of a block and at least 1, [moving well](geometry.md#residences-in-the-moving-well)). A libration counts its decisive (covering) episode;
+  a resonant row over several episodes sums them, an overlap counted once; a row of separate episodes (transient)
+  counts its best-proven episode, the counted one with most cycles (then most cycles between its own turning points,
+  then the earlier), not the one the status tree names: a transient claims a capture at some time, and that claim is
+  as strong as its strongest episode (64613 8J-3, FAIR run 3: a 25-cycle capture, then a one-cycle episode that the
+  final circulation makes the deciding one, was low; now high; M, S, V and F stay what the tree measured). A subresonance parent's N is its member's
+  (`N=…(member)`: no episode of its own);
 - **M**, the amplitude margin: L2 full (1:1: the zone known and no cycle in it; long-period: the largest
   half-amplitude below $(1 -$ `CONFIDENCE_THIN_BAND`$)$ of the run break);
 - **V**, the vetoes: `clean` (the identity passes and the owner search found none, or does not apply; ZLK: the gate
@@ -32,7 +37,7 @@ level it allows, and the level is the lowest of them):
 
 | status | level |
 |---|---|
-| resonant, transient | V ambiguous or N < `CONFIDENCE_MEDIUM_CYCLES` (1.5: one closed cycle, a single 1:1 leg) → low; N ≥ `CONFIDENCE_CERTAIN_CYCLES` (3), at least `CONFIDENCE_CERTAIN_CORE_CYCLES` (3) observed cycles $(n_{TP}-1)/2$ inside the decisive episode, with M, S and V clean → certain; N ≥ `CONFIDENCE_HIGH_CYCLES` (2) with V clean or partial → high; otherwise medium; MMR with F none: at most low |
+| resonant, transient | V ambiguous or N < `CONFIDENCE_MEDIUM_CYCLES` (1.5: one closed cycle, a single 1:1 leg) → low; N ≥ `CONFIDENCE_CERTAIN_CYCLES` (3), at least `CONFIDENCE_CERTAIN_CORE_CYCLES` (3) observed cycles $(n_{TP}-1)/2$ inside the episode N counts, with M, S and V clean → certain; N ≥ `CONFIDENCE_HIGH_CYCLES` (2) with V clean or partial → high; otherwise medium; MMR with F none: at most low |
 | near_separatrix | medium (low when V is ambiguous) |
 | non_resonant by a veto | medium when the veto is thin or a second capture is unresolved; else high (a stable vetoed episode is still drawn as a candidate) |
 | non_resonant | medium with a candidate (a leg, a half-swing, a near-episode run); certain for a clear circulation (MMR: C1 and C2 full, an alias C5 and C2 full; long-period: P full and no turning point at any cutoff); else high. A secular or ZLK record too short for one cycle that the policy decides as ending in circulation with an end travel below $1 +$ `CONFIDENCE_THIN_BAND` turns is at most medium (input `end_travel`; the travel is a range of $\sigma_f$, the swing included, so 1.09 turns may still be part of a slow libration: 143662 s+g5−g8−s3) |
@@ -96,7 +101,7 @@ separatrix) never make a margin U. Which settings are conventions is marked "(co
 | K1 | D | (kinematic) Does the angle follow the geometry? | rate correlation ≥ `MMR_K1_FULL` = 0.97 |
 | B5 | S | Is a libration slower than the record excluded? | the center's rate is ≥ `MMR_B5_RATIO_FULL` = 2 × the slowest rate a libration in the record's range of $a$ would allow |
 | F | S | Is the required strength available? | required / theory within [1/x, x], x = `MMR_STRENGTH_CHECK_RATIO` = 10 (inverted for a kinematic verdict, below) |
-| N | cap | Was the record one turn short of an episode? | no near-episode |
+| N | cap | Was the record one turn short of an episode? | no near-episode (a run short of turning points, or a run of $\sigma$ the moving well rejected, `barrier_crossed`) |
 
 What each test measures is explained in [Is it this resonance?](response.md) and [What the angle does](geometry.md).
 
@@ -195,6 +200,7 @@ and the panel that decides between the two.
 | `action_step_provisional` | medium | one libration over the whole window: the step in amplitude is a large modulation, not two energy levels |
 | `slow_libration_not_excluded` | medium | a slower libration of $\sigma$ about a moving center |
 | `near_episode` | medium | transient: one more turning point would make a librating episode (a 1:1 leg between passages, or one whose two turns are kicks, counts: leaf G4c) |
+| `well_crossed_run` | medium | transient: $\sigma$ librates over a run that the moving well rejects ($\psi = \sigma - c$ crosses its outer barrier); the well reads a forced passage |
 | `near_separatrix_without_zone`, `l2_without_zone` | medium | a circulation, or a libration close to the separatrix |
 | `second_capture_unresolved` | medium | $\sigma$ is held by its own term as well: both resonances at once |
 | `owner_search_skipped`, `catalogue_longitudes` | medium | another resonance drives $a$ (rerun with the search on, the planets saved) |
@@ -202,7 +208,7 @@ and the panel that decides between the two.
 | `jitter_low_e` | medium | invalid: $\varpi$ is undefined at small $e$ |
 | `short_period_aliased` | medium | the turning points are partly the output step's: short-period terms folded into $\sigma_f$ and $a_f$ |
 | `one_cycle_energy_not_conserved` | medium | (1:1) the one cycle may be a passage, not motion in the averaged well |
-| `record_ends_unresolved` | medium | a capture at the end of the record: after circulating, $\sigma_f$ slowed to an arc or a stall that lasts longer than twice its longest revolution ([the record's edges](status-tree.md#how-the-records-edges-end)); a longer integration forward decides |
+| `record_ends_unresolved` | medium (the minimal policy: a candidate span `arc` and extend `A5`) | a capture at the end of the record: after circulating, $\sigma_f$ slowed to an arc or a stall that lasts longer than twice its longest revolution, read with the thin band ([the record's edges](status-tree.md#how-the-records-edges-end)); a longer integration forward decides |
 | `one_coorbital_leg` | medium | (1:1) uncertain: the transient rests on one clean leg between passages (law, energy, two reflecting turns), no closed cycle |
 | `strength_scale_only` | medium | uncertain: only the order-of-magnitude strength agrees, the force is not computed |
 | `all_physics_not_measured` | medium | uncertain: nothing measured shows this angle's own force |

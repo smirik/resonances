@@ -59,14 +59,22 @@ One palette gives a quantity the same color in every panel of the combined figur
 The right column is ten blocks (header, subtitle, key facts, why, confidence, checks, evidence, caveats, numbers,
 footer; [reading the figures](reading-figures.md#the-right-column)), in two halves with a fixed place for each: header
 to checks on the left, evidence to the footer on the right, on every figure. The time axis is labeled under the last
-panel and under (b). Its plaque and ◆ take the status color (resonant `#1B7A3A`, transient `#B35400`,
+panel and under (b). The plaque is the status of the angle drawn (on a catalog row that takes its member's status,
+`argument_status`), with the line `multiplet …: STATUS · librates best: …` under it for a row of a multiplet of two
+rows. Its plaque and ◆ take the status color (resonant `#1B7A3A`, transient `#B35400`,
 near_separatrix `#6B3FA0`, non_resonant `#4A4F57`, uncertain `#2F5D9E`, invalid `#B2182B`;
 `style.STATUS_COLOURS`, also used by the clone figures). The icons are ✓ green, ⚠ amber, ✗ red, ? gray and – light
 gray. The action is one chip in the header: gray `no action needed`, amber `glance at (…)`, red `review figure +
 numbers`, blue `extend to …` or `resample to …`. A column that does not fit makes the figure taller, by at most
 `style.COLUMN_MAX_GROWTH_IN` (6 in); the left panels keep their place at the top. Beyond that the column trims (the
 Numbers groups first), and `verdict_column.column_text` gives the complete text of the column. Every time color bar
-uses the same map (viridis without its palest yellow). Wrapped angles are labeled in [0°, 360°). Time is in yr, kyr or Myr, whichever suits the span
+uses the same map (viridis without its palest yellow). An MMR column's REFERENCE PERIODS start with the expected
+libration period, the small-swing `T₀ theory` of the averaged potential in the occupied well and in the deepest well
+(columns `str_P_lib_theory_*`, `str_P_deep_theory_*`), so that an oscillation seen on σ can be compared with it on
+every row, circulating ones included. When the strength check F finds some snapshot whose observed swing is not a
+libration in the theory's well, Evidence draws that well test, one small panel per snapshot (the swing of ψ = σ − c(t)
+shifted by c for an episode accepted in ψ; `well_snapshots`, rebuilt
+from the record and kept only when its count equals F's; not drawn for a scanned planet phase: text only). Wrapped angles are labeled in [0°, 360°). Time is in yr, kyr or Myr, whichever suits the span
 (the `evolution` figure keeps years).
 
 `plot_options={'combined': {'numbers': 'all'}}` prints every number of the decision in the right column of the

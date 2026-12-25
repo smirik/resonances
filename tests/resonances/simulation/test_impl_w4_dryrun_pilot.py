@@ -16,10 +16,13 @@ cache/solar-<timestamp>.bin); without it the test is skipped rather than downloa
 import datetime
 import math
 import os
+import shutil
+from pathlib import Path
 
 import pytest
 
 import resonances
+from resonances.resonance.analysis.mmr import io as mmr_io
 from resonances.resonance.analysis.filtering import butterworth_gain
 from resonances.simulation import dry_run as dr
 
@@ -45,11 +48,32 @@ B62243 = dict(
 
 
 def _solar(day: datetime.datetime) -> str:
-    return os.path.join(os.getcwd(), 'cache', f'solar-{int(day.timestamp())}.bin')
+    """The cached solar system of `day`: where the simulation reads it (cache/ of the working directory), else the copy
+    distributed with the benchmark data (<data>/cache/; `_solar_in_cache` puts it where the simulation reads it).
+    '' when neither exists."""
+    name = f'solar-{int(day.timestamp())}.bin'
+    for path in (Path.cwd() / 'cache' / name, mmr_io.data_root() / 'cache' / name):
+        if path.exists():
+            return str(path)
+    return ''
 
 
-SOLAR = _solar(datetime.datetime(2026, 9, 14))
-pytestmark = pytest.mark.skipif(not os.path.exists(SOLAR), reason='needs the cached solar system of 2026-09-14')
+DAYS = (datetime.datetime(2026, 9, 14), datetime.datetime(2026, 6, 9))
+SOLAR = _solar(DAYS[0])
+pytestmark = pytest.mark.skipif(not SOLAR, reason='needs the cached solar system of 2026-09-14')
+
+
+@pytest.fixture(autouse=True)
+def _solar_in_cache():
+    """Copy the benchmark data's cached solar systems into cache/ where the simulation reads them (atomic: a worker
+    never sees half a file)."""
+    for day in DAYS:
+        source, target = _solar(day), Path.cwd() / 'cache' / f'solar-{int(day.timestamp())}.bin'
+        if source and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            partial = target.with_suffix(f'.{os.getpid()}.part')
+            shutil.copyfile(source, partial)
+            os.replace(partial, target)
 
 
 def simulation(date=DATE, **kwargs):
@@ -107,7 +131,7 @@ def test_the_pilot_step_divides_the_planned_step():
 
 
 @pytest.mark.benchmark
-@pytest.mark.skipif(not os.path.exists(_solar(datetime.datetime(2026, 6, 9))), reason='needs the cached solar system of 2026-06-09')
+@pytest.mark.skipif(not _solar(DAYS[1]), reason='needs the cached solar system of 2026-06-09')
 def test_pilot_rejects_the_default_step_for_62243():
     # 62243 1M-4J-1 at 15.92 yr: the folded short-period terms reach sigma_f by degrees (inv-09: 12.5 deg over 20 kyr)
     # and a_dot by several times its own wave (190 % of the a range): the pilot does not accept the step

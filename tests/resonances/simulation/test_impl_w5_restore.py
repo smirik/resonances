@@ -19,7 +19,9 @@ def _row(name, resonance, parent=''):
 
 
 def _write_run(folder, name, summary_rows):
-    config = dict(name='restore-w5', date='2026-09-14', save=None, plot=None, save_summary=False, integration_years=1000)
+    config = dict(
+        name='restore-w5', date='2026-09-14', save=None, plot=None, save_summary=False, integration_years=1000, elements_frame='jacobi'
+    )
     body = {'name': name, 'initial_data': {'a': 2.6, 'e': 0.1}, 'resonances': [{'key': PARENT}]}
     doc = {'config': config, 'simulation': {'bodies': [body], 'data_files': {'bodies': [f'data-{name}.csv']}}}
     (folder / 'simulation.json').write_text(json.dumps(doc))

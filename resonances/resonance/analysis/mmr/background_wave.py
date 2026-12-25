@@ -7,7 +7,7 @@ separatrix; a forced wave runs on unchanged before and after it (Nesvorny & Morb
 oscillations forced by a neighbouring resonance are removed before reading a three-body angle). So the episode is a
 forced wave when, at its own period P, the envelopes of sigma and of a inside it lie within the band the same wave
 shows outside it (`measure_background_wave`). The author asked for a measured criterion (W30 page, group three B,
-2026-11-03: 2012 KL9 "рябь a-волны на дрейфе — не эпизод"). Pure: no decision is taken here; `policy` reads it.
+2026-11-03: 2012 KL9: a ripple of the a-wave on a drift is not an episode). Pure: no decision is taken here; `policy` reads it.
 """
 
 from __future__ import annotations

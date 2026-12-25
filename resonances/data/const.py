@@ -32,7 +32,7 @@ PLANETS_AXIS = {
 #
 # g5..g8, s6..s8 are the AstDyS / Knezevic & Milani (2000) values the package always used.
 # g1..g4, s1..s4 are measured on the package's own model (Newtonian, Earth = Earth-Moon barycentre,
-# Horizons 2026-09-29) by NAFF over 20 Myr: experiments/2026-10-planetary-frequencies/measure.py.
+# Horizons 2026-09-29) by NAFF over 20 Myr: dev/measurements/planetary-frequencies/measure.py.
 # They differ from La2004 (Laskar et al. 2004, A&A 428, 261) mostly through general relativity,
 # which the model lacks: g1 by -0.38 (Mercury's 43"/century), g2, g3, g4 by ~-0.05..-0.12.
 # The inner-planet frequencies are chaotic and drift by ~0.01-0.1 over 10 Myr; s2 in particular
@@ -185,6 +185,18 @@ PLANET_NEAR_COMMENSURABILITIES = {
     "saturn_uranus_1_3": {"mean_longitudes": {"Saturn": 1, "Uranus": -3}, "perihelia": {}},
     "jupiter_uranus_1_7": {"mean_longitudes": {"Jupiter": 1, "Uranus": -7}, "perihelia": {}},
     "uranus_neptune_1_2": {"mean_longitudes": {"Uranus": 1, "Neptune": -2}, "perihelia": {}},
+}
+
+# The largest half-amplitude [arcsec] of the wave each near-commensurability makes in the mean longitudes of its two
+# planets, measured on the package's planets (Jacobi, 1 Myr, step 5 yr, least squares at the term's period: 145480's
+# record; 285637's 2 Myr record gives 2239, 137, 2.6, 1.0, 1.2): the strength of the forcing each one is (F6g reads only
+# those above MMR_PLANET_INEQUALITY_MIN_ARCSEC). On 20 kyr the fit at 1010 yr leaks ~200" of the great inequality.
+PLANET_INEQUALITY_DLAMBDA_ARCSEC = {
+    "great_inequality": 2808.0,  # Saturn (Jupiter 1141)
+    "venus_earth_8_13": 1.5,  # Venus (Earth 1.1)
+    "saturn_uranus_1_3": 4.5,  # Uranus (Saturn 4.0)
+    "jupiter_uranus_1_7": 2.9,  # Uranus (Jupiter 2.2)
+    "uranus_neptune_1_2": 301.0,  # Uranus (Neptune 213)
 }
 
 # The great inequality 2 lambda_J - 5 lambda_S + 3 varpi_S (Jupiter-Saturn 5:2): period and the

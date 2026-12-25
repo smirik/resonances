@@ -234,13 +234,16 @@ def test_psi_is_defined_where_the_identity_names_it(definition, formula):
 
 
 def test_the_last_line_heads():
-    """A transient row whose σ circulates between its episodes cannot become resonant by a longer record, and says so
+    """A transient row whose σ circulates between its episodes stays transient in any longer record, and says so
     under its own head, never under 'Would change the verdict' (review #50, #90); an extension that only tests is a
-    next check; an uncertain row says all under 'Needed'."""
+    next check; without one the line says that no longer record is needed (the author 2026-11-28 on 1036: the body
+    may be captured later, the record needs no extension); an uncertain row says all under 'Needed'."""
     line = why._last_line('transient', 'σ does not librate during 32.5–61.3 kyr', (), ['a record of 200 kyr.'])
-    assert line == ('A longer record cannot make it resonant: σ does not librate during 32.5–61.3 kyr. Next check: a record of 200 kyr.')
+    assert line == (
+        'This record stays transient whatever follows it: σ does not librate during 32.5–61.3 kyr. Next check: a record of 200 kyr.'
+    )
     assert why._last_line('transient', 'σ does not librate after 42.9 kyr') == (
-        'A longer record cannot make it resonant: σ does not librate after 42.9 kyr.'
+        'This record stays transient whatever follows it: σ does not librate after 42.9 kyr. No longer record is needed.'
     )
     assert why._last_line('uncertain', '', (), ['a record of 20 Myr']) == 'Needed: a record of 20 Myr.'
     assert why._last_line('non_resonant', '', ['if Ψ/8 were shown to stay bounded as well, …']).startswith(why.WOULD_CHANGE)
@@ -449,7 +452,7 @@ MMR_CASES = (
     'coorbital__2016_JA__1E-1+0+0',
     'mmr2__523899__3N-5+0+2',
 )
-LONG_CASES = ('secular__1222__g-g6', 'secular__2306__g-g6+s-s6', 'zlk__3040__LK', 'zlk__591986__LK', 'zlk__88899__LK__500kyr')
+LONG_CASES = ('secular__1222__g-g6', 'secular__2306__g-g6+s-s6', 'zlk__591986__LK__4myr', 'zlk__88899__LK__500kyr')
 
 
 @pytest.mark.benchmark
@@ -474,10 +477,12 @@ def test_1921_own_pendulum_and_what_was_ruled_out():
     assert w.sentences[1].startswith('The semi-major axis swings in step with σ as the pendulum of 2J-1 predicts: ȧ follows')
     assert 'R² 0.814 in the weaker half' in w.sentences[1]  # the halves 0.823 and 0.814 of step 5
     assert 'in 322 of 322 windows and stays clear of its separatrix' in w.sentences[1]
+    # 2026-11-27 (the author on 279600): T₀ 214 yr is the observed cycles (period P, as key facts print it) reduced to
+    # a small swing, never 'observed'
     assert w.sentences[2] == (
-        'Its averaged potential predicts a small-swing period of 344–386 yr, against 214 yr derived from the observed '
-        'cycles, so these cycles need 2.43–3.37 times its theoretical strength, inside the accepted band 0.1–10: 2J-1 is '
-        'strong enough to make them.'
+        f'Its averaged potential predicts a small-swing period of 344–386 yr, against 214 yr for the observed '
+        f'{vt.years(row["ep_period_med_yr"])} cycles reduced to a small swing, so these cycles need 2.43–3.37 times its '
+        'theoretical strength, inside the accepted band 0.1–10: 2J-1 is strong enough to make them.'
     )
     assert w.sentences[3].startswith('None of 38 neighboring resonances drives a (the best, 5S-1+0-4, fits a with R² ')
     assert 'Ruled out' not in _all(w) and 'factor of two' not in _all(w)
@@ -500,7 +505,7 @@ def test_79653_cannot_become_resonant_by_extension():
     serve the force law of the last episode (clause C, pol_veto_need_yr)."""
     row, w = _mmr('mmr3__79653__3M+3J-7+0+0+1')
     assert row['pol_extend_clause'] == 'C' and row['pol_veto_need_yr'] == 200000.0
-    assert w.would_change.count('resonant') == 1  # only in the head: a longer record cannot make it resonant
+    assert 'resonant' not in w.would_change  # the head says what the record stays (transient), not what it cannot become
     assert w.would_change.startswith(why.NO_CHANGE + 'σ does not librate during 32.5–61.3 kyr.')
     assert why.NEXT_CHECK + 'a record of 200 kyr, long enough to test the force law in the last episode' in w.would_change
     assert w.sentences[-1] == (
@@ -520,7 +525,8 @@ def test_385458_needs_three_slow_periods():
         f'Needed: 3 slow periods of {vt.years(period)}, about {vt.years(required)} in all; next check: a record of '
         f'{vt.years(row["extend_to_years"])}.'
     )
-    assert w.would_change == 'Needed: 3 slow periods of 76.3 kyr, about 230 kyr in all; next check: a record of 300 kyr.'
+    # Jacobi record (2026-11-28, same trajectory): 78.5 kyr, 236 kyr (76.3 and 230 kyr on the heliocentric record)
+    assert w.would_change == 'Needed: 3 slow periods of 78.5 kyr, about 236 kyr in all; next check: a record of 300 kyr.'
     assert 'swings 144° in between' in w.sentences[0]
 
 
@@ -546,8 +552,10 @@ def test_285637_kinematic_term_and_a():
 @pytest.mark.parametrize(
     'example, words',
     [
-        ('mmr3__1999_UQ__7E+2M-9+0+0+0', ('Only one alias branch fits the range of a', '66.2 a-scales')),
-        ('mmr2__2897__35S-4+0-31', ('9.63e35 times the strength of 35S-4’s averaged resonant term',)),
+        # Jacobi records (2026-11-28, same trajectories): 67 a-scales (66.2) and 1.2e36 (9.63e35 heliocentric; the
+        # term goes as e^31, so the small change of e between the frames moves it by a quarter)
+        ('mmr3__1999_UQ__7E+2M-9+0+0+0', ('Only one alias branch fits the range of a', '67 a-scales')),
+        ('mmr2__2897__35S-4+0-31', ('1.2e36 times the strength of 35S-4’s averaged resonant term',)),
         ('coorbital__2007_VU6__1E-1+0+0', ('its local energy integral fails', 'Needed: a record of 2 kyr')),
         ('coorbital__2016_JA__1E-1+0+0__5kyr', ('not shown to be 1E-1’s own', 'that measured objection')),
         ('coorbital__2016_JA__1E-1+0+0', (why.NO_CHANGE + 'σ does not librate after 537 yr',)),
@@ -572,14 +580,16 @@ def test_142694_needs_the_deciding_period():
 
 @pytest.mark.benchmark
 def test_591986_free_omega_winds_and_the_forced_vector():
-    row, w, analysis = _long('zlk__591986__LK')
-    rate = abs(row['free_b_omega']) * vt.record_span_yr(analysis) / 1296000.0  # |g − s| T in turns, ~83.9
+    row, w, analysis = _long('zlk__591986__LK__4myr')
+    # the 4-Myr record since 2026-11-28 (the 500-kyr fixture record left the benchmark): the same kinematic reading
+    rate = abs(row['free_b_omega']) * vt.record_span_yr(analysis) / 1296000.0  # |g − s| T in turns, ~655
     net = abs(row['free_omega_revolutions'])  # the measured net turns, the number Key facts prints
     text = _all(w)
-    assert f'winds instead: {vt.fmt(net)} net turns over the record' in text and net > 80 and abs(net - rate) < 2
-    # the lock columns: Ω − ϖ5 closes no cycle in the record, so the node follows g5 only within the resolution
-    assert 'free/forced 0.252' in text and 'The node moves at the rate of g5 as closely as the record can resolve' in text
-    assert 'locked to g5' not in text
+    assert f'winds instead: {vt.fmt(net)} net turns over the record' in text and net > 600 and abs(net - rate) < 3
+    # the lock columns: over 4 Myr Ω − ϖ5 stays within 52–129° for two cycles, so the node is locked to g5 (the
+    # 500-kyr record closed no cycle: 'within the resolution'; that wording is tested on a synthetic row)
+    assert 'free/forced 0.263' in text and 'The node is locked to g5 too' in text
+    assert 'as closely as the record can resolve' not in text
     # the libration period is the free–forced beat, the gate sub-check's number
     assert f'2π/|g − g5| = {vt.years(analysis.zlk.attribution.beat_period_yr)}, is the libration period of ω' in text
     assert w.would_change == ''
@@ -591,7 +601,6 @@ def test_591986_free_omega_winds_and_the_forced_vector():
     [
         ('secular__1222__g-g6', ('librates about 180° over the whole 10 Myr', 'rests on the shape of σ alone', '70.3°')),
         ('secular__2306__g-g6+s-s6', ('Needed: a record of 20 Myr', 'has turned back only once')),
-        ('zlk__3040__LK', ('It is a Lidov–Kozai (ZLK) libration', 'stays within a 63.6° range', 'trade in antiphase')),
         # the gate excludes the forced libration inside the episodes, but e and i object: never called Lidov–Kozai
         ('zlk__88899__LK__500kyr', ('Inside each episode the free ω', 'e and i do not trade', 'that measured objection')),
     ],

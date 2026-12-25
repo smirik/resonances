@@ -38,6 +38,7 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from resonances.resonance.analysis.residence import certified_cycles
 from resonances.resonance.analysis.geometry import (
     LEG_EDGE_END,
     LEG_EDGE_START,
@@ -46,9 +47,10 @@ from resonances.resonance.analysis.geometry import (
     covers_edges,
     edge_travel_rev,
     last_reversal_yr,
+    raw_range_in,
     run_of,
-    short_runs,
 )
+from resonances.resonance.analysis.confidence import Cap
 from resonances.resonance.analysis.ledger import Ledger, LedgerEntry, Margin, Op
 from resonances.resonance.analysis import orbit_type as orbit_type_module
 from resonances.resonance.analysis.mmr import decide as mmr_decide
@@ -58,6 +60,7 @@ from resonances.resonance.analysis.pendulum import has_zone_cycle
 from resonances.resonance.analysis.secular import decide as secular_decide
 from resonances.resonance.analysis.secular import extend as secular_extend
 from resonances.resonance.analysis.settings import AnalysisSettings
+from resonances.resonance.analysis.rules import Rule, fire as fire_rule
 from resonances.resonance.analysis.verdict import (
     CONFIDENCE_ORDER,
     POLICY_MINIMAL,
@@ -109,10 +112,17 @@ N_EPISODE, N_UNION, N_COVER, N_LEG, N_MEMBER = 'episode', 'union', 'cover', 'leg
 # `pol_extend_clause`: an end-edge 1:1 leg (A1), an end-edge half-swing (A2), an unfinished libration at the end (A:
 # A3 insufficient_time, A4 the last counted episode reaches the end with fewer than CONFIDENCE_HIGH_CYCLES), the
 # deciding period longer than 2T / LIBRATION_MIN_TURNING_POINTS (B), a needed veto not measured for lack of length that
-# the next-check budget measures (C: the author, W29 Q5)
+# the next-check budget measures (C: the author, W29 Q5); A5: a non_resonant circulation whose record ends in a slow arc
+# (the tree's end arc, rule end_arc_extend): A1, A2 and A5 are the three end-edge stretches of the tree's flag
+# extend_time (`mmr.decide.edge_sources`: leg, half, slowdown)
 CLAUSE_LEG, CLAUSE_HALF, CLAUSE_END, CLAUSE_PERIOD, CLAUSE_VETO = 'A1', 'A2', 'A', 'B', 'C'
+CLAUSE_ARC = 'A5'
+ARC_TRAVEL_ENTRY = 'policy:A5 travel over the end arc < 1 rev'
 # the ids a 1:1 leg and a half-swing have in counted/candidate_episode_ids (they are no episode rows)
 LEG_ID, HALF_ID = 'leg', 'half'
+# candidate_episode_ids: a whole-window stretch without a revolution and without a closed cycle (`unfinished_arc`), or
+# the record's end arc after circulation (`_end_arc`, clause A5)
+ARC_ID = 'arc'
 
 # The MMR leaves of `mmr.decide` (`rec_rule`), by what the policy does with them (spec §3.1). Every leaf decide.py can
 # emit is a key of LEAVES (test_policy_mapping); one that is not maps to the geometry's status with policy_unknown_leaf.
@@ -145,13 +155,7 @@ LEAVES = {
     'K3s': VETO,
     '5s': VETO,  # two-body by direct averaging or the harmonic; the three-body e^q route is SCALE (`_strength_veto`)
     '5s*': SCALE,
-    '5a': OBJECTION,
-    '5a*': OBJECTION,
-    '5b': OBJECTION,
-    '5e': OBJECTION,
-    '5f': OBJECTION,
-    '5g': OBJECTION,
-    '5o': OBJECTION,
+    **dict.fromkeys(mmr_decide.OBJECTION_LEAVES, OBJECTION),  # 5a, 5a*, 5b, 5e, 5f, 5g, 5o: one set with the G2c guard
     '2j': GEOMETRIC,
     '5x': GEOMETRIC,
     '5n': GEOMETRIC,
@@ -161,6 +165,7 @@ LEAVES = {
     'G4c': LEG,
     'G4h': HALF,
     'G6': INSUFFICIENT,
+    mmr_decide.RULE_G4W: INSUFFICIENT,  # P3: the moving well holds the angle, no circulation or drift (insufficient_time)
     '3b5': INSUFFICIENT,
 }
 # the leaves on which the single 1:1 legs are read (`_legs`): G4c decides by them, rule C keeps a scattering one as a
@@ -198,7 +203,7 @@ OBJECTION_STRENGTH, OBJECTION_ONSET, OBJECTION_STRENGTH_SCALE = 'strength', 'ons
 OBJECTION_FORCE_LINE, OBJECTION_OWNER, OBJECTION_KINEMATIC = 'force_line', 'owner', 'kinematic'
 OBJECTION_ZLK_GATE, OBJECTION_ZLK_FREE_E, OBJECTION_ZLK_INTEGRAL = 'zlk_gate_kinematic', 'zlk_free_e', 'zlk_ei_integral'
 # the checks an objection leaf of `mmr.decide` measured failing (`_objection`, `_contaminated`, `_identity_objects`);
-# 5o reads its own (`_leaf_objections`)
+# 5o reads its own (`_leaf_objections`); with 5o these are `mmr.decide.OBJECTION_LEAVES` (tested)
 LEAF_OBJECTIONS = {
     '5a': (OBJECTION_FORCE_LAW, OBJECTION_POTENTIAL),
     '5a*': (OBJECTION_FORCE_LAW,),
@@ -245,7 +250,7 @@ class Evidence:
     second_capture: bool = False
     candidate: bool = False
     circulation_clear: bool = False
-    core_cycles: float = NAN  # (n_TP - 1) / 2 observed inside the decisive episode (`core_cycles`): certain reads it
+    core_cycles: float = NAN  # (n_TP - 1) / 2 observed inside the episode N counts (`core_cycles`): certain reads it
     force: str = ''  # MMR: F_SHOWN when L4, R0 or F passes, F_NONE when none does (`mmr_force_shown`); '' not read
 
     def basis(self) -> str:
@@ -261,8 +266,8 @@ def level(status: Status | str, ev: Evidence, settings: AnalysisSettings) -> Con
     """The level of a row from its evidence (PRINCIPLES §3; pure). uncertain and invalid have no level.
 
     resonant, transient:  V ambiguous or N < CONFIDENCE_MEDIUM_CYCLES -> low; N >= CONFIDENCE_CERTAIN_CYCLES and the
-                          decisive episode's own cycles >= CONFIDENCE_CERTAIN_CORE_CYCLES, with M full, S and V clean ->
-                          certain; N >= CONFIDENCE_HIGH_CYCLES with V clean or partial -> high; otherwise medium
+                          own cycles of the episode N counts >= CONFIDENCE_CERTAIN_CORE_CYCLES, with M full, S and V
+                          clean -> certain; N >= CONFIDENCE_HIGH_CYCLES with V clean or partial -> high; otherwise medium
                           (too few cycles, or a needed veto not measured). The same counts for every resonance type.
                           An MMR row whose own force is not shown (F none) is at most CONFIDENCE_GEOMETRY_ONLY_MAX.
     near_separatrix:      medium, low when V is ambiguous
@@ -328,7 +333,7 @@ def level_inputs(
     check it against `level` and `_final_level` over a grid of evidence). uncertain and invalid: () (no level).
 
     resonant, transient   N (below CONFIDENCE_MEDIUM_CYCLES low, below _HIGH_ medium, below _CERTAIN_ high), core
-                          (the decisive episode's own cycles: below CONFIDENCE_CERTAIN_CORE_CYCLES high), M and S
+                          (the own cycles of the episode N counts: below CONFIDENCE_CERTAIN_CORE_CYCLES high), M and S
                           (high unless full), V (clean certain, partial high, not_measured medium, ambiguous low), F
                           (MMR: none -> CONFIDENCE_GEOMETRY_ONLY_MAX; not read when '')
     near_separatrix       status (medium), V (as above; only ambiguous lowers the level)
@@ -371,23 +376,34 @@ def level_inputs(
     return tuple(inputs)
 
 
-def _librating_inputs(ev: Evidence, settings: AnalysisSettings, v_ceiling: dict) -> List[LevelInput]:
-    """The inputs of a resonant or transient row (`level_inputs`)."""
+def _n_ceiling(n_cycles: float, settings: AnalysisSettings) -> Tuple[Confidence, str]:
+    """The highest level N allows (`level`'s ladder) and the comparison that sets it ('<3', '>=10')."""
     certain, high, medium, low = CONFIDENCE_ORDER
-    n = ev.n_cycles if math.isfinite(ev.n_cycles) else 0.0
+    n = n_cycles if math.isfinite(n_cycles) else 0.0
     ladder = (
         (settings.confidence_medium_cycles, low),
         (settings.confidence_high_cycles, medium),
         (settings.confidence_certain_cycles, high),
     )
-    n_ceiling, n_detail = next(((level_, f'<{bound:g}') for bound, level_ in ladder if n < bound), (certain, f'>={ladder[-1][0]:g}'))
-    core = ev.core_cycles if math.isfinite(ev.core_cycles) else 0.0
-    core_bound = settings.confidence_certain_core_cycles
+    return next(((level_, f'<{bound:g}') for bound, level_ in ladder if n < bound), (certain, f'>={ladder[-1][0]:g}'))
+
+
+def _core_ceiling(core_cycles: float, settings: AnalysisSettings) -> Tuple[Confidence, str]:
+    """The highest level the core (the cycles between N's episode's own turning points) allows, and its comparison."""
+    certain, high = CONFIDENCE_ORDER[:2]
+    core = core_cycles if math.isfinite(core_cycles) else 0.0
+    bound = settings.confidence_certain_core_cycles
+    return (high, f'<{bound:g}') if core < bound else (certain, f'>={bound:g}')
+
+
+def _librating_inputs(ev: Evidence, settings: AnalysisSettings, v_ceiling: dict) -> List[LevelInput]:
+    """The inputs of a resonant or transient row (`level_inputs`)."""
+    certain, high, medium = CONFIDENCE_ORDER[:3]
+    n_ceiling, n_detail = _n_ceiling(ev.n_cycles, settings)
+    core_ceiling, core_detail = _core_ceiling(ev.core_cycles, settings)
     inputs = [
         LevelInput('N', _number(ev.n_cycles), n_ceiling, n_detail),
-        LevelInput(
-            'core', _number(ev.core_cycles), high if core < core_bound else certain, f'{"<" if core < core_bound else ">="}{core_bound:g}'
-        ),
+        LevelInput('core', _number(ev.core_cycles), core_ceiling, core_detail),
         LevelInput('M', ev.margin, certain if ev.margin == M_FULL else high),
         LevelInput('S', M_FULL if ev.stable else M_THIN, certain if ev.stable else high),
         LevelInput('V', ev.veto_state, v_ceiling.get(ev.veto_state, medium)),
@@ -440,6 +456,7 @@ def extend_clause(
     *,
     leg_end: bool = False,
     half_end: bool = False,
+    arc_end: bool = False,
     insufficient_time: bool = False,
     has_turning_points: bool = True,
     blocked: bool = False,
@@ -450,7 +467,8 @@ def extend_clause(
 
         status != invalid and the record's end is bounded (no own revolution after the last turning point) and
         A1 an end-edge 1:1 leg with outcome extend (`leg_end`), or A2 an end-edge half-swing holding its law
-        (`half_end`), or A3 the angle is insufficient_time and no counted episode reaches the end, or A4 the last
+        (`half_end`), or A5 a circulation whose record ends in a slow arc (`arc_end`, `_end_arc`), or A3 the angle
+        is insufficient_time and no counted episode reaches the end, or A4 the last
         counted episode reaches the end with N_last < CONFIDENCE_HIGH_CYCLES, or B the deciding period exceeds
         2 T / LIBRATION_MIN_TURNING_POINTS (no turning point at all counts as B on an uncertain row), or C a needed
         veto was not measured for lack of length (flag veto_needs_length) and the record it needs (`veto_need_yr`)
@@ -463,6 +481,8 @@ def extend_clause(
         return CLAUSE_LEG
     if half_end:
         return CLAUSE_HALF
+    if arc_end:
+        return CLAUSE_ARC
     if insufficient_time and not end.last_reaches_end:
         return CLAUSE_END
     if end.last_reaches_end and math.isfinite(end.n_last):
@@ -535,6 +555,8 @@ def episode_cycles(episode: Episode, settings: AnalysisSettings, entry_seen: boo
     periods of each covered edge (gap <= LIBRATION_COVERAGE_PERIODS and no observed entry/exit on that side: the
     libration runs on beyond the turning points the filter's trim hides)."""
     n = 1.0 if episode.n_tp == 2 and episode.closed_by_return else (episode.n_tp - 1) / 2.0
+    if episode.well_residence is not None:  # P3: the cycles of psi its residence certifies, no edge gaps added
+        return certified_cycles(episode)
     cover = settings.libration_coverage_periods
     for gap, seen in (
         (episode.coverage_start_gap_p, entry_seen or episode.entry_observed),
@@ -595,6 +617,9 @@ class _Outcome:
     upheld: bool = False  # the veto is the tree leaf's own, upheld
     not_upheld: str = ''  # the tree's leaf whose veto the policy did not uphold
     objections: List[str] = field(default_factory=list)  # the checks behind a forced V ambiguous (`OBJECTION_*`)
+    span_tag: str = ''  # the tag of the candidate spans in candidate_episode_ids ('' -> leg or half, `_span_tag`)
+    # the record's end arc after circulation (`_end_arc`): one more candidate span, tagged 'arc'
+    end_arc: Optional[Tuple[float, float]] = None
 
 
 def _keep(v: Verdict, **fields) -> _Outcome:
@@ -655,7 +680,8 @@ def _write(
     v.n_cycles = ev.n_cycles
     v.n_counted_episodes = len(outcome.counted) + len(outcome.counted_spans)
     v.counted_episode_ids = _spans_text(outcome.counted, outcome.counted_spans, LEG_ID)
-    v.candidate_episode_ids = _spans_text(outcome.candidates, outcome.candidate_spans, _span_tag(outcome))
+    candidates = _spans_text(outcome.candidates, outcome.candidate_spans, _span_tag(outcome))
+    v.candidate_episode_ids = join_list([x for x in (candidates, ARC_ID if outcome.end_arc else '') if x])
     v.veto = outcome.veto
     v.confidence_basis = ev.basis()
     v.pol_end_travel_rev, v.pol_t_last_tp_yr, v.pol_period_dec_yr = end.end_travel_rev, end.t_last_yr, end.period_dec_yr
@@ -699,11 +725,15 @@ def libration_time(
 
 
 def _span_tag(outcome: _Outcome) -> str:
+    if outcome.span_tag:
+        return outcome.span_tag
     return HALF_ID if str(Flag.ONE_HALF_LIBRATION) in outcome.flags or outcome.reason == Reason.ONE_HALF_LIBRATION else LEG_ID
 
 
 def core_cycles(geometry: Optional[Geometry], decisive_id) -> float:
-    """(n_TP - 1) / 2 cycles observed inside the decisive episode's core (a 2-TP run closed by its phase return: 1),
+    """(n_TP - 1) / 2 cycles observed inside the core of the episode `decisive_id` (the one N counts: the decisive
+    episode of a libration, the best-proven of separate episodes, `best_episode`; a 2-TP run closed by its phase
+    return: 1),
     no edge coverage added; nan without one. The core of a 1:1 run continued beyond its well-holding cycles is those
     cycles (`Episode.core_n_tp`, rule coorbital_well_core)."""
     run = run_of(geometry, decisive_id) if geometry is not None else None
@@ -720,7 +750,7 @@ def _record_level(ev: Evidence, settings: AnalysisSettings, ledger: Ledger) -> N
     ledger.compare_setting('policy:N >= confidence_certain_cycles', n, Op.GE, settings, 'confidence_certain_cycles', 'cycles', 'n_cycles')
     core = ev.core_cycles if math.isfinite(ev.core_cycles) else None
     ledger.compare_setting(
-        'policy:decisive episode cycles >= confidence_certain_core_cycles',
+        'policy:counted episode own cycles >= confidence_certain_core_cycles',
         core,
         Op.GE,
         settings,
@@ -738,8 +768,8 @@ def _certain_clause(confidence: Confidence, clause: str) -> str:
 def _action(
     status: Status, confidence: Confidence, clause: str, resample: Optional[float], v2_action: Action, veto_beyond: bool = False
 ) -> Action:
-    """Action order (spec §5): invalid keeps the tree's; certain none (the author, 2026-11-05: "если мы уверены, то просто
-    certain, no action required"; `_certain_clause` drops its clause); extend; a needed check R-ALIAS-A withdrew with a
+    """Action order (spec §5): invalid keeps the tree's; certain none (the author, 2026-11-05: when we are sure, simply
+    certain, no action required; `_certain_clause` drops its clause); extend; a needed check R-ALIAS-A withdrew with a
     fold-free step -> resample; uncertain, or a needed veto no next check measures (`veto_beyond_budget`) -> review;
     else by level (high none, medium spot_check, low review)."""
     if status == Status.INVALID:
@@ -804,15 +834,6 @@ def _end_witness(geometry: Geometry, t_yr, angle_f, candidate_spans: Sequence[Tu
         t_run = last_reversal_yr(geometry.turning_points, t_yr, angle_f, t_run, geometry.window)
     spans = [min(float(t1), hi) for t0, t1 in candidate_spans if t0 <= hi and t1 >= lo]
     return float(max([t_run] + spans))
-
-
-def _near_runs(geometry: Geometry, analysis, settings: AnalysisSettings) -> List[Episode]:
-    """The near-episode run(s) (`mmr.decide.near_episode_tp` > 0): the short runs with that many turning points."""
-    count = analysis.extra_columns.get('geo_near_episode_n_tp')
-    count = int(count) if count is not None and np.isfinite(count) else 0
-    if count <= 0:
-        return []
-    return [run for run in short_runs(geometry.runs, coorbital=geometry.coorbital) if run.n_tp == count]
 
 
 def _legs(geometry: Geometry, settings: AnalysisSettings):
@@ -1032,7 +1053,7 @@ def _on_veto(row: _Row) -> _Outcome:
     outcome = _keep(v, veto=name, veto_thin=thin, second_capture=second, candidates=ids if stable else frozenset(), upheld=True)
     if name == VETO_STRENGTH and not stable:
         # the strength veto says no run is this angle's libration and none is drawn: the angle's word is what is left,
-        # a circulation or a drift (the author, W30: 138537, 182259, 2897 'тут нет эпизодов')
+        # a circulation or a drift (the author, W30: 138537, 182259, 2897 have no episodes)
         outcome.angle_status = _moving_word(row.analysis.geometry)
     return outcome
 
@@ -1047,7 +1068,73 @@ def _on_objection(row: _Row) -> _Outcome:
     if row.word == AngleStatus.NEAR_SEPARATRIX and row.rule in NEAR_SEPARATRIX_KEPT:
         return _keep(row.v, level=Confidence.MEDIUM)
     objections = _leaf_objections(row.analysis, row.rule)
+    if row.v.status == Status.UNCERTAIN and OBJECTION_STRENGTH in objections and swings_outside_well(row.analysis):
+        # P2 (v1.1.0 2026-11-27, Codex + Claude, the author's 500732 11J-5): no counted swing librates in this
+        # resonance's well, so the geometry's word is not this resonance's libration; the tree's uncertain stays (the
+        # episodes are candidates, not counted): an untested bounded stretch or a moving, non-adiabatic well can
+        # still hold one, so this is no veto (non_resonant would need every candidate excluded)
+        flags = [str(Flag.MEASURED_OBJECTION), str(Flag.OUTSIDE_WELL)]
+        if row.settings.mmr_outside_well_arc and unfinished_arc(row.analysis.geometry) is not None and _slow_swing_in_well(row):
+            return _outside_well_arc(row, flags, objections)
+        return _keep(row.v, flags=flags, veto_state=V_AMBIGUOUS, candidates=row.ids, decided_by=DECIDED_OBJECTION, objections=objections)
     return _bounded(row.v, row.word, row.end, row.ids, [Flag.MEASURED_OBJECTION], V_AMBIGUOUS, DECIDED_OBJECTION, objections)
+
+
+def _outside_well_arc(row: _Row, flags: List[str], objections: List[str]) -> _Outcome:
+    """P2 on a window that is one unfinished arc (MMR_OUTSIDE_WELL_ARC, flag outside_well; v1.1.0 2026-11-28): no
+    counted swing librates in this resonance's well, so the geometry's episodes are not its libration, and sigma_f
+    makes no revolution over the whole window (`unfinished_arc`), and that bounded, unfinished slow swing is itself
+    one in this resonance's own well (`_slow_swing_in_well`, G5w): it is the candidate libration left, which only a
+    longer record can show, so the word is insufficient_time and the window the candidate arc, as on a record without
+    the episodes (the author 2026-11-21 on 523683 2U-9 over 50 kyr; the strength veto likewise gives the word of what
+    is left, W30). Without G5w a longer record decides nothing (a libration about the top of the potential stays
+    one): P2's word stays. The status stays uncertain (an untested stretch can still hold a libration, as in P2), the
+    episodes stay candidates.
+    523683 2U-9 over 100 kyr (Jacobi record): a 3-deg, 3.7-kyr ripple at the top of one slow swing of 206 deg; its
+    three snapshots miss the well's stable centre by 100-107 deg, and as this angle's libration it would need 455-479
+    times Uranus' mass; the slow swing 11.9-67.7 kyr is one in 2U-9's own well (G5w: identity 1.00, a 1.08, period 111.7
+    kyr against the well's 111.0), so the extension reads that swing (400 kyr, as the author's g07-5)."""
+    _slow_swing_baseline(row.analysis)
+    outcome = _insufficient(row.v, row.end, row.analysis.geometry)
+    outcome.flags += flags
+    outcome.veto_state, outcome.candidates = V_AMBIGUOUS, row.ids
+    outcome.decided_by, outcome.objections = DECIDED_OBJECTION, list(objections)
+    return outcome
+
+
+def _slow_swing_in_well(row: _Row) -> bool:
+    """The record's slow swing is one in the resonance's own well: the tree measured G5w on it and read the record as
+    that arc (`MMRAnalysis.slow_swing_arc_baseline`)."""
+    return row.analysis.slow_swing_arc_baseline is not None
+
+
+def _slow_swing_baseline(analysis) -> None:
+    """The angle's word is now its unfinished slow swing in its own well (`_outside_well_arc`): the baseline is the
+    tree's reading of that arc (G5w's slow cycles, `MMRAnalysis.slow_swing_arc_baseline`), not the one it measured on
+    the candidate episodes' period; G5w's rule fires."""
+    analysis.baseline = analysis.slow_swing_arc_baseline
+    analysis.geometry.rules_fired = fire_rule(analysis.geometry.rules_fired, Rule.SLOW_SWING_IN_WELL)
+    analysis.verdict.rules_fired = fire_rule(analysis.verdict.rules_fired, Rule.SLOW_SWING_IN_WELL)
+
+
+def swings_outside_well(analysis) -> bool:
+    """The strength check F by direct averaging failed because no observed swing of the decisive episode librates in
+    the theory's well: at none of its evaluations does a half-cycle hold the stable centre of the directly averaged
+    potential without passing its top (`averaged_potential.swing_in_well`, reason centre_outside_well), and every
+    half-cycle of that episode is a genuine swing, below the run break (pi) in sigma (a half-swing over the top,
+    which only a rule-q join holds, contains every centre and tests nothing). Never when a residence in the theory's
+    moving well holds a cycle (P3, fix 6, `analysis.residence`): a libration is then in the well, elsewhere in the
+    record (755047 10J-3)."""
+    residences = analysis.geometry.well_residences if analysis.geometry is not None else None
+    if residences is not None and residences.held:
+        return False
+    strength = analysis.strength
+    if strength is None or strength.method not in DIRECT_METHODS or strength.check != CheckValue.FAIL:
+        return False
+    if not (strength.n_evaluations > 0 and strength.n_consistent == 0):
+        return False
+    run = run_of(analysis.geometry, analysis.decisive_episode_id)
+    return run is not None and bool(np.isfinite(run.half_amp_max_rad) and run.half_amp_max_rad < np.pi)
 
 
 def _leaf_objections(analysis, rule: str) -> List[str]:
@@ -1091,7 +1178,7 @@ HANDLERS = {
     LEG: _on_leg,
     KEEP: _on_leg,  # rule C of a 1:1 angle with legs: a scattering leg is a candidate (G4c)
     HALF: lambda row: _tagged(_mmr_half_outcome(row.analysis.geometry, row.held, row.settings), DECIDED_HALF),
-    INSUFFICIENT: lambda row: _insufficient(row.v, row.end, row.analysis.geometry),
+    INSUFFICIENT: lambda row: _insufficient(row.v, row.end, row.analysis.geometry, row.analysis.prep),
 }
 
 
@@ -1242,7 +1329,7 @@ def _drift(v: Verdict, geometry: Geometry, revolution: float, span_yr: float) ->
     return _Outcome(Status.UNCERTAIN, reason, LibrationOrigin.UNKNOWN, period_dec_yr=period, decided_by=DECIDED_DRIFT)
 
 
-def _insufficient(v: Verdict, end: EndReading, geometry: Optional[Geometry]) -> _Outcome:
+def _insufficient(v: Verdict, end: EndReading, geometry: Optional[Geometry], prep=None) -> _Outcome:
     """P1/P5 insufficient_time: non_resonant / circulation when the record ends in circulation (flag
     rejected_candidate when it had turning points), else uncertain / baseline_needed; a secular phase_unresolved angle
     is never non_resonant (P7)."""
@@ -1251,16 +1338,48 @@ def _insufficient(v: Verdict, end: EndReading, geometry: Optional[Geometry]) -> 
         flags = [str(Flag.REJECTED_CANDIDATE)] if had else []
         return _Outcome(Status.NON_RESONANT, Reason.CIRCULATION, LibrationOrigin.NONE, flags=flags, decided_by=DECIDED_INSUFFICIENT)
     origin = v.libration_origin if v.status == Status.UNCERTAIN else LibrationOrigin.NONE
+    arc = unfinished_arc(geometry, prep)
     return _Outcome(
-        Status.UNCERTAIN, Reason.BASELINE_NEEDED, origin, angle_status=AngleStatus.INSUFFICIENT_TIME, decided_by=DECIDED_INSUFFICIENT
+        Status.UNCERTAIN,
+        Reason.BASELINE_NEEDED,
+        origin,
+        angle_status=AngleStatus.INSUFFICIENT_TIME,
+        decided_by=DECIDED_INSUFFICIENT,
+        candidate_spans=(arc,) if arc is not None else (),
+        span_tag=ARC_ID if arc is not None else '',
     )
+
+
+def unfinished_arc(geometry: Optional[Geometry], prep=None) -> Optional[Tuple[float, float]]:
+    """The analysis window as one candidate span (tag 'arc') of an uncertain row: sigma_f stays within less than a turn
+    over the whole window (its samples, and for an MMR angle the orbit-averaged raw angle, span < 2pi), so the record
+    shows no circulation anywhere, but no cycle of the slow motion closes, so it is no episode (an episode closes a
+    cycle) and counts nothing: the row stays insufficient_time. What the author reads as one episode over the whole
+    record (523683 2U-9 over 50 kyr: sigma_f 95-269 deg, 0.45 turn of the slow centre, the 2U-9 well's period ~90 kyr;
+    the author 2026-11-21). The span is drawn and listed as a candidate only; it is read after the end witness, so it
+    never hides a terminal circulation. sigma_f is the prep's (`prep.t_yr`, `prep.angle_f`), else the geometry's. None
+    without sigma_f or when sigma_f turns."""
+    if geometry is None:
+        return None
+    t_yr, angle_f = (prep.t_yr, prep.angle_f) if prep is not None else (geometry.angle_f_t_yr, geometry.angle_f)
+    if t_yr is None or angle_f is None:
+        return None
+    w0, w1 = float(geometry.window[0]), float(geometry.window[1])
+    t = np.asarray(t_yr, dtype=float)
+    angle = np.asarray(angle_f, dtype=float)[int(np.searchsorted(t, w0, 'left')) : int(np.searchsorted(t, w1, 'right'))]
+    if not len(angle) or not np.all(np.isfinite(angle)) or np.ptp(angle) >= 2 * math.pi:
+        return None
+    raw = raw_range_in(geometry, w0, w1)
+    if np.isfinite(raw) and raw >= 2 * math.pi:
+        return None
+    return (w0, w1)
 
 
 def _mmr_veto_reading(analysis, outcome: _Outcome) -> Tuple[str, List[str]]:
     """(V, the checks that made it ambiguous) of an MMR row (spec §6): ambiguous for a measured objection (the
-    outcome's), an onset that failed or an identity the tree read as failed without a status move (523899 9N-17,
-    564160: no flag, so the check is named here); not_measured when the identity was not measured or R-ALIAS-A
-    withdrew it; partial when the identity passes but the owner search was not measured, a candidate owner is
+    outcome's), an onset that failed or an identity the tree read as failed without a status move (523899 9N-17;
+    564160 until 2026-11-20, a circulation since: no flag, so the check is named here); not_measured when the
+    identity was not measured or R-ALIAS-A withdrew it; partial when the identity passes but the owner search was not measured, a candidate owner is
     probable or W is thin; clean otherwise (the owner search measured with none accepted, or not applicable)."""
     v = analysis.verdict
     if outcome.veto_state is not None:
@@ -1307,21 +1426,46 @@ def _decisive_or_longest(episodes: List[Episode], decisive_id) -> Episode:
     return next((e for e in episodes if e.episode_id == decisive_id), None) or max(episodes, key=lambda e: e.n_tp)
 
 
-def _counted_cycles(episodes: List[Episode], decisive_id, status: Status, settings: AnalysisSettings) -> Tuple[float, str]:
-    """(N, basis): a covering libration -> its episode ('cover'); a resonant row over several episodes (regime change,
-    union) -> their sum ('union'); a transient -> the decisive episode ('episode', else the longest)."""
+def best_episode(episodes: Sequence[Episode], geometry: Optional[Geometry], settings: AnalysisSettings, **seen) -> Episode:
+    """The best-proven of the counted `episodes` (not empty): the highest level its N and core allow together (the
+    ceilings of `level`'s N and core inputs), then the most complete cycles (`episode_cycles`), then the most cycles
+    observed between its own turning points (`core_cycles`), then the earlier. The level of a row of separate episodes
+    (transient) reads it (round 9, the author's 6 yes): its claim, a capture at some time, is as strong as its strongest
+    episode, not as its last; 64613 8J-3 of FAIR run 3 was low from the one-cycle episode G1c names (the last before
+    the circulation) beside a 25-cycle capture. The level first: more cycles with a core below the certain bound must
+    not lower a row another episode makes certain."""
+
+    def key(e: Episode):
+        n, core = episode_cycles(e, settings, **seen), _finite_or_zero(core_cycles(geometry, e.episode_id))
+        ceiling = max(CONFIDENCE_ORDER.index(_n_ceiling(n, settings)[0]), CONFIDENCE_ORDER.index(_core_ceiling(core, settings)[0]))
+        return ceiling, -n, -core, e.t_start_yr
+
+    return min(episodes, key=key)
+
+
+def _finite_or_zero(value: float) -> float:
+    return float(value) if math.isfinite(value) else 0.0
+
+
+def _counted_cycles(
+    episodes: List[Episode], decisive_id, status: Status, settings: AnalysisSettings, geometry: Optional[Geometry] = None
+) -> Tuple[float, str, Optional[int]]:
+    """(N, basis, the episode whose own cycles are the core): a covering libration -> its episode ('cover'); a
+    resonant row over several episodes (regime change, union) -> their sum ('union', the core the decisive episode's);
+    a row of separate episodes (transient) -> the best-proven one (`best_episode`, 'episode')."""
     if not episodes:
-        return NAN, ''
-    decisive = _decisive_or_longest(episodes, decisive_id)
+        return NAN, '', decisive_id
     if status == Status.RESONANT:
+        decisive = _decisive_or_longest(episodes, decisive_id)
         if all(covers_edges(decisive, settings)) or len(episodes) == 1:
-            return episode_cycles(decisive, settings), N_COVER
-        return _union_cycles(episodes, settings), N_UNION
-    return episode_cycles(decisive, settings), N_EPISODE
+            return episode_cycles(decisive, settings), N_COVER, decisive.episode_id
+        return _union_cycles(episodes, settings), N_UNION, decisive.episode_id
+    best = best_episode(episodes, geometry, settings)
+    return episode_cycles(best, settings), N_EPISODE, best.episode_id
 
 
 def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdict]) -> None:
-    geometry, prep = analysis.geometry, analysis.prep
+    geometry = analysis.geometry
     rule = str(analysis.extra_columns.get('rec_rule', '') or '')
     ledger = Ledger.from_settings(settings)
     # the 1:1 legs are read where they decide (G4c; rule C: a scattering leg is a candidate). Beside an accepted
@@ -1329,17 +1473,51 @@ def _apply_mmr_row(analysis, settings: AnalysisSettings, member: Optional[Verdic
     # on resonant/certain rows (W29 integration: 624, 121514, 2016 NZ55)
     legs = _legs(geometry, settings) if rule in LEG_RULES else ([], None, False, False)
     held = _held_halves(geometry, settings)
-    near = _near_runs(geometry, analysis, settings) if geometry is not None else []
+    near = mmr_decide.near_episode_runs(geometry, settings) if geometry is not None else ()
     # the end of the record: the last turning point of any run or candidate span (`_end_witness`), sigma_f's travel after it
     end = EndReading()
+    spans = [(leg.t0_yr, leg.t1_yr) for leg, outcome in legs[0] if outcome] + [(h.t0_yr, h.t1_yr) for h in held]
     if geometry is not None:
-        spans = [(leg.t0_yr, leg.t1_yr) for leg, outcome in legs[0] if outcome] + [(h.t0_yr, h.t1_yr) for h in held]
-        t_last = _end_witness(geometry, prep.t_yr, prep.angle_f, spans) if prep is not None else NAN
-        travel = edge_travel_rev(prep.t_yr, prep.angle_f, t_last, geometry.window[1], geometry.window) if prep is not None else NAN
-        ledger.compare('policy:end travel after the last turning point < 1 rev', travel, Op.LT, 1.0, 'rev', 'pol_end_travel_rev')
-        end = EndReading(t_last, travel)
+        end = _mmr_end_witness(analysis, spans, ledger)
     outcome = _mmr_outcome(analysis, rule, settings, ledger, member, end, legs, held)
+    arc = _end_arc(analysis)
+    if arc is not None and geometry is not None and Status(outcome.status) == Status.NON_RESONANT and not outcome.veto:
+        # A5 reads the arc itself: sigma_f's travel from the arc's start (its last completed revolution) to the window's
+        # end. Taken as a candidate span the arc, which ends at the window's edge by construction, would put the witness
+        # there and the travel at zero; the end witness without it stays on the ledger beside
+        outcome.end_arc = arc
+        prep = analysis.prep
+        travel = edge_travel_rev(prep.t_yr, prep.angle_f, arc[0], arc[1], geometry.window) if prep is not None else NAN
+        ledger.compare(ARC_TRAVEL_ENTRY, travel, Op.LT, 1.0, 'rev', 'pol_end_travel_rev')
+        end = EndReading(arc[0], travel)
     _finish_mmr(analysis, outcome, settings, ledger, end, legs, held, near)
+
+
+def _mmr_end_witness(analysis, spans, ledger: Ledger) -> EndReading:
+    """The end of an MMR record (`_end_witness`: the last turning point of any run or candidate span `spans`) and
+    sigma_f's travel after it, on the ledger (one entry)."""
+    geometry, prep = analysis.geometry, analysis.prep
+    t_last = _end_witness(geometry, prep.t_yr, prep.angle_f, spans) if prep is not None else NAN
+    travel = edge_travel_rev(prep.t_yr, prep.angle_f, t_last, geometry.window[1], geometry.window) if prep is not None else NAN
+    ledger.compare('policy:end travel after the last turning point < 1 rev', travel, Op.LT, 1.0, 'rev', 'pol_end_travel_rev')
+    return EndReading(t_last, travel)
+
+
+def _end_arc(analysis) -> Optional[Tuple[float, float]]:
+    """The record's end arc as the stretch it is (rule end_arc_extend, W28 C14, card g01-7 A): when the tree capped a
+    non_resonant circulation record_ends_unresolved (after its last completed revolution sigma_f slows to an arc or a
+    stall longer than MMR_END_ARC_SLOWDOWN_FACTOR x its longest revolution, read with the thin band), the span from that
+    revolution (`final_regime_start_yr`) to the window's end; None otherwise. The policy reads it as a candidate span
+    'arc' (a non_resonant row with a candidate is at most medium) and the extend clause A5: the record ends before it
+    shows whether sigma circulates on or is captured. It replaces the cap, which the minimal policy turned into a flag
+    that nothing read (733736 1M-3+0+2 and 729890 9J-4+0-5 of FAIR run 3 stayed high without an action)."""
+    v, geometry = analysis.verdict, analysis.geometry
+    if geometry is None or str(Cap.RECORD_ENDS_UNRESOLVED) not in v.caps:
+        return None
+    start = v.final_regime_start_yr
+    if start is None or not math.isfinite(start) or not start < geometry.window[1]:
+        return None
+    return float(start), float(geometry.window[1])
 
 
 def _settle_mmr_episodes(analysis, outcome: _Outcome, settings: AnalysisSettings, near) -> List[Episode]:
@@ -1412,10 +1590,11 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
     status = Status(outcome.status)
     span = _span(analysis)
     episodes = _settle_mmr_episodes(analysis, outcome, settings, near)
+    core_id = analysis.decisive_episode_id  # the episode whose own cycles are the core (certain reads it)
     if outcome.n_cycles is not None:
         n, basis = outcome.n_cycles, outcome.n_basis
     elif status in LIBRATING_STATUSES and not outcome.veto:
-        n, basis = _counted_cycles(episodes, analysis.decisive_episode_id, status, settings)
+        n, basis, core_id = _counted_cycles(episodes, analysis.decisive_episode_id, status, settings, geometry)
     else:
         n, basis = NAN, ''
     end = _mmr_end(analysis, outcome, episodes, end, settings, ledger)
@@ -1427,6 +1606,7 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
         settings,
         leg_end=legs[2],
         half_end=any(h.edge == LEG_EDGE_END for h in held),
+        arc_end=outcome.end_arc is not None,
         insufficient_time=(outcome.angle_status or v.angle_status) == AngleStatus.INSUFFICIENT_TIME and status == Status.UNCERTAIN,
         has_turning_points=geometry is not None and len(geometry.turning_points) > 0,
         veto_need_yr=veto_need,
@@ -1439,11 +1619,11 @@ def _finish_mmr(analysis, outcome: _Outcome, settings, ledger, end: EndReading, 
         margin=_mmr_margin(analysis),
         veto_state=veto_state,
         stable=_mmr_stable(v),
-        core_cycles=core_cycles(geometry, analysis.decisive_episode_id),
+        core_cycles=core_cycles(geometry, core_id),
         veto=outcome.veto,
         veto_thin=outcome.veto_thin,
         second_capture=outcome.second_capture,
-        candidate=bool(outcome.candidates or outcome.candidate_spans),
+        candidate=bool(outcome.candidates or outcome.candidate_spans or outcome.end_arc),
         circulation_clear=_mmr_circulation_clear(v),
         force=mmr_force_shown(v) if status in (Status.RESONANT, Status.TRANSIENT) else '',
     )
@@ -1488,7 +1668,7 @@ def _result(outcome: _Outcome, ev: Evidence, action: Action, clause: str, inputs
         outcome.counted,
         outcome.candidates,
         tuple(outcome.counted_spans),
-        tuple(outcome.candidate_spans),
+        tuple(outcome.candidate_spans) + ((outcome.end_arc,) if outcome.end_arc else ()),
         ev.n_cycles,
         ev.margin == M_FULL,
         ev.veto_state,
@@ -1547,6 +1727,8 @@ def _mmr_extend_to(
     (`mmr.decide.extend_years`)."""
     if clause == CLAUSE_VETO:
         return mmr_decide.next_check(veto_need, span, settings)
+    if clause == CLAUSE_ARC:  # the end arc's own request (`mmr.decide.record_edges`): round_up(f_min T)
+        return mmr_decide.next_check(mmr_decide.min_extension_yr(span, settings), span, settings)
     n_last = end.n_last if math.isfinite(end.n_last) else 0.0
     if math.isfinite(end.period_dec_yr) and end.period_dec_yr > 0 and math.isfinite(span):
         estimate = span + max(settings.confidence_high_cycles - n_last, 1.0) * end.period_dec_yr
@@ -1623,7 +1805,7 @@ def _long_geometric(analysis, end: EndReading, revolution: float, span: float) -
         outcome.reason = Reason.BASELINE_NEEDED if outcome.status == Status.UNCERTAIN else outcome.reason
         return outcome
     if word == AngleStatus.INSUFFICIENT_TIME:
-        outcome = _insufficient(v, end, analysis.geometry)
+        outcome = _insufficient(v, end, analysis.geometry, getattr(analysis, 'prep', None))
         outcome.candidates = ids
         return outcome
     return _keep(v)
@@ -1729,6 +1911,7 @@ def _forced_small(gate, settings: AnalysisSettings, ledger: Ledger) -> bool:
 
 
 def _near(value: float, threshold: float, settings: AnalysisSettings) -> bool:
+    """`value` lies within CONFIDENCE_THIN_BAND (relative) of a positive `threshold`: the veto it decides is thin."""
     return bool(
         np.isfinite(value) and np.isfinite(threshold) and threshold > 0 and abs(value / threshold - 1.0) < settings.confidence_thin_band
     )
@@ -1752,7 +1935,7 @@ def _zlk_measured(analysis, geometric: _Outcome, gate, settings: AnalysisSetting
     if gate.outcome == 'undefined_phase' and np.isfinite(gate.rho_max):
         if ledger.compare('policy:veto zlk_free_e: rho_max < 1', gate.rho_max, Op.LT, 1.0, '', 'zlk_gate_rho_max'):
             if ei_failed:
-                return _zlk_veto(VETO_ZLK_FREE_E, _near_one(gate.rho_max, settings), ids)
+                return _zlk_veto(VETO_ZLK_FREE_E, _near(gate.rho_max, 1.0, settings), ids)
             return _zlk_objection(geometric, OBJECTION_ZLK_FREE_E)
     return None
 
@@ -1779,10 +1962,6 @@ def _zlk_no_verdict(geometric: _Outcome) -> _Outcome:
     return geometric
 
 
-def _near_one(value: float, settings: AnalysisSettings) -> bool:
-    return bool(np.isfinite(value) and abs(value - 1.0) < settings.confidence_thin_band)
-
-
 def _gate_cycles_thin(gate, settings: AnalysisSettings) -> bool:
     cycles = gate.n_cycles if gate.n_cycles is not None else NAN
     return bool(np.isfinite(cycles) and np.isfinite(gate.min_cycles) and cycles < gate.min_cycles * (1 + settings.confidence_thin_band))
@@ -1794,7 +1973,7 @@ def _free_e_pins(gate, word, settings: AnalysisSettings, ledger: Ledger) -> Opti
     angle (rho_episodes < 1 with the free omega turning >= ZLK_EPISODE_FREE_TURNS_PER_CYCLE per cycle). Returns
     (over the record, the deciding comparison is thin); None when the predicate does not hold."""
     if ledger.compare('policy:veto zlk_free_e: rho_max < 1', gate.rho_max, Op.LT, 1.0, '', 'zlk_gate_rho_max'):
-        return True, _near_one(gate.rho_max, settings)
+        return True, _near(gate.rho_max, 1.0, settings)
     if word != AngleStatus.EPISODIC:
         return None
     inside = ledger.compare('policy:veto zlk_free_e: rho_episodes < 1', gate.rho_episodes, Op.LT, 1.0, '', 'zlk_gate_rho_episodes')
@@ -1808,7 +1987,7 @@ def _free_e_pins(gate, word, settings: AnalysisSettings, ledger: Ledger) -> Opti
         setting='zlk_episode_free_turns_per_cycle',
     )
     if inside and turns:
-        return False, _near_one(gate.rho_episodes, settings) or turns.margin == Margin.THIN
+        return False, _near(gate.rho_episodes, 1.0, settings) or turns.margin == Margin.THIN
     return None
 
 
@@ -1883,11 +2062,14 @@ def _finish_long(analysis, outcome: _Outcome, settings: AnalysisSettings, ledger
     exit_seen = geometry is not None and str(Flag.EXIT_SUSPECTED) in geometry.flags
     entry_seen = geometry is not None and str(Flag.ENTRY_SUSPECTED) in geometry.flags
     seen = {'entry_seen': entry_seen, 'exit_seen': exit_seen}
-    n, basis = NAN, ''
+    n, basis, core_id = NAN, '', analysis.decisive_episode_id
     if episodes:
-        decisive = _decisive_or_longest(episodes, analysis.decisive_episode_id)
-        n = episode_cycles(decisive, settings, **seen)
-        basis = N_COVER if v.angle_status == AngleStatus.LIBRATION else N_EPISODE
+        # a libration: the covering (decisive) episode; separate episodes: the best-proven one, as for an MMR
+        covering = v.angle_status == AngleStatus.LIBRATION
+        counted = (
+            _decisive_or_longest(episodes, analysis.decisive_episode_id) if covering else best_episode(episodes, geometry, settings, **seen)
+        )
+        n, basis, core_id = episode_cycles(counted, settings, **seen), N_COVER if covering else N_EPISODE, counted.episode_id
     period = outcome.period_dec_yr if outcome.period_dec_yr is not None else float(analysis.decisive_period_yr)
     last = max(episodes, key=lambda e: e.t_end_yr, default=None)
     reaches = bool(
@@ -1941,7 +2123,7 @@ def _finish_long(analysis, outcome: _Outcome, settings: AnalysisSettings, ledger
         margin=_long_margin(analysis, settings),
         veto_state=_long_veto_state(analysis, outcome),
         stable=_margin_full(v.margins.get('F')) and str(Flag.FILTER_TOO_SLOW) not in v.flags,
-        core_cycles=core_cycles(geometry, analysis.decisive_episode_id),
+        core_cycles=core_cycles(geometry, core_id),
         veto=outcome.veto,
         veto_thin=outcome.veto_thin,
         # a vetoed long-period row draws its episodes without a stability test (spec §4), so they do not lower the

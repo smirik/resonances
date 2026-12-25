@@ -146,12 +146,18 @@ def agreement(summary: pd.DataFrame, author: Optional[pd.DataFrame] = None) -> p
     frame = frame.merge(labels, on='example_id', how='left').merge(author, on='example_id', how='left')
     frame['old_status'] = frame['proposed_bucket'].fillna('').map(bio.status_spelling)
     labelled = frame['author_status'].fillna('') != ''
-    frame['status_agrees'] = (frame['status'] == frame['author_status']).where(labelled)
-    frame['angle_agrees'] = (frame['angle_status'] == frame['author_angle_status']).where(
+    frame['status_agrees'] = _accepts(frame['status'], frame['author_status']).where(labelled)
+    frame['angle_agrees'] = _accepts(frame['angle_status'], frame['author_angle_status']).where(
         labelled & (frame['author_angle_status'].fillna('') != '')
     )
-    frame['confidence_agrees'] = (frame['confidence'].fillna('') == frame['author_confidence'].fillna('')).where(labelled)
+    frame['confidence_agrees'] = _accepts(frame['confidence'].fillna(''), frame['author_confidence'].fillna('')).where(labelled)
     return frame
+
+
+def _accepts(values: pd.Series, labels: pd.Series) -> pd.Series:
+    """The package value is the label, or one of the label's alternatives `a|b` (the author accepts either reading:
+    16017 7S-1's angle, episodic|circulation, 2026-11-27)."""
+    return pd.Series([str(v) in str(l).split('|') for v, l in zip(values.fillna(''), labels.fillna(''))], index=values.index)
 
 
 def print_report(frame: pd.DataFrame, summary: pd.DataFrame, timings: List[Dict[str, Any]]) -> None:

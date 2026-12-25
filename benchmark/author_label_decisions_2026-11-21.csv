@@ -1,0 +1,4 @@
+example_id,status,confidence,angle_status,source
+mmr2__709123__2J-1+0-1__stage1-20kyr,resonant,high,libration,author:2026-11-21
+mmr2__13060__5S-2+0-3,non_resonant,,,author:2026-11-21
+mmr2__523683__2U-9+0+7__stage1-50kyr,uncertain,,insufficient_time,author:2026-11-21

@@ -140,7 +140,9 @@ def test_482824_fails_f_outside_the_well():
 
     # W20's stall cut (LIBRATION_REGIME_CUTS) splits 482824's long rejected run and the decisive episode moves to the
     # 10-TP stall at 33.7-56.6 kyr; the numbers below are those of the episode before the cut
-    strength = analyse_mmr(io.load_series(example), replace(SETTINGS, libration_regime_cuts=False)).strength
+    # with P3 (v1.1.0 round 3b): sigma swings about the theory's top, crossings both ways, so nothing is rejected
+    settings = replace(SETTINGS, libration_regime_cuts=False)
+    strength = analyse_mmr(io.load_series(example), settings).strength
     assert strength.check == CheckValue.FAIL and strength.not_measured_reason == st.REASON_CENTRE_OUTSIDE_WELL
     assert strength.n_consistent == 0 and strength.n_evaluations == SETTINGS.mmr_strength_snapshots
     assert strength.ratio_min == pytest.approx(7.81, rel=0.02)  # in range by itself: the well rule decides

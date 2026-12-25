@@ -1,7 +1,7 @@
 # resonance/analysis/mmr — the MMR analysis
 
 `analyse_mmr` runs the steps below on one record; `decide.py`'s module docstring is the full tree (G0–G6, the 5x/6x
-leaves). Each rule ID here names the date the author accepted it (`benchmark/DECISIONS.md`) and the setting that
+leaves). Each rule ID here names the date the author accepted it (the decision log; `dev/decisions.md`) and the setting that
 holds its convention. Reasons and rejected alternatives: `dev/decisions.md`, `dev/rejected.md`.
 
 ## Steps (one line each)
@@ -90,7 +90,7 @@ guards) → io.
   is Codex's (a floor-uncertain run counts only when the planet's force is seen moving it). G1f reads it too
   (`preprocess._coorbital_profile_floor` takes any finite floor). Moves (264 co-orbitals): see dev/decisions.md.
 - **1:1 coverage audit** (`coverage_audit.py`, `analyse._coverage_audit`; `MMR_COORBITAL_COVERAGE_AUDIT`,
-  `MMR_COORBITAL_AUDIT_*`): the only step after the policy, prograde 1:1 only, flags and aud_* columns, never a
+  `MMR_COORBITAL_AUDIT_*`): after the policy with G1w (`_forced_wave_scale`, the one step after it that can change a status), prograde 1:1 only, flags and aud_* columns, never a
   status. Layer I `floor_contradiction` (flag floor_above_own_loop, no threshold): an accepted below_period_floor run
   whose floor exceeds its loop (median over its pairs; a not_reflection run: its first pair's, kept for cost), or a G1q pass rejected for a floor reason
   (`FLOOR_REJECTIONS`: not keeps_outside, not not_accepted:*) whose stay's loop (>= 2 turns) is below the QS floor. Layer II
@@ -122,11 +122,21 @@ guards) → io.
   barely changes |da| (the potential, not the kick, sets the speed there); the force gate moves 6 rows (138175, WZ12,
   JX1, CL1, VH2, TD); 2022 AP1's legs overlap its accepted (below-floor) run, so it stays non_resonant.
 - `strength`: two-body = curvature of the directly averaged potential at the occupied centre (`averaged_potential`,
-  method `direct_averaging`; only swings inside that well count), or the resonant harmonic in extended precision
+  method `direct_averaging`; only swings inside that well count; an episode accepted in psi is read in its well's
+  frame, `well_frame`: psi's own half-cycle shifted by c(t), the descent seeded at c(t), round 9 step 4a, 46598
+  10J-3; `plotting/well_snapshots` reads the same frame), or the resonant harmonic in extended precision
   (`direct_harmonic`) when double precision resolves no well; `DIRECT_METHODS` holds these two (a measurement).
   Three-body and 1:1 = `eq_scale`, an order estimate μμe^q used only for median e < `MMR_STRENGTH_E_MAX` (0.3) and no
   crossing of the term's planets; implausible only when the residual ratio / B² of the small-divisor envelope still
   exceeds the implausibility factor (B ≤ n·min(P, P_cyc)/2π since W22, R-DIV; rule 5s, else 5s* uncertain).
+  Display only (2026-11-27, the figure's expected libration period of every row): `deepest_well_period` → columns
+  `str_P_deep_theory_min/max_kyr`, `str_deep_centre_deg`, `str_deep_reason`: T0_th at the global minimum of ⟨D⟩ at the
+  snapshots of the geometry's window, no observed swing read, double precision only (~10 ms; a well needing
+  extended precision is a reason, not the ~1 s/snapshot mp harmonic). No decision reads them.
+- `stall` (v1.1.0 2026-11-27, the author on 476403 11J-5; `MMR_STALL_SMOOTHING_REV`; `analyse._stall_diagnostic`
+  after the policy): a circulating row's longest stall (slower than its mean circulation for >= half a mean
+  revolution) and its rate budget, columns `stl_*` (`stl_a_answer`: the share of p varpi_dot's change a answers; 1 a
+  libration, 0 kinematic); the Why of a circulation prints it (`verdict_column_why._stall_words`). No decision reads it.
 - `centre_track`: the moving minimum c(t) of that potential along the record; a run whose centre moves is tested in
   ψ = σ − c(t) (subtype `moving_centre`, its L4 fitted in ψ; R0's period law in the full well). At a σ turning point
   ψ̇ = −ċ, so R0 carries ċ²/2.
@@ -167,6 +177,15 @@ guards) → io.
   β moves 63° < the half-amplitude 94°, step 1 keeps no member. Traps: "theory travel > half-amplitude" as the
   composite test flags clean 3J-2/3J-1 librations (1162: 66° over 100 kyr against 51°); "flattest ≥ ½ range(β)" flags
   2003 SL215 8J-3 (61° against 162° for the next): a dominant member is told by its neighbours, not by its own drift.
+- Nodal winners accepted (v1.1.0 2026-11-27, `MMR_SUBRESONANCE_NODAL_ACCEPT`; the author on 462672 8J-3): a nodal
+  member that wins the scan of a two- or three-body angle is a derived row (`analyse._derived`, its series in the invariable plane) and rule C gives
+  the catalogue row its status and resonant_argument (462672 -> resonant via 8J-3-1+0+0-4); test E (the planar
+  multiplet's |P|) rejects planar members only. Three-body nodal winners accepted too since round 3c (the author:
+  2003 UG22 8M-4S-7 via 8M-4S-7+0+1+0+0+1+1, resonant/certain; a three-body strength is only an order of magnitude). Trap: 462672's acceptance needs P3's lifted episodes as scan windows (without
+  them test A is not measured: undetermined). With the switch off: the old `nodal_subresonance_candidate`.
+- Item 7, the frame's mu (`context.PRIMARY_MASS_RATIO`, `gm_primary`; set per record by `analyse_mmr` from
+  `MMRSeries.primary_mass_ratio`, `data.frames.primary_mass_ratio`): every a <-> n of a Jacobi record uses G (M_sun +
+  the planets interior to it); heliocentric records stay bit for bit (ratio 1). The planet's own G m_P stays GM_SUN x mu.
 - `owner`: catalogue longitudes when a planet's λ is not saved (confidence ≤ medium); `run_owner` = `search_owner`,
   again on `MMR_OWNER_SHORT_WINDOW_CYCLES` windows when σ has too few 3.5-P windows (W33, flag `owner_short_windows`;
   owner-local settings, the response keeps its windows; 385533 300 kyr, 463, 7343 → certain); stage 3 (2026-11-05,
@@ -179,7 +198,15 @@ guards) → io.
   saved longitudes. A candidate owner is tested by the multiplet law (coherent coefficients), never by a bare frequency
   coincidence.
 - `decide`: rule C, an accepted member of the multiplet gives the catalogue row its status (the member of the decisive
-  episode's window, A6b).
+  episode's window, A6b); never more than the libration it carries: a catalogue angle covering the record by itself
+  (libration or G2u union, `catalogue_covers`) whose member's row does not keeps its own reading (v1.1.0 2026-11-27,
+  642537 8J-3 50 kyr: transient -> resonant; the member's own row stays transient, `multiplet_status` resonant).
+  Round 9 (the author's 1b): `status` stays the commensurability's answer; `argument_status`/`_confidence`/`_reason`
+  are the row's own angle (`analyse._argument_reading`: on a rule-C catalogue row, `verdict.borrowed_from_member`, the
+  angle analysed again outermost with `scan_subresonances=False`, policy included, the second analysis dropped; on
+  every other row its own status). 462672 8J-3+0-5 reads transient/high on its own (its stretches about a centre that
+  turns ~7 times are read in the moving well). The figure's plaque is that own reading, the multiplet line under it
+  (`verdict_column_mmr.multiplet_line`).
 - `roles` (A3a, W28, cards g04-6, g06-1..3, g05-3): splits the decision's other key (`StatusDecision.owner`) by role
   after the status: `owner` only an owner or driver that covers the deciding episode; an owner F7/P2 refused →
   `neighbours` (blocks of its regimes before/during/after the own episodes, by midpoint); a rule C member →
@@ -201,7 +228,7 @@ guards) → io.
 - **W34 stays** (`verdict_text.Episodes.stay_text`, the author's bounds on 2003 TG2 100 kyr): the text names the longest
   rejected centre-moves run as a stay (14.1-25 kyr: a ±2° ripple whose centre moves 65°). A rule that counted a slow
   swing instead of a ripple riding on it (1580) was built and removed the same day: it fired on 1580 only (the
-  author, W34 bounds B: «может, тогда это вообще излишне?»).
+  author, W34 bounds B: perhaps it is not needed at all).
 - **W31 floor thin band** (`_eligible_floor`, `analyse.CONVENTION_FLOOR`): the conventional floor
   `MMR_LIBRATION_PERIOD_MIN_YR` is read less `CONFIDENCE_THIN_BAND` in the eligibility and the libration image; a
   measured floor (a co-orbital's tadpole or loop period) as it is (2022 AP1). 2001 WK15 (142.9 yr) → one libration.
@@ -293,13 +320,60 @@ guards) → io.
   libration, identity failing through aliasing on 1 yr, 4 turns, author resonant/high). Moves: YG1 20 kyr →
   insufficient_time/arc extend 50 kyr; 2002 BG 1E-10S-1 kinematic_drift → implausible_strength (still non_resonant);
   523683 ripple set aside (B6c finishes it).
+- **F6g planetary-inequality ripple** (v1.1.0 2026-11-28, every inequality since 2026-11-29 (the author: for all of them),
+  `decide.planet_inequality_waves`, rule `planet_inequality_ripple`, `MMR_PLANET_INEQUALITY_RIPPLE`): after F6 and B6b,
+  an accepted run < 45° at the period of any `const.PLANET_NEAR_COMMENSURABILITIES` term
+  (`Context.near_commensurability_periods_yr`, within `MMR_KIN_PERIOD_TOL`, the nearest names it; whichever planets
+  the angle holds) strong enough to force a wave (`const.PLANET_INEQUALITY_DLAMBDA_ARCSEC` >=
+  `MMR_PLANET_INEQUALITY_MIN_ARCSEC`: GI 2808", U-N 1:2 301"; S-U 1:3, J-U 1:7, V-E 8:13 at 1.5-4.5" took 2003 TG2's
+  1110-yr episode and 16126's 512-yr one by period coincidence in the ungated try) whose identity does not pass goes to `Geometry.forced_waves` (`ForcedWave.inequality` = the key,
+  also the route; it IS an F6 wave: counted in `geo_n_forced_wave_*`, column `geo_forced_wave_route`; words and the
+  argument (2J−5S, 8V−13E, ...) in `verdict_vocab.PLANET_INEQUALITIES`). Shared loop with B6b: `_small_unconfirmed`. Not record-covering, not
+  1:1. 1036 3M-8J-4 → non_resonant (the author). The planets' own ripple is removed before (`remove_planet_ripple`):
+  what remains is the body's forced response, so no amplitude bound is applied.
+- **Edge step cut** (`geometry._cut_edge_step`, `_edge_step_pieces`, rule `edge_step_cut`, `LIBRATION_EDGE_STEP_CUT`,
+  MMR only, the last cut of `_moving_centre_pieces` after the regime cuts): a short tail (< a measured centre's TPs)
+  that leaves the core's band is cut off when it is another regime: two-body with P3, `residence.EdgeBarrier.passage`
+  (sigma_f over the outer barrier between the core's boundary TP and the tail's first, the well valid and adiabatic
+  there, the tail staying in the new cell; Codex 2026-11-29: no passage = no cut, never a proof of modulation); None
+  (well not readable) or no P3 (three-body: 1865) -> the swing ratio `LIBRATION_EDGE_STEP_SWING_RATIO`, geometric
+  segmentation. P3's residences are measured BEFORE `_find_episodes` (`geometry._well_residences`; they read no
+  episode) and applied after. The tail is always `edge`, even when a lone cycle of it would pass (1865 5E+4M-8: the
+  3-TP tail read a cycle of its own).
+- **Union gap in the moving well** (`geometry.gap_in_well`, `_gap_joins`, rule `union_gap_in_well`,
+  `LIBRATION_UNION_GAP_IN_WELL`, v1.1.0 2026-11-28): a G2u gap that fails the band test in sigma joins when the P3
+  residences show no barrier crossing (valid or merged) between the facing TPs, the well valid at every node there, and
+  `span_ranges_in_well` of the gap < 2pi. Needs `Geometry.well_residences` (catalogue two-body row, P3 on). 315180
+  11J-5 → resonant (author: one libration). Since round 9 step 4a it fires on no benchmark or run-3 row: 315180's gap
+  holds type-B revolutions of psi and is lifted (its per-record test reads the gap in the well or a lift, the author 2026-12-01).
+- **P2 on one unfinished arc** (`policy._outside_well_arc`, `_slow_swing_baseline`, `MMR_OUTSIDE_WELL_ARC`): an
+  uncertain row with flag outside_well whose window is one `unfinished_arc` and whose slow swing holds G5w (the tree
+  measures it: `analyse._slow_swing_arc` -> `MMRAnalysis.slow_swing_arc_baseline`, None without G5w; without it a
+  longer record decides nothing: the synthetic libration about the potential's top, `test_w9_strength`, keeps its
+  word) gets insufficient_time; the baseline is the tree's arc reading with G5w's cycles (the policy computes nothing),
+  which fires
+  slow_swing_in_well on the geometry AND the verdict: the policy runs after `rules_fired` was copied). 523683 2U-9 100
+  kyr: the 3.68-kyr ripple at 62-72 kyr passes the identity (any forced a-wave does), so B6b does not take it.
+- **Well exit before a jump** (`analyse.well_exit_columns`, columns `geo_well_exit_*`, display only): the caveat of
+  `last_regime_after_jump` names where a leaves the last pre-jump episode's well (`verdict_vocab.WELL_EXIT_CAVEAT`).
 - **W28 B6c G5w slow swing in the well** (`slow_swing.py`, `decide._g5w`, `baseline_cycles`; cards g07-5/g07-6 A,
   rule `slow_swing_in_well`, `MMR_SLOW_SWING_IN_WELL`, `MMR_EXTEND_SLOW_CYCLES`): two interior turns of the slow
   centre within a turn, the slow identity passing and the half-swing's a swing and period 2 (t2 − t1) within
   √`MMR_STRENGTH_CHECK_RATIO` of the directly averaged pendulum at its amplitude (T0_th F(A), 2 ω0 sin(A/2)/|c|) →
   insufficient_time/arc, after G5a (instead of drift) and before the ripple/few_cycles G6; the extension asks for 3
   slow periods. Unmeasured (three-body, 1:1, one turn) changes nothing: 101703/142694 stay drift. Moves: 523683
-  extend 400 kyr; 385458 9N-17 100 kyr few_cycles 200 kyr → arc 300 kyr.
+  extend 400 kyr; 385458 9N-17 100 kyr few_cycles 200 kyr → arc 300 kyr. G2c is not tried after G5w
+  (`decide.slow_swing_decided`, 2026-11-28): on 385458's Jacobi record the fine scale has no ripple, G2c read the two
+  slow turns as 1.78 cycles (resonant/low).
+- **G1w forced-wave scale** (v1.1.0, 2026-11-21; `analyse._forced_wave_scale`, rule `forced_wave_scale`,
+  `MMR_FORCED_WAVE_SCALE`; the author: of two scales the one consistent with the theoretical strength): in the
+  OUTERMOST `analyse_mmr`, after the policy, when the policy's veto is `forced_wave` on a two-body non-1:1 angle, the
+  angle is analysed again (outer call, policy included, the rule off, no G2c/G1q/G1f) at T0_th/√ratio /
+  `FILTER_MIN_LIBRATION_CUTOFFS` (T0_th = the record's `strength.period_theory_yr`); kept only when resonant or
+  transient, no veto, F passes by direct averaging. The trigger is the measured veto, never T_obs < T0 (rejected).
+  Moves only 523616 5M-4 (non_resonant/medium → transient/high, episodes 1.1-8.4 and 9.7-10.4 kyr at 711 yr); the four
+  forced-wave rows of the benchmark are three-body. The level depends on the cutoff (400-620 yr: low, L4 fails): the
+  cutoff comes from the theory, never tuned.
 - **W28 B5 G1f sub-floor pass** (`analyse._subfloor_pass`, `subfloor_eligible`, `subfloor_conditions`; card g08-2 B,
   rule `subfloor_pass`, `MMR_SUBFLOOR_PASS`): the 150-yr floor stays; a two-body non-1:1 angle without a libration
   (after G1q, before G2c, first pass only) is analysed again at max(T0_th/√`MMR_STRENGTH_CHECK_RATIO`, 2 dt ×
@@ -349,7 +423,12 @@ guards) → io.
   librating episode in it) → final_regime arc/stall, flag `extend_time` forward, cap `record_ends_unresolved` (≤
   medium) only on non_resonant/circulation; a start slowdown, one edge reflection, a G4c LEG_EXTEND edge leg and a G4h
   edge half-libration → the flag only (`Verdict.extend_direction` forward/backward/both, `extend_to_years` =
-  round_up(2T) unless action extend). No status or level from the flag (scratch ledger). Traps: the last revolution as
+  round_up(2T) unless action extend). No status or level from the flag alone (scratch ledger). Both conventions are
+  read with the thin band (`Ledger.compare_setting_within_band`, round 9, the author's 5a): 733736 1M-3+0+2 (FAIR run
+  3, 1.993 against 2) holds; the cap's stretch is written again on the row's ledger. The minimal policy reads the cap
+  (`policy._end_arc`): the arc a candidate span 'arc' (non_resonant at most medium) and extend clause A5 (A1/A2/A5 =
+  C14's leg/half/slowdown); before round 9 the cap was a flag nothing read (729890 9J-4 held, high, no action).
+  Benchmark: no row has the cap. Traps: the last revolution as
   the reference made 2017 XF62 20 kyr (certain) a slowdown at 1.005 ×; the factor 1 is the bound of a steady
   circulation only.
 - **W28 B7 G2c scale ladder** (`analyse._at_ladder_scale`, `_libration_period`, `_slow_scale_cap`;
@@ -383,6 +462,53 @@ guards) → io.
   high) took K3s and lost the cap exemption (→ medium); a centre-scale run of a librating angle at its own period is
   that libration again (6489 3J-1, W_c 182 yr). 153 3J-2 (resonant/high) has a kinematic slow scale (g − g5,
   identified): reported, never demoted.
+- **G2c guard** (`analyse._held_centre_scale`, `_centre_scale_guard`, `_HeldCentreScale`, `_displaced_columns`;
+  `decide.OBJECTION_LEAVES`, `objection_leaf`, `centre_scale_displaced`; rule `centre_scale_displaced`,
+  `LIBRATION_CENTRE_SCALE_OBJECTION_GUARD`; the author 2026-11-20 on 709123 2J-1): a G2c analysis whose tree left the
+  origin unknown on an objection leaf (5a, 5a*, 5b, 5e, 5f, 5g, 5o; the same set the policy reads as a measured
+  objection) is held, not returned; the fine pass decides, and its verdict stays when its origin is dynamic: G2c's
+  slow runs (`seen`) become the slow scale, the held reading goes to `geo_cs_displaced_*` and the ledger. Otherwise the
+  held analysis is returned unchanged and the G2a cuts the fine pass made after the hold are dropped (`_return_held`).
+  A G1q/G1f pass (no W_c) and a coarse origin dynamic/kinematic or a 5n/5x/5u leaf keep G2c's precedence. The A1
+  second pass gets the held analysis through `_InducedPass.held` (its `seen` is empty: the slow scale there falls
+  back to c(t)). Memory: the held analysis keeps its arrays until the fine pass decides (objection-coarse rows only:
+  EH16 ×2, TX9 ×2 on the benchmark). Moves: 709123 resonant/low → resonant/high (P_cyc 458 yr, slow 3.26 kyr g − g5);
+  the 22 G2c rows unchanged. Trap: the benchmark record needs the planets the run saved (`extract_existing.py
+  --all-planets`): with Jupiter alone the owner search sees no 5S-1 candidate, W is full and the level is certain.
+- **near_separatrix, cause fix** (the author 2026-11-20, answer 3: yes, through the cause; design
+  `docs/physics/geometry.md` near the separatrix and the separatrix zone). Zone: `zone.external_cutoff_yr`
+  (LIBRATION_CENTRE_CYCLES x P_own, `record_period`) passed to `best_members` and `eccentricity_modulation` (both
+  default to the old reading without a period): e of a circulation is low-passed there (its oscillation held within
+  a cutoff of the edges); the members' offset too, and a planet counts when identified (superseded rules: next
+  bullet); a record unresolved at that cutoff gives `Modulation.external_unresolved` (e = its mean: zone [1, 1], flag
+  zone_external_unresolved, never zone None: 523899 would drop). That rule is the ZONE's only (`zone.modulations`:
+  the zone's modulation and the frames'): `candidate_frames` (and `episode_r0`) get the members' own fit at P_c
+  (`best_members` without a period) whenever it passes mmr_force_multi_gain, else the zone's modulation; the zone,
+  its flags and the sep_modulation_* columns read the zone's. Pattern B (`geometry.pattern_b`, also the x2 guard's
+  `preprocess` call, both with V_E): per turn, at the top + `r_pend(h) - r_min > LIBRATION_STALL_RATE_TOL`
+  (`rotating_branch_rate`, V_E's own branch for several harmonics) + `h_top <= h_hi + z sigma_h`
+  (`top_passages`, next bullet); G3 reads `counted_fraction` (ledger line, column `geo_stall_counted_fraction`). The x2
+  guard compares `stall` only on a record without librating episodes (`decide.librating_episodes` empty, as G3;
+  `filter_sensitivity(compare_stall=)`, else not_checked): pattern B is a no-episode reading. Moves: 564160 3N-4
+  100 kyr near_separatrix → non_resonant/certain, 145480 1N-4 1 Myr non_resonant → near_separatrix/medium (both
+  confirmed by the author 2026-11-20, labels); the 2J-1 pilot (731025, 761750, 832620, 881181) → circulation; 523899 stays (reversing turns). Traps: the variant measured
+  first had no edge hold (the own line came back within a cutoff of each edge); applied to the frames too, the
+  one-turn rule and the low-pass removed the members' frame in which R0 passed (10 rows: UG22 10E-17 and 5M-9S-4,
+  117306 11M-20, 10123, 115978, 433 0.5-yr step, 17886, 48017, 285637), and 17886 36M-61 went medium → low; comparing
+  `stall` on episodic rows flipped it on turns that reverse inside a libration (17445 5J-2S-2: x2 0.92, x1 0.58 →
+  filter_sensitive, tree level high → medium). The free cosine pendulum above the separatrix is a circulation
+  ('Btoptol'; 'Bor' would keep it: open question).
+- **near_separatrix, Codex review of 84af9cd** (F1-F5, `tmp/fair-borderline/codex-review-84af9cd/REVIEW.md`): the top
+  passage is measured on the turn's samples (`geometry.top_passages`: h at the slowest sample in V_E and the frame of
+  the energies; a reversal at the top read at its turning point, V/depth <= 1, column `geo_stall_reversed_fraction`);
+  the turn is found and placed on sigma, the frame enters the energy only (a phase converted into a moving-well frame
+  is noise: 12218 stall_phase_R 0.99 -> 0.28). Members for the zone when identified (`zone.members_held_out_gain`:
+  in-sample gain and the gain on alternate blocks of the offset's cutoff, both >= mmr_force_multi_gain; flag
+  zone_members_unresolved when only in sample), not by how far the offset sweeps. Trap: time halves make a multiplet
+  of many members extrapolate W over half of beta's circle (31935 9M-16: -1772 by halves, 0.66 by blocks; 17886
+  36M-61: -2495 by blocks too, unresolved). e^q: one trend fit inside the edge-free window gives dK/K and Omega^2, the
+  oscillation (not e) is held at the edges (`modulation_from_eccentricity(fit_mask=, hold=)`); the resolution check
+  reads the effective window max(external, W_c) on every branch, q != 0 only.
 - **W28 q-2 b** `full_support_caps`: an own-dynamics resonant/transient/near_separatrix verdict is high only when one of
   `FULL_SUPPORT_MARGINS` (L4 incl. the 1:1 law, R0, F direct) is full, else cap `no_full_physics_support` (≤ medium;
   `MMR_HIGH_NEEDS_FULL_SUPPORT`); skipped when all physics is not_measured (that cap already says so).
@@ -402,7 +528,9 @@ guards) → io.
   centre-turn prominence p_c that qualified the scale (`LIBRATION_CENTRE_SCALE_TP_AT_CENTRE`; children inherit W_c and
   the raised floor); `_union_guard`/`_rejected_columns`: the G2c analysis the union guard rejected is kept in
   `geo_cs_rej_*`, `geo_union_word_centre_scale` = 1 only when the word was rewritten (2003 TX9: one episode
-  2.21–17.49 kyr, uncertain by 5e). Fragile: at p_c 7° or 16° TX9's W_c changes (strict xfail).
+  2.21–17.49 kyr, uncertain by 5e). Fragile: the reading holds for p_c 8–15° (W_c 1.11 kyr); at 7° or 16° TX9's W_c
+  changes and the precheck finds no covering episode (strict xfail; the author 2026-12-01: resonant over the whole
+  record, perhaps two episodes, a large-amplitude start and a small-amplitude rest; a fix only if simple: deferred).
 - **`far_circulation`**: a non_resonant circulation ≥ `MMR_FAR_FROM_RES_FACTOR` a-scales from a* is not graded on the
   10° step rule: it can reach certain.
 - **`short_period_caps`** (`analyse.py`): the cap `short_period_aliased` stays on every record whose step folds short

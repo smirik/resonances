@@ -4,7 +4,7 @@ For every candidates.csv row with needs_integration != 'yes' and a data_path to 
 data/examples/<example_id>/ (series.csv.gz, meta.json, planets link) per ../LAYOUT.md, add the row to
 labels.csv, and log every candidate that was not extracted, with the reason, to extract_report.csv.
 
-    uv run python benchmark/tools/extract_existing.py [--only c0001,c0002] [--runs substr]
+    uv run python benchmark/tools/extract_existing.py [--only c0001,c0002] [--runs substr] [--all-planets]
 
 Secular angles are rebuilt with the current package from the body's elements at full resolution
 (`build_proper_angle_series`, unreduced and reduced; measured planet phases when the run saved the
@@ -46,7 +46,7 @@ from resonances.secular.proper_angle import calc_proper_angle_series  # noqa: E4
 CANDIDATES = io.BENCH / 'candidates.csv'
 REPORT = io.BENCH / 'extract_report.csv'
 FIXTURE_DIR = io.REPO / 'tests' / 'fixtures' / 'free-omega'
-V4_DIR = io.REPO / 'experiments/2026-09-binary-asteroids/output/secular-10myr-v4'
+V4_DIR = io.INPUTS / 'secular-10myr-v4'  # the pairs' 10-Myr secular run v4 (summaries; inputs/README.md)
 
 # Candidate rows whose resonance names several angles: each becomes its own example.
 EXPANSIONS = {'z1/z2 angles': ['g-g6+s-s6', '2(g-g6)+(s-s6)']}
@@ -579,6 +579,9 @@ def build_example(row, key: str, run: Run, df: pd.DataFrame, data_path: Path, pl
         raise ValueError('time column is not monotonic')
 
     cfg = run.config
+    if not cfg.get('elements_frame'):
+        # a run saved before ELEMENTS_FRAME (1.1.0) holds heliocentric elements: the benchmark keeps no such record
+        raise LookupError(f'{run.run_id}: the run records no elements_frame (before 1.1.0): integrate it again (reintegrate.py)')
     name = str(row.name)
     meta = {
         'candidate_id': row.id,
@@ -598,6 +601,7 @@ def build_example(row, key: str, run: Run, df: pd.DataFrame, data_path: Path, pl
             'elements_source': cfg.get('source'),
             'planets': run.planets(),
             'moon': run.moon(),
+            'elements_frame': cfg['elements_frame'],  # the run's simulation.json (data/frames.py)
             'source_Nout': cfg.get('Nout'),
             'secular_phases': phases,
             'decimation': decimation,
@@ -654,6 +658,12 @@ def main() -> int:
     ap.add_argument('--only', help='comma-separated candidate ids')
     ap.add_argument('--runs', help='only data paths containing this substring')
     ap.add_argument('--no-sha', action='store_true', help='skip sha256 of source files')
+    ap.add_argument(
+        '--all-planets',
+        action='store_true',
+        help='MMR runs keep every planet the run saved, not only those of the examples\' resonances (the owner search '
+        'and the subresonance scan read the other planets: a record labelled on the full run)',
+    )
     args = ap.parse_args()
 
     cand = pd.read_csv(CANDIDATES, dtype={'name': str})
@@ -704,8 +714,8 @@ def main() -> int:
         io.log(f'run {run_id}: {len(items)} candidate rows')
         load_statuses(run, {str(r.name) for r, *_ in items})
 
-        # planets: MMR runs keep the planets the examples' resonances use; secular runs keep all
-        planets_needed = set()
+        # planets: MMR runs keep the planets the examples' resonances use (all with --all-planets); secular runs keep all
+        planets_needed = set(run.planet_files) if args.all_planets else set()
         for _row, _path, keys, _base in items:
             for k in keys:
                 try:
@@ -744,6 +754,11 @@ def main() -> int:
                     if eid in seen_ids and seen_ids[eid][1] == path:
                         report.append(dict(base, status='skipped', reason=f'same series as {seen_ids[eid][0]} ({key})', example_id=eid))
                         continue
+                    if eid not in seen_ids:
+                        # an example of another candidate already on disk (one outside --only): never overwrite it
+                        meta_path = io.EXAMPLES / eid / 'meta.json'
+                        if meta_path.exists() and json.loads(meta_path.read_text()).get('candidate_id') not in (None, row.id):
+                            seen_ids[eid] = (json.loads(meta_path.read_text())['candidate_id'], None)
                     if eid in seen_ids:
                         variant = run_id
                         eid = io.make_example_id(row.rtype, row.name, key, variant)

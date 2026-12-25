@@ -21,6 +21,9 @@ from resonances.resonance.analysis.settings import AnalysisSettings
 # units divided by 2 pi and carry rounding, a decimated or reversed record does not change the step.
 DEFAULT_GRID_RTOL = AnalysisSettings.__dataclass_fields__['filter_grid_rtol'].default
 NAN = float('nan')
+# A cutoff this close below two steps (relative) is two steps: rounding of time-stamp differences (a period read as
+# t[i+4] - t[i] against the median step; 6e-14 on 100 kyr at 15.9 yr), never a physical choice.
+NYQUIST_ROUNDING_RTOL = 1e-9
 # Results each memoised function keeps inside one record's `record_memo` (most recent first out of the store last).
 # Two cover the repeats (37087: response_series 206 of 212 calls repeated, band_pass 203 of 211); each entry holds
 # up to four N-arrays, so the store stays per record and small (W23 P2: unscoped, 88710_c3 rose 1280 -> 2084 MB).
@@ -171,16 +174,21 @@ def lowpass(
 
     `butter(order, 1/cutoff_yr, fs=1/dt, output='sos')` + `sosfiltfilt`; with `detrend` the least-squares
     line is removed first and added back (angles, slow drifts). Same length and unit as the input.
+    A cutoff of two steps (the Nyquist period) up to rounding (NYQUIST_ROUNDING_RTOL) returns a copy of the series:
+    the Butterworth tends to the identity there, and a sampled series holds nothing shorter (a band edge at P/f = 2 dt,
+    a period of 4 steps, lands a rounding error below it: 31.83701836630098 against 31.8370183663028 yr).
     Raises ValueError for a non-uniform grid (a step off the median by more than `grid_rtol`, default
-    FILTER_GRID_RTOL) or a cutoff shorter than two steps.
+    FILTER_GRID_RTOL) or a cutoff shorter than two steps beyond rounding.
     """
     t = np.asarray(t_yr, dtype=float)
     x = np.asarray(series, dtype=float)
     if x.shape != t.shape:
         raise ValueError('series and times differ in length')
     step = _uniform_step(t, DEFAULT_GRID_RTOL if grid_rtol is None else grid_rtol)
-    if not np.isfinite(cutoff_yr) or cutoff_yr <= 2 * step:
+    if not np.isfinite(cutoff_yr) or cutoff_yr < 2 * step * (1 - NYQUIST_ROUNDING_RTOL):
         raise ValueError(f'cutoff {cutoff_yr} yr is not longer than two steps ({2 * step} yr)')
+    if cutoff_yr <= 2 * step:
+        return x.copy()
     sos = signal.butter(order, 1.0 / cutoff_yr, btype='low', fs=1.0 / step, output='sos')
     # the default padding needs more samples than a very short record has
     padlen = min(3 * (2 * len(sos) + 1), len(x) - 1)
@@ -212,7 +220,7 @@ def lowpass_with(t_yr: np.ndarray, series: np.ndarray, cutoff_yr: float, setting
 
 
 def lowpass_or_none(t_yr: np.ndarray, series: np.ndarray, cutoff_yr: float, settings: AnalysisSettings) -> Optional[np.ndarray]:
-    """`lowpass_with`; None where it raises (a grid that is not uniform, a cutoff not longer than two steps)."""
+    """`lowpass_with`; None where it raises (a grid that is not uniform, a cutoff shorter than two steps)."""
     try:
         return lowpass_with(t_yr, series, cutoff_yr, settings)
     except ValueError:

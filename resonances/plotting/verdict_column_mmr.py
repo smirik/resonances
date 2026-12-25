@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import replace
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from resonances.plotting import combined_numbers as numbers
@@ -27,7 +28,7 @@ from resonances.plotting import verdict_text as vt
 from resonances.plotting import verdict_vocab as vv
 from resonances.resonance.analysis import policy as pol
 from resonances.resonance.analysis.confidence import Cap
-from resonances.resonance.analysis.verdict import Flag
+from resonances.resonance.analysis.verdict import Flag, borrowed_from_member, own_reading_ran
 
 FAMILY_TWO_BODY, FAMILY_THREE_BODY, FAMILY_COORBITAL = 'mmr2', 'mmr3', 'coorbital'
 DOCS = 'physics/status-tree.md, physics/confidence.md, libration-analysis.md#names'
@@ -303,6 +304,9 @@ def _decided_words(line: Optional[vc.CheckLine], f: vt.MMRFacts) -> str:
 def subtitle(f: vt.MMRFacts, row: Mapping[str, Any], checks: Sequence[vc.CheckLine]) -> vc.Subtitle:
     key = f.a.resonance.key
     title = f'{key} · {subtype_words(f, row)}'
+    own = _own_reading(f)[0]
+    if own:  # rule C: the plaque is this angle's own reading, the status the member's
+        title = f'{key} on its own: {vc.STATUS_WORDS.get(own, "").lower()} · {f.v.resonant_argument} librates'
     decides = next((line for line in checks if line.decides), None)
     detail = [type_words(f.a.resonance), _decided_words(decides, f)]
     shown = shown_words(f, row)
@@ -340,6 +344,13 @@ def _sigma_fact(f: vt.MMRFacts, row: Mapping[str, Any]) -> str:
     if f.rule in vt.SINGLE_LEAVES:
         swing = 'one 1:1 leg' if f.rule == 'G4c' else 'one half-swing'
         return f'circulates; judged on {swing} between passages{angle}'
+    if status in ('libration', 'episodic') and f.episodes.accepted and borrowed_from_member(f.v) and not _counted(f):
+        # rule C: none of σ's own stretches counts; they are not called a libration (round 9)
+        share = f.episodes.covered_fraction()
+        where = f' ({vt.percent(share)} of {span})' if vt.finite(share) and span else ''
+        return (
+            f'oscillates in {vt.plural(len(f.episodes.accepted), "stretch", "stretches")}{where} about a moving center, none counted{angle}'
+        )
     if status in ('libration', 'episodic') and f.episodes.accepted:
         share = f.episodes.covered_fraction()
         n = _counted(f) or len(f.episodes.accepted)
@@ -358,7 +369,7 @@ def _sigma_fact(f: vt.MMRFacts, row: Mapping[str, Any]) -> str:
 def _libration_fact(row: Mapping[str, Any]) -> str:
     parts = []
     if vt.finite(row.get('ep_period_med_yr')):
-        parts.append(f'P {vt.years(row["ep_period_med_yr"])}')
+        parts.append(f'observed period P {vt.years(row["ep_period_med_yr"])}')  # not T₀ (the author 2026-11-27, 279600)
     if vt.finite(row.get('ep_half_amp_med_deg')):
         amp = f'half-amplitude {vt.fmt(row["ep_half_amp_med_deg"])}°'
         if vt.finite(row.get('ep_half_amp_max_deg')):
@@ -762,7 +773,63 @@ def checks(
 # --------------------------------------------------------------------------------------------- confidence
 
 
+def _own_reading(f: vt.MMRFacts) -> Tuple[str, str]:
+    """(status, level) of this angle's own reading (`argument_status`, `argument_confidence`; level '' without one) on a
+    catalogue row whose status a member gave and whose own reading ran (`own_reading_ran`: its member row present), ('', '')
+    on any other row or a summary written before the column."""
+    status = common.text(getattr(f.v, 'argument_status', ''))
+    if not status or not own_reading_ran(f.v, getattr(f.a, 'derived', ()) or ()):
+        return '', ''
+    level = common.text(getattr(f.v, 'argument_confidence', ''))
+    return status, '' if level in ('', 'none') or status in ('uncertain', 'invalid') else level
+
+
+def multiplet_line(f: vt.MMRFacts, row: Mapping[str, Any]) -> Tuple[str, str]:
+    """(line, multiplet status) for a row of a multiplet the package analysed in two rows, a catalogue row and its
+    accepted member (round 9, the author's 1b): 'multiplet 8J-3: RESONANT certain · librates best: 8J-3-1+0+0-4'.
+    The best-librating argument is the member rule C took (`resonant_argument`), else the row whose own status is the
+    multiplet's ('this angle', the parent, the member); the level is printed where it is that argument's own. ('', '')
+    for a row outside a multiplet of two rows."""
+    v = f.v
+    status = common.text(v.multiplet_status)
+    parent = common.text(row.get('parent')) or common.text(getattr(f.a, 'parent', ''))
+    derived = list(getattr(f.a, 'derived', ()) or ())
+    borrowed = borrowed_from_member(v)
+    if not status or not (parent or derived or borrowed):
+        return '', ''
+    own = common.text(getattr(v, 'argument_status', '')) or str(v.status)
+    level = ''
+    if borrowed:
+        best, level = v.resonant_argument, common.text(v.confidence)
+    elif own == status:
+        best, level = 'this angle', common.text(v.confidence)
+    elif parent:
+        best = parent
+    else:  # a catalogue row with its derived member (the guard above leaves no other case)
+        best = derived[0].resonance.key
+    comm = common.text(v.commensurability) or f.a.resonance.key
+    word = vc.STATUS_WORDS.get(status, status.upper())
+    level = f' {level}' if level and level != 'none' else ''
+    return f'multiplet {comm}: {word}{level}' + (f' · librates best: {best}' if best else ''), status
+
+
+def mmr_header(f: vt.MMRFacts, row: Mapping[str, Any], family: str, conf: vc.Confidence) -> vc.Header:
+    """The plaque: the row's status, or on a rule-C catalogue row this angle's own reading (`_own_reading`); under
+    it the multiplet's line (`multiplet_line`)."""
+    base = common.header(f.v, row, family, conf)
+    own = _own_reading(f)
+    line, status = multiplet_line(f, row)
+    return replace(base, status=own[0] or base.status, level=own[1] if own[0] else base.level, multiplet=line, multiplet_status=status)
+
+
 def confidence(f: vt.MMRFacts, row: Mapping[str, Any]) -> vc.Confidence:
+    own = _own_reading(f)
+    if own[0]:  # rule C: the plaque's level is this angle's own reading; its pills are not stored (round 9)
+        return vc.Confidence(
+            own[1],
+            f'the level of {f.a.resonance.key} read alone (analysed without its member); the checks below decide the '
+            f'multiplet through {f.v.resonant_argument}',
+        )
     level = str(f.v.confidence or '')
     if level in ('', 'none'):
         missing = []
@@ -917,7 +984,8 @@ def evidence_value(text: str) -> str:
                     grey.append(_flat(''.join(piece)).strip())
                 continue
         (piece if depth else head).append(ch)
-    head_text = re.sub(r'\s+', ' ', ''.join(head)).strip().rstrip(':;,').replace(' ,', ',').replace(' ;', ';').replace(' :', ':')
+    # whitespace runs collapse, but a thin space stays: it groups the digits of a number ('1 956'), never a break
+    head_text = re.sub(r'[^\S\u2009]+', ' ', ''.join(head)).strip().rstrip(':;,').replace(' ,', ',').replace(' ;', ';').replace(' :', ':')
     if len(head_text) > EVIDENCE_HEAD_MAX and ': ' in head_text:
         head_text, rest = head_text.split(': ', 1)
         head_text = head_text.strip()
@@ -1024,6 +1092,9 @@ def slots(row: Mapping[str, Any]) -> Dict[str, str]:
     out = {}
     if vt.finite(row.get('regime_start_yr')):
         out['jump'] = vt.years(row['regime_start_yr'])
+    if vt.finite(row.get('geo_well_exit_yr')) and vt.finite(row.get('geo_well_exit_episode_end_yr')):
+        out['well_exit'] = vt.years(row['geo_well_exit_yr'])
+        out['episode_end'] = vt.years(row['geo_well_exit_episode_end_yr'])
     if vt.finite(row.get('smp_da_sp_over_a_excursion')):
         out['ratio'] = vt.fmt(row['smp_da_sp_over_a_excursion'])
     # the distance of a suspected edge from the record's edge, in the episode's periods (`geometry.EdgeEvent`)
@@ -1056,7 +1127,10 @@ def flag_caveats(f: vt.MMRFacts, row: Mapping[str, Any]) -> List[str]:
             continue
         if flag == 'no_full_physics_support' and 'strength_scale_only' in {str(x) for x in f.v.flags}:
             continue  # the strength-scale caveat already names the one support (2348, 24820)
+        # a libration that ended before the jump: the caveat names its exit (`analyse.well_exit_columns`)
         sentence = flag_caveat(flag, status, filled)
+        if sentence and flag == 'last_regime_after_jump' and 'well_exit' in filled:
+            sentence = vv.WELL_EXIT_CAVEAT.format(**filled)
         if sentence and sentence not in out:
             out.append(sentence)
     return out
@@ -1248,6 +1322,11 @@ LATER_GROUPS = (
 )
 
 
+# the RESONANCE numbers built from the angle's measured or expected rate: on an undefined_phase row that rate holds p ϖ̇
+# of an undefined ϖ, so they print '(not used)'
+UNDEFINED_PHASE_GREY = ('ctx_a_star_au', 'ctx_delta_a_au', 'ctx_rate_expected_deg_yr', 'ctx_rate_measured_deg_yr')
+
+
 def _group_rows(row: Mapping[str, Any], columns: Sequence[str], grey: Mapping[str, str]) -> Tuple[Tuple[str, str], ...]:
     """(label, value) of the columns with a value and a label in words; a min/max pair of RANGE_LABELS one line."""
     out: List[Tuple[str, str]] = []
@@ -1301,6 +1380,8 @@ def number_groups(f: vt.MMRFacts, row: Mapping[str, Any], episodes, constants, t
     if episode is not None:
         out.append(episode)
     grey = dict(text.grey_columns)
+    if str(f.v.reason) == 'undefined_phase':  # these read the rate of the undefined ϖ (548504 4N-7: a* 14.8 au)
+        grey.update({column: 'undefined_phase' for column in UNDEFINED_PHASE_GREY})
     for title, columns in GROUPS:
         rows = _group_rows(row, columns, grey)
         if rows:
@@ -1311,9 +1392,10 @@ def number_groups(f: vt.MMRFacts, row: Mapping[str, Any], episodes, constants, t
     orbit = _orbit_group(row)
     if orbit is not None:
         out.append(orbit)
-    periods = panel.period_lines(row, constants)
+    # the expected libration period first (vt.theory_period_lines), then what else a period seen on the figure may be
+    periods = tuple(vt.theory_period_lines(f)) + tuple((line.label, line.value) for line in panel.period_lines(row, constants))
     if periods:
-        out.append(vc.NumberGroup('REFERENCE PERIODS', tuple((line.label, line.value) for line in periods)))
+        out.append(vc.NumberGroup('REFERENCE PERIODS', periods))
     for title, columns in LATER_GROUPS:
         rows = _later_rows(row, title, columns, grey)
         if rows:
@@ -1438,7 +1520,7 @@ def mmr_column(
     # D1: a number is printed wherever it is needed (the physics block's ones too)
     emphasis = vt.number_emphasis(f, text.steps, text.checks, vt.info_items(f, text.physics))
     conf = confidence(f, row)
-    header = common.header(f.v, row, family, conf)
+    header = mmr_header(f, row, family, conf)
     lines, rule = checks(f, text, row, emphasis)
     lines = common.tidy_checks(lines)
     caveats = flag_caveats(f, row) + unread_caveats(f, row, text, emphasis)
@@ -1458,14 +1540,29 @@ def mmr_column(
     )
 
 
-def figure_column(analysis, rows=None, settings=None) -> vc.Column:
+def figure_column(analysis, rows=None, settings=None, series=None) -> vc.Column:
     """The column the MMR verdict figure draws, exactly as `mmr_combined.draw_combined` builds it: `rows` = (summary,
     numbers, episodes, constants) as read from the CSV files, by default the analysis' own (`mmr_combined.figure_rows`);
-    `settings` default: from the configuration. `verdict_column.column_text` writes it as text."""
+    `settings` default: from the configuration. `verdict_column.column_text` writes it as text. With the record's
+    `series` the strength's Evidence gets the well test of F drawn (`well_snapshots.well_diagram`; only when some
+    snapshot is outside the well), as the figure does."""
     if rows is None:
         from resonances.plotting.mmr_combined import figure_rows
 
         rows = figure_rows(analysis)
     summary, numbers_row, episodes, constants = rows
     settings = panel.config_settings(settings)
-    return mmr_column(analysis, settings, {**numbers_row, **summary}, episodes, constants)
+    column = mmr_column(analysis, settings, {**numbers_row, **summary}, episodes, constants)
+    return with_well_diagram(column, analysis, series, settings) if series is not None else column
+
+
+def with_well_diagram(column: vc.Column, analysis, series, settings) -> vc.Column:
+    """`column` with F's well test drawn under the Evidence section 'is this … own pendulum?' (the author 2026-11-27,
+    511724 8J-3); unchanged when `well_snapshots.well_diagram` has nothing to draw."""
+    from resonances.plotting.well_snapshots import well_diagram
+
+    diagram = well_diagram(analysis, series, settings)
+    if diagram is None:
+        return column
+    evidence = tuple(replace(block, diagram=diagram) if block.title.startswith('Evidence: is this') else block for block in column.evidence)
+    return replace(column, evidence=evidence)

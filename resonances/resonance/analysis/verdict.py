@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from resonances.resonance.analysis.ledger import LedgerEntry, Margin
 from resonances.resonance.analysis.rules import ordered as ordered_rules
@@ -201,6 +201,7 @@ class Flag(StrEnum):
     # G2a cut with fewer than LIBRATION_JUMP_CYCLES energy cycles on a side: a provisional split (cap action_step_provisional)
     ACTION_STEP_PROVISIONAL = 'action_step_provisional'
     NEAR_EPISODE = 'near_episode'  # a verdict without libration next to a run a few TPs short of an episode
+    WELL_CROSSED_RUN = 'well_crossed_run'  # sigma librates over a run the moving well rejects (barrier crossed)
     LIBRATION_IN_SEPARATRIX_ZONE = 'libration_in_separatrix_zone'
     NEAR_SEPARATRIX_ENERGY = 'near_separatrix_energy'
     IMPLAUSIBLE_STRENGTH = 'implausible_strength'
@@ -247,6 +248,12 @@ class Flag(StrEnum):
     # with its own force measured: a mark that names no mechanism and changes no status (W17 Q12)
     EXIT_AND_CAPTURE = 'exit_and_capture'
     ZONE_EQ_ONLY = 'zone_eq_only'
+    # the record resolves no motion slower than libration_centre_cycles x the angle's own period: the zone's
+    # separatrix is a standing one, [1, 1] (a column, no status)
+    ZONE_EXTERNAL_UNRESOLVED = 'zone_external_unresolved'
+    # the members' fit gains in sample but does not reconstruct a_dot out of sample: their modulation is not
+    # identified, the zone reads e^q (a column, no status; not a measurement that the force does not pulsate)
+    ZONE_MEMBERS_UNRESOLVED = 'zone_members_unresolved'
     ZONE_NUMERIC_MISMATCH = 'zone_numeric_mismatch'
     ZONE_EDGE_CYCLE = 'zone_edge_cycle'
     THREE_TP_EPISODE = 'three_tp_episode'
@@ -279,6 +286,10 @@ class Flag(StrEnum):
     ONE_HALF_LIBRATION = 'one_half_libration'  # a bounded half-swing between passages (G4h), not counted
     REJECTED_CANDIDATE = 'rejected_candidate'  # a bounded stretch was read and not counted (drawn faint)
     MEASURED_OBJECTION = 'measured_objection'  # a measurement objects to the angle's own dynamics: level low
+    # no counted swing librates in the well of the directly averaged potential (F fails, centre_outside_well): the
+    # geometry's episodes are not this resonance's libration, the tree's uncertain stays (`policy.swings_outside_well`)
+    OUTSIDE_WELL = 'outside_well'
+    TERMINAL_CAPTURE = 'terminal_capture'  # P3 fix 5: the record ends in a residence of the moving well (extend)
     STRENGTH_SCALE_IMPLAUSIBLE = 'strength_scale_implausible'  # three-body e^q scale far below the need: level low
     VETO_THIN = 'veto_thin'  # the veto's deciding comparison lies within CONFIDENCE_THIN_BAND of its threshold
     VETO_NEEDS_LENGTH = 'veto_needs_length'  # a needed veto was not measured for lack of length (pol_veto_need_yr)
@@ -327,6 +338,8 @@ def unmeasured_checks(resonance_type: ResonanceType) -> dict:
 STATUS_RANK = (Status.RESONANT, Status.TRANSIENT, Status.NEAR_SEPARATRIX, Status.UNCERTAIN, Status.NON_RESONANT, Status.INVALID)
 
 LIST_SEPARATOR = ';'
+# resonant_argument of a libration about the composite centre of a multiplet, no member chosen (A6b, `mmr.roles`)
+COMPOSITE_ARGUMENT = 'composite'
 
 
 def margin_of_check(check, thin: bool = False) -> Margin:
@@ -395,6 +408,12 @@ class Verdict:
     cause_term: str = ''
     commensurability: str = ''
     multiplet_status: Optional[Status] = None
+    # the row's own angle as the tree reads it (MMR; round 9, the author's 1b): equal to status, confidence and reason
+    # except on a catalogue row whose status a librating member gave (rule C, reason subresonance_librates): there the
+    # analysis of this angle with the member scan off (`mmr.analyse._argument_reading`); '' for secular and ZLK
+    argument_status: str = ''
+    argument_confidence: str = ''
+    argument_reason: str = ''
     checks: dict[str, CheckValue] = field(default_factory=dict)
     margins: dict[str, MarginValue] = field(default_factory=dict)
     decision_path: list[LedgerEntry] = field(default_factory=list)
@@ -421,7 +440,7 @@ class Verdict:
     pol_last_reaches_end: Optional[bool] = None
     pol_extend_clause: str = ''
     pol_veto_need_yr: float = math.nan
-    pol_core_cycles: float = math.nan  # (n_TP - 1) / 2 of the decisive episode: the observed cycles certain needs
+    pol_core_cycles: float = math.nan  # (n_TP - 1) / 2 of the episode N counts: the observed cycles certain needs
     # the record's time inside the counted episodes [yr] and its share of the record (`policy.libration_time`)
     lib_time_yr: Optional[float] = None
     lib_share: Optional[float] = None
@@ -496,6 +515,9 @@ class Verdict:
             'cause_term': self.cause_term,
             'commensurability': self.commensurability,
             'multiplet_status': str(self.multiplet_status) if self.multiplet_status is not None else '',
+            'argument_status': self.argument_status,
+            'argument_confidence': self.argument_confidence,
+            'argument_reason': self.argument_reason,
             'status_code': self.status_code,
         }
         for name in ALL_CHECKS:
@@ -543,7 +565,8 @@ class Verdict:
         The decision path keeps only the comparison names (the numbers are in the row's columns);
         margins keep their class as DECISIVE (the class is a property of the rule, not stored).
         `review_required`/`review_reasons` are not read: they follow from the other columns. Every verdict column must
-        be in the row (`to_flat_dict` writes them all): a missing one raises KeyError.
+        be in the row (`to_flat_dict` writes them all): a missing one raises KeyError, except the additive
+        `argument_*` columns (empty when missing).
         """
         margins = {}
         for key, value in row.items():
@@ -583,6 +606,10 @@ class Verdict:
             cause_term=cell_text(row['cause_term']),
             commensurability=cell_text(row['commensurability']),
             multiplet_status=Status(multiplet) if multiplet else None,
+            # additive measured columns (round 9): a summary written before them reads empty
+            argument_status=cell_text(row.get('argument_status', '')),
+            argument_confidence=cell_text(row.get('argument_confidence', '')),
+            argument_reason=cell_text(row.get('argument_reason', '')),
             checks={name: CheckValue(cell_text(row[name])) for name in ALL_CHECKS if cell_text(row[name])},
             margins=margins,
             decision_path=[LedgerEntry.name_only(name) for name in split_list(row['decision_path'])],
@@ -609,6 +636,26 @@ class Verdict:
             pol_decided_by=cell_text(row['pol_decided_by']),
             pol_objection_check=cell_text(row['pol_objection_check']),
         )
+
+
+def borrowed_from_member(verdict: Verdict) -> bool:
+    """A catalogue row whose status a librating member of its multiplet gave (rule C, `mmr.decide.member_status`):
+    reason subresonance_librates, origin subresonance and the member named in `resonant_argument` ('composite' is the
+    row's own libration about the composite center, not a member's). Its own angle's reading is `argument_status`."""
+    return (
+        str(verdict.reason) == str(Reason.SUBRESONANCE_LIBRATES)
+        and str(verdict.libration_origin) == str(LibrationOrigin.SUBRESONANCE)
+        and bool(verdict.resonant_argument)
+        and verdict.resonant_argument != COMPOSITE_ARGUMENT
+    )
+
+
+def own_reading_ran(verdict: Verdict, derived: Sequence[Any]) -> bool:
+    """`argument_*` hold the angle's own reading, measured apart from the row's status: a rule-C catalogue row
+    (`borrowed_from_member`) whose member row is present (`derived`), the case `mmr.analyse._argument_reading` analyses
+    again without the member scan (a pass that cannot run it leaves them empty). Elsewhere they copy the row's status
+    (rule '1' without a member row)."""
+    return borrowed_from_member(verdict) and bool(derived)
 
 
 def join_list(items: Iterable[Any]) -> str:

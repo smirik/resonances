@@ -228,7 +228,7 @@
  "provenance": {
   "what": "range_j(T) = max over windows [t, t+T] of max - min of phi_j(t), the phase of mode j against the carrier g_j t of PLANETARY_FREQUENCIES (planet_modes.mode_phase, 5 Myr fits); maximum over the runs",
   "windows": "T <= 20 Myr: every window inside the first 20 Myr after the epoch 2026-09-29 (the span the three runs agree on and the longest record of the package); T > 20 Myr: the window starting at the epoch. Windows sliding over all 50 Myr reach the jump of the inner modes 22-25 Myr ahead (output/phase_uncertainty.txt)",
-  "script": "experiments/2026-10-planetary-frequencies/phase_uncertainty.py",
+  "script": "dev/measurements/planetary-frequencies/phase_uncertainty.py",
   "runs": [
    {
     "run": "saba-dt0.5-50myr",

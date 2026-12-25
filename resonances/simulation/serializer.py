@@ -34,6 +34,27 @@ class SimulationSerializer:
         os.replace(temporary, save_path / "simulation.json")
 
     @classmethod
+    def _restore_config(cls, data: dict, json_path: Path, current_settings: bool) -> dict:
+        """The Simulation kwargs of a saved simulation.json (see `restore`)."""
+        config = dict(data.get("config", {}))
+        config["_skip_path_verification"] = True
+        if isinstance(config.get("date"), str):
+            config["date"] = cls._parse_datetime(config["date"])
+        for name in REMOVED_KWARGS:  # keys of 0.5.x in a run saved then: a restore integrates nothing, so none applies
+            config.pop(name, None)
+        # The saved series are in the frame they were written in; a run saved before ELEMENTS_FRAME (1.1.0) has no key
+        # and is refused, like any other format the current code does not write
+        if "elements_frame" not in config:
+            raise ValueError(
+                f"{json_path}: simulation.json without elements_frame (written before 1.1.0): its series are heliocentric; "
+                "restore it with the package version that wrote it"
+            )
+        if current_settings:
+            for name in cls._analysis_setting_names():
+                config.pop(name, None)
+        return config
+
+    @classmethod
     def restore(cls, json_file_path: str, recompute_librations: bool = False, current_settings: bool = False) -> "Simulation":
         """Rebuild a saved simulation: config, bodies (derived subresonance rows included), saved series, planets
         and verdicts.
@@ -45,7 +66,8 @@ class SimulationSerializer:
         `identify_librations`: an MMR by `analyse_mmr` on the raw saved angle and elements (its derived rows are
         produced again by it), a secular/ZLK angle by its classifier and hooks. The others keep their summary.csv
         verdict. `current_settings=True` analyses with the analysis settings of the current .env/.env.dist instead
-        of those of simulation.json (everything else still comes from simulation.json).
+        of those of simulation.json (everything else still comes from simulation.json). The series stay in the frame
+        they were saved in (`elements_frame`): never converted; a simulation.json without the key (before 1.1.0) is refused.
 
         A run with clones also gets its ensembles back (`clone_store.restore_ensembles`: `sim.ensembles` with the
         clones' names, starts and stored verdicts, `sim.clone_summary` from clones.csv). Recomputing reclassifies the
@@ -57,15 +79,7 @@ class SimulationSerializer:
         with json_path.open("r") as file:
             data = json.load(file)
 
-        config = dict(data.get("config", {}))
-        config["_skip_path_verification"] = True
-        if isinstance(config.get("date"), str):
-            config["date"] = cls._parse_datetime(config["date"])
-        for name in REMOVED_KWARGS:  # keys of 0.5.x in a run saved then: a restore integrates nothing, so none applies
-            config.pop(name, None)
-        if current_settings:
-            for name in cls._analysis_setting_names():
-                config.pop(name, None)
+        config = cls._restore_config(data, json_path, current_settings)
 
         from resonances.simulation.simulation import Simulation
 

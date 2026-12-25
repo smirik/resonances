@@ -1,7 +1,7 @@
 """Classify the benchmark's secular and Lidov-Kozai examples from the saved files, through the package's own path.
 
     uv run python benchmark/tools/reclassify.py --rtype secular,zlk --workers 3 --out benchmark/data/v2-w4-secular_zlk
-    uv run python benchmark/tools/reclassify_secular_zlk.py --only zlk__591986__LK --figures
+    uv run python benchmark/tools/reclassify_secular_zlk.py --only zlk__591986__LK__4myr --figures
     uv run python benchmark/tools/reclassify_secular_zlk.py --out benchmark/data/v2-w34-secular-zlk
 
 Each example becomes a `Simulation` holding one body rebuilt from series.csv.gz (`bench_io.to_body`: the angle the
@@ -43,21 +43,20 @@ FIGURE = 'combined_v2.png'
 # The author's verdicts on these very records, as Claude reads them (candidates.csv author_verdict, DECISIONS.md).
 # Rows whose statement is not a verdict about the record (2008 UZ220: a question; 1981, 622577: expectations never
 # checked on a run) are left out; 1373 at 100 kyr is the same body on another record (the label came from 500 kyr).
+# 591986, 162474 and 3040 without a suffix (fixture-free-omega, heliocentric) were removed from the benchmark on
+# 2026-11-28 (the author: Jacobi records only); their suffixed records stay.
 AUTHOR_VERDICTS = {
-    'secular__1020__g-g6+s-s6': ('resonant', "c0670: '3 разворота достаточно' -> status 2"),
-    'secular__1222__g-g6': ('resonant', "c0673: 'либраций много' - librator"),
-    'secular__4305__g-3g6+2g5': ('resonant', "c0688: 'явный резонанс' -> status 2"),
+    'secular__1020__g-g6+s-s6': ('resonant', "c0670: three turns are enough -> status 2"),
+    'secular__1222__g-g6': ('resonant', "c0673: many librations - librator"),
+    'secular__4305__g-3g6+2g5': ('resonant', "c0688: a clear resonance -> status 2"),
     'secular__8089__2_g-g6_+_s-s6_': ('resonant', 'c0699: z2 libration expected; weak'),
     'secular__847__g-g6+s-s6': ('non_resonant', 'c0701: right outside the resonance (slow circulation)'),
-    'secular__2005_GQ107__g-2g2+g8': ('uncertain', "c0650: 'надо на 30 млн ... должно быть -6'"),
+    'secular__2005_GQ107__g-2g2+g8': ('uncertain', "c0650: needs 30 Myr, should be -6"),
     'secular__363__g-g6+s-s6': ('uncertain', 'DECISIONS 2026-10-13: 363, P ~ 10 Myr on 10 Myr -> uncertain + extend'),
-    'zlk__591986__LK': ('non_resonant', 'c0718: -2 kinematic libration, not a ZLK libration'),
     'zlk__15527__LK': ('non_resonant', 'c0721: non-resonant (second statement)'),
     'zlk__88710__LK': ('non_resonant', 'c0729: not resonant'),
     'zlk__1373__LK__500kyr': ('resonant', "c0730: 'should be resonant, status=2' (Nov 2025, not re-validated)"),
-    'zlk__162474__LK': ('resonant', 'c0731: a genuine Lidov-Kozai resonance; the gate must confirm it'),
     'zlk__162474__LK__1500kyr': ('transient', 'c0792: author 2026-10-17, an ordinary transient (270 -> 90 deg island)'),
-    'zlk__3040__LK': ('resonant', 'c0732: resonant (status 2)'),
 }
 # Same body, another record: shown, not counted.
 AUTHOR_HINTS = {'zlk__1373__LK': ('resonant', 'c0730 on 500 kyr; this record is 100 kyr')}

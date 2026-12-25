@@ -39,7 +39,7 @@ from resonances.resonance.analysis.mmr.models import (
     StepVerdict,
 )
 from resonances.resonance.analysis.mmr.sampling import analyse_sampling
-from resonances.resonance.analysis.pendulum import EnergyAnalysis, Potential, Zone, ZoneMethod
+from resonances.resonance.analysis.pendulum import EnergyAnalysis, Potential, Zone, ZoneMethod, cycle_energies
 from resonances.resonance.analysis.settings import settings_from_config
 from resonances.resonance.analysis.verdict import AngleStatus, AngleSubtype, CheckValue
 
@@ -609,47 +609,90 @@ def test_revolutions_of_a_pendulum_rotation(direction):
         assert rev.rate_min_over_mean == pytest.approx(r_pend_ref(h), abs=0.01)
 
 
-def _revs(phases, h, rmin):
+def _h_top_ref(h, rmin):
+    """The top passage's energy by hand for a turn whose duration is its branch's T(h): the top speed of the branch is
+    v = sqrt(2 (h - 1) depth) = r_pend(h) x the mean rate, the observed one rmin x the same mean rate, so
+    h_top - 1 = (h - 1) (rmin / r_pend)^2 (kinetic energy: quadratic in the speed)."""
+    return 1.0 + (h - 1.0) * (rmin / r_pend_ref(h)) ** 2
+
+
+def _revs(phases, h, rmin, h_top=None, reversed_at_top=False):
+    """Turns with their top passage given (as `geo.top_passages` measures it on samples): by default that of a turn of
+    its branch's duration, `_h_top_ref`."""
+    top = _h_top_ref(h, rmin) if h_top is None else h_top
     return [
-        Revolution(t_start_yr=100.0 * i, t_end_yr=100.0 * (i + 1), phase_min_rate_rad=p, rate_min_over_mean=rmin, energy_h=h)
+        Revolution(
+            t_start_yr=100.0 * i,
+            t_end_yr=100.0 * (i + 1),
+            phase_min_rate_rad=p,
+            rate_min_over_mean=rmin,
+            energy_h=h,
+            top_energy_h=top,
+            reversed_at_top=reversed_at_top,
+        )
         for i, p in enumerate(phases)
     ]
+
+
+# a turn counts when it stalls at the top, slows more than its own rotating branch explains (r_pend - r_min >
+# libration_stall_rate_tol 0.2) and passes the top within reach (h_top <= h_hi + 2 sigma_h); r_pend_ref(1.05) = 0.407,
+# so r_min 0.107 dips 0.3 below the branch
+DIP = 0.3
 
 
 def test_pattern_b_detected_at_the_top_with_wrap_around(settings):
     # top = pi; phases alternate +3.1 and -3.1 (both 0.04 rad from pi across the wrap)
     h = 1.05
-    revs = _revs([3.1, -3.1] * 4, h, r_pend_ref(h))
+    rmin = r_pend_ref(h) - DIP
+    revs = _revs([3.1, -3.1] * 4, h, rmin)
     pb = geo.pattern_b(revs, np.pi, 1.1, 0.02, settings)
     assert pb.n_revolutions == 8
     assert pb.stall_fraction == pytest.approx(1.0)
+    assert pb.counted_fraction == pytest.approx(1.0)
     assert pb.in_zone and pb.detected
-    assert not pb.rate_inconsistent
+    assert pb.rate_inconsistent  # the medians differ by DIP > 0.2: every counted turn is below its branch
     assert geo.wrap_pi(pb.stall_phase_mean_rad - np.pi) == pytest.approx(0.0, abs=1e-6)
     assert pb.stall_phase_r == pytest.approx(np.cos(np.pi - 3.1), abs=1e-6)
     assert pb.rate_min_over_mean_pend_med == pytest.approx(r_pend_ref(h), abs=1e-3)
     assert pb.h_rev_med == pytest.approx(h) and pb.h_rev_max == pytest.approx(h)
+    # h_top = 1 + 0.05 (0.107 / 0.407)^2 = 1.0035
+    assert pb.h_top_med == pytest.approx(_h_top_ref(h, rmin), abs=1e-6)
+    assert pb.h_top_med == pytest.approx(1.0035, abs=2e-4)
 
 
 def test_pattern_b_fraction_threshold(settings):
     # 6 of 8 at the top = 0.75 (>= threshold) -> detected; 5 of 8 = 0.625 -> not
     h = 1.05
-    six = _revs([np.pi] * 6 + [0.0, 1.0], h, r_pend_ref(h))
-    five = _revs([np.pi] * 5 + [0.0, 1.0, -1.0], h, r_pend_ref(h))
+    rmin = r_pend_ref(h) - DIP
+    six = _revs([np.pi] * 6 + [0.0, 1.0], h, rmin)
+    five = _revs([np.pi] * 5 + [0.0, 1.0, -1.0], h, rmin)
     pb6 = geo.pattern_b(six, np.pi, 1.1, 0.02, settings)
     pb5 = geo.pattern_b(five, np.pi, 1.1, 0.02, settings)
-    assert pb6.stall_fraction == pytest.approx(0.75) and pb6.detected
+    assert pb6.stall_fraction == pytest.approx(0.75) and pb6.counted_fraction == pytest.approx(0.75) and pb6.detected
     assert pb5.stall_fraction == pytest.approx(0.625) and not pb5.detected
 
 
-def test_pattern_b_needs_every_turn_in_the_zone(settings):
-    # one turn at h = 1.5 > h_hi + 2 sigma_h = 1.14: out of the separatrix zone
-    revs = _revs([np.pi] * 8, 1.05, r_pend_ref(1.05))
-    revs[3] = dataclasses.replace(revs[3], energy_h=1.5)
-    pb = geo.pattern_b(revs, np.pi, 1.1, 0.02, settings)
-    assert pb.stall_fraction == pytest.approx(1.0)
-    assert not pb.in_zone and not pb.detected
-    assert pb.h_rev_max == pytest.approx(1.5)
+def test_pattern_b_needs_the_top_passages_within_reach(settings):
+    # reach is read on the top passage: a turn at h = 1.5 on its own branch (r_min = r_pend(1.5)) passes the top at
+    # h_top = 1.5 > h_hi + 2 sigma_h = 1.14. One such turn of 8 leaves 7/8 >= 0.75 counted; three leave 5/8
+    revs = _revs([np.pi] * 8, 1.05, r_pend_ref(1.05) - DIP)
+    far = dataclasses.replace(revs[3], energy_h=1.5, rate_min_over_mean=float(r_pend_ref(1.5)), top_energy_h=1.5)
+    assert _h_top_ref(1.5, r_pend_ref(1.5)) == pytest.approx(1.5)
+    one = revs[:3] + [far] + revs[4:]
+    pb1 = geo.pattern_b(one, np.pi, 1.1, 0.02, settings)
+    assert pb1.counted_fraction == pytest.approx(7 / 8) and pb1.in_zone and pb1.detected
+    assert pb1.h_rev_max == pytest.approx(1.5)
+    three = [far] * 3 + revs[3:]
+    pb3 = geo.pattern_b(three, np.pi, 1.1, 0.02, settings)
+    assert pb3.stall_fraction == pytest.approx(1.0)
+    assert pb3.counted_fraction == pytest.approx(5 / 8) and not pb3.in_zone and not pb3.detected
+    # a turn far above the separatrix that dips to a crawl at the top is within reach: h_top = 1 + 0.5 s^2
+    crawl = dataclasses.replace(far, rate_min_over_mean=0.1, top_energy_h=_h_top_ref(1.5, 0.1))
+    assert geo.pattern_b([crawl] * 8, np.pi, 1.1, 0.02, settings).detected
+    assert _h_top_ref(1.5, 0.1) < 1.1 + 0.04
+    # an unmeasured top passage (no potential: `top_passages` leaves nan) counts no turn
+    unknown = [dataclasses.replace(rev, top_energy_h=NAN) for rev in revs]
+    assert geo.pattern_b(unknown, np.pi, 1.1, 0.02, settings).counted_fraction == 0.0
 
 
 def test_pattern_b_rate_inconsistent_flag(settings):
@@ -658,6 +701,186 @@ def test_pattern_b_rate_inconsistent_flag(settings):
     pb = geo.pattern_b(revs, np.pi, 1.2, 0.02, settings)
     assert pb.rate_inconsistent
     assert pb.rate_min_over_mean_pend_med == pytest.approx(0.554, abs=2e-3)
+    # faster than the branch at the top: no turn counts (the clause is one-sided)
+    assert pb.counted_fraction == 0.0 and not pb.detected
+
+
+def test_pattern_b_does_not_count_a_turn_on_its_own_branch(settings):
+    # a free rotation is slowest at the top whatever its energy: r_min = r_pend(h) at the top is no sign of the
+    # separatrix (the 2J-1 pilot: r_min within 0.02-0.07 of its branch), even at h = 1.01 within reach of h_hi = 1.1
+    for h in (1.01, 1.05, 1.14):
+        pb = geo.pattern_b(_revs([np.pi] * 8, h, r_pend_ref(h)), np.pi, 1.1, 0.02, settings)
+        assert pb.stall_fraction == pytest.approx(1.0) and pb.in_zone
+        assert pb.counted_fraction == 0.0 and not pb.detected
+        assert pb.h_top_med == pytest.approx(h, abs=1e-6)  # on its branch the top passage is at the turn's energy
+
+
+def test_pattern_b_counts_a_turn_that_backs_up_at_the_top(settings):
+    # 523899 3N-5: each turn reverses at the top (r_min < 0). Its top passage is its turning point, where the speed is
+    # zero and h = V(phi) / depth <= 1 (`top_passages`), never a signed kinetic energy: within reach of a standing
+    # separatrix (h_hi = 1) and below any branch (r_pend - r_min > 0.2), it counts
+    h, rmin = 1.03, -0.41
+    pb = geo.pattern_b(_revs([np.pi] * 3, h, rmin, h_top=0.97, reversed_at_top=True), np.pi, 1.0, 0.02, settings)
+    assert pb.counted_fraction == pytest.approx(1.0) and pb.detected
+    assert pb.reversed_fraction == pytest.approx(1.0)
+    assert pb.h_top_med == pytest.approx(0.97)
+
+
+W_TOP = 2 * np.pi / 400.0  # the cosine V_E of the top-passage tests: depth 2 w^2, top at pi
+H_TOP_TRUE = 1.027  # the energy of their top passages, set by hand through the top speed
+
+
+def _slow_top_turns(top_speed_factor=10.0, n_turns=8, step=0.25):
+    """Turns with a prescribed speed v(sigma) = v_t + (v_b - v_t)(1 + cos sigma)/2 (not a free pendulum): v_t at the top
+    pi is sqrt(2 depth 0.027), so the top passage has h = 1 + v_t^2 / (2 depth) = 1.027 exactly, while the turn
+    (v_b = 10 v_t) lasts 385 yr against T_pred(h) = 263 yr at its mean energy h = 1.23 in the cosine V_E
+    (T_obs / T_pred = 1.46, independently of the top). t(sigma) = int d sigma / v by the trapezoid rule."""
+    depth = 2 * W_TOP**2
+    v_t = np.sqrt(2 * depth * (H_TOP_TRUE - 1.0))
+    v_b = top_speed_factor * v_t
+
+    def speed(x):
+        return v_t + (v_b - v_t) * (1 + np.cos(x)) / 2
+
+    grid = np.linspace(0.0, TWO_PI * n_turns, 25000 * n_turns + 1)
+    inverse = 1 / speed(grid)
+    t_of = np.concatenate([[0.0], np.cumsum((inverse[1:] + inverse[:-1]) / 2 * np.diff(grid))])
+    t = np.arange(0.0, t_of[-1], step)
+    sigma = np.interp(t, t_of, grid)
+    return t, sigma, speed(sigma), v_t
+
+
+def _finished(settings, t, sigma, rate, potential, h_hi, sigma_h):
+    """measure_geometry + finish_geometry of a circulation, its turn energies from `pendulum.cycle_energies` in
+    `potential` (the analysis' own route: `_with_energies`, `top_passages`, `pattern_b`)."""
+    angle = make_angle(t, sigma, rate, cutoff=5.0)
+    g = geo.measure_geometry(angle, 5 * DEG, settings)
+    bounds = [(r.t_start_yr, r.t_end_yr, True) for r in g.revolutions]
+    cycles = cycle_energies(t, sigma, rate, bounds, potential)
+    mids = np.array([(c.t_start_yr + c.t_end_yr) / 2 for c in cycles])
+    spans = np.array([(c.t_start_yr, c.t_end_yr) for c in cycles]).reshape(-1, 2)
+    finished = geo.finish_geometry(
+        g,
+        angle,
+        NAN,
+        potential.top_rad,
+        h_hi,
+        sigma_h,
+        mids,
+        np.array([c.h for c in cycles]),
+        NAN,
+        NAN,
+        [],
+        settings,
+        cycle_spans_yr=spans,
+        potential=potential,
+    )
+    return finished, cycles
+
+
+def test_the_top_passage_reads_the_observed_speed_not_the_turn_duration(settings):
+    # F1 of the Codex review of 84af9cd: the top speed is r_min x 2 pi / T_obs. Scaling the branch's top speed by
+    # r_min / r_pend(h) instead assumes T_obs = T_pred(h), and gives 1 + 0.23 (0.316 / 0.630)^2 = 1.058 here
+    t, sigma, rate, _ = _slow_top_turns()
+    pb_geometry, cycles = _finished(settings, t, sigma, rate, _cosine_potential(W_TOP), 1.03, 0.0)
+    pb = pb_geometry.pattern_b
+    assert pb.n_revolutions >= 6
+    assert np.median([c.h for c in cycles]) == pytest.approx(1.23, abs=0.005)
+    assert np.median([c.period_law_ratio for c in cycles]) == pytest.approx(1.46, abs=0.01)  # T_obs / T_pred(h)
+    assert pb.rate_min_over_mean_pend_med - pb.rate_min_over_mean_med > settings.libration_stall_rate_tol
+    assert pb.h_top_med == pytest.approx(H_TOP_TRUE, abs=1e-4) and pb.h_top_min == pytest.approx(H_TOP_TRUE, abs=1e-4)
+    # within reach of h_hi = 1.03 (no margin): every turn counts; the branch-scaled 1.058 would count none
+    assert pb.counted_fraction == pytest.approx(1.0) and pb.detected
+    assert pb.reversed_fraction == 0.0
+
+
+def test_a_backward_passage_is_no_lower_energy(settings):
+    # F2: kinetic energy is quadratic in the speed. The same slow turns with a backward jerk at each top passage,
+    # d sigma = -A tau x exp(-x^2), x = (t - t_top) / tau, so the speed there is v_t - A: at A = 1.5 v_t it backs up
+    # at half the top speed, at A = 10 v_t at 9 times it. A signed energy 1 + (h - 1) s |s| would call the second far
+    # below the separatrix (84af9cd: h_top -3.98); its turning points are where the speed is zero, h = V / depth there:
+    # within the 30-deg arc of the top, (1 + cos 30 deg) / 2 = 0.933 <= h_top <= 1, whatever the backward speed
+    t, sigma, rate, v_t = _slow_top_turns()
+    tops = t[np.flatnonzero(np.diff(np.floor((sigma - np.pi) / TWO_PI)) > 0) + 1]
+    found = {}
+    for factor in (10.0, 1.5):
+        backed_sigma, backed_rate = sigma.copy(), rate.copy()
+        for t_top in tops:
+            x = (t - t_top) / 4.0
+            backed_sigma -= factor * v_t * 4.0 * x * np.exp(-x * x)
+            backed_rate -= factor * v_t * (1 - 2 * x * x) * np.exp(-x * x)
+        geometry, _ = _finished(settings, t, backed_sigma, backed_rate, _cosine_potential(W_TOP), 1.0, 0.02)
+        found[factor] = pb = geometry.pattern_b
+        assert pb.rate_min_over_mean_med < 0  # the slowest sample of each turn runs backward
+        assert (1 + np.cos(np.radians(settings.libration_stall_phase_tol_deg))) / 2 <= pb.h_top_min <= pb.h_top_med <= 1.0
+        assert pb.reversed_fraction == pytest.approx(1.0)
+        assert pb.counted_fraction == pytest.approx(1.0) and pb.detected  # a turning point at the top touches the separatrix
+    # the faster the backward stretch, the farther its turning points from the top (V a little lower), never below
+    assert found[10.0].h_top_med == pytest.approx(found[1.5].h_top_med, abs=0.01)
+
+
+def test_rotating_branch_rate_of_one_harmonic_is_the_pendulum_formula():
+    potential = _cosine_potential(2 * np.pi / 400.0)
+    h = np.array([1.01, 1.05, 1.14, 1.5])
+    assert geo.rotating_branch_rate(h, potential) == pytest.approx(r_pend_ref(h), rel=1e-9)
+    assert geo.rotating_branch_rate(h) == pytest.approx(r_pend_ref(h), rel=1e-9)
+    assert np.isnan(geo.rotating_branch_rate(0.9, potential)[0])
+
+
+def test_rotating_branch_rate_in_a_two_harmonic_potential():
+    # V = -w^2 (cos sigma + b cos 2 sigma): integrate one free turn at energy h and read min/mean rate directly
+    w, b = 2 * np.pi / 400.0, 0.2
+    potential = Potential(
+        n_harmonics=2,
+        cos_coeffs=np.array([-(w**2), -b * w**2]),
+        sin_coeffs=np.array([0.0, 0.0]),
+        r2=0.99,
+        well_rad=0.0,
+        top_rad=np.pi,
+        omega_rad_yr=w,
+        v_min=-(w**2) * (1 + b),
+        v_max=w**2 * (1 - b),
+    )
+    assert float(potential.value(np.array([np.pi]))[0]) == pytest.approx(potential.v_max)
+    for h in (1.02, 1.1, 1.4):
+        energy = potential.v_min + h * potential.depth
+        speed0 = np.sqrt(2 * (energy - potential.v_min))
+        t = np.linspace(0.0, 4000.0, 400001)
+        sol = solve_ivp(
+            lambda _, y: [y[1], -(w**2) * (np.sin(y[0]) + 2 * b * np.sin(2 * y[0]))],
+            (t[0], t[-1]),
+            [0.0, speed0],
+            t_eval=t,
+            rtol=1e-11,
+            atol=1e-13,
+            method='DOP853',
+        )
+        turn = np.flatnonzero(sol.y[0] >= TWO_PI)[0]  # one full turn from sigma = 0
+        mean_rate = TWO_PI / t[turn]
+        measured = float(np.min(sol.y[1][: turn + 1]) / mean_rate)
+        assert geo.rotating_branch_rate(h, potential)[0] == pytest.approx(measured, abs=2e-3)
+        # the cosine pendulum's branch differs: the shape matters (145480 1N-4: 0.48 in V_E against 0.54)
+        assert abs(r_pend_ref(h) - measured) > 0.01
+        # the free turn passes the top at its own energy (energy conservation), read on its samples in this V
+        revs = geo.revolutions(t, sol.y[0], sol.y[1], (0.0, t[-1]))
+        revs = [dataclasses.replace(rev, energy_h=h) for rev in revs]
+        tops = geo.top_passages(revs, t, sol.y[0], sol.y[1], potential, settings_from_config())
+        assert np.median([rev.top_energy_h for rev in tops]) == pytest.approx(h, abs=1e-6)
+        assert not any(rev.reversed_at_top for rev in tops)
+
+
+def _cosine_potential(w):
+    return Potential(
+        n_harmonics=1,
+        cos_coeffs=np.array([-(w**2)]),
+        sin_coeffs=np.array([0.0]),
+        r2=0.99,
+        well_rad=0.0,
+        top_rad=np.pi,
+        omega_rad_yr=w,
+        v_min=-(w**2),
+        v_max=w**2,
+    )
 
 
 # ----------------------------------------------------------------------------------------------
@@ -1347,14 +1570,14 @@ def test_slow_arc_of_more_than_a_turn_is_circulation(settings):
     assert dec.angle_status == AngleStatus.CIRCULATION
 
 
-def _rotation_geometry(settings):
-    h = 1.14
+def _rotation_geometry(settings, h=1.14, h_measured=None):
+    """A free rotation at energy h; its turns carry the measured energy `h_measured` (default h): a top passage slower
+    than the measured energy's branch is what a separatrix that rises at the top passages (a strength stronger then
+    than on average) leaves in the turns of a record whose energy is read in the mean potential."""
     t = np.arange(0.0, 3000.0 + 1e-9, 0.05)
     omega0, sigma, rate = _rotation(h, 1.0, t)
     angle = make_angle(t, sigma, rate, cutoff=5.0)
     g = geo.measure_geometry(angle, 1 * DEG, settings)
-    revs = [dataclasses.replace(r, energy_h=h) for r in g.revolutions]
-    g.pattern_b = geo.pattern_b(revs, np.pi, 1.2, 0.02, settings)
     potential = Potential(
         n_harmonics=1,
         cos_coeffs=np.array([-(omega0**2)]),
@@ -1366,14 +1589,44 @@ def _rotation_geometry(settings):
         v_min=-(omega0**2),
         v_max=omega0**2,
     )
+    revs = [dataclasses.replace(r, energy_h=h if h_measured is None else h_measured) for r in g.revolutions]
+    revs = geo.top_passages(revs, t, sigma, rate, potential, settings)
+    g.pattern_b = geo.pattern_b(revs, np.pi, 1.2, 0.02, settings)
     zone = Zone(method=ZoneMethod.NUMERIC, j_lo=0.8, h_lo=0.9, h_hi=1.2, adiabatic_lo=0.9, adiabatic_hi=1.1, mismatch=False)
     return t, sigma, rate, g, potential, zone
 
 
-def test_g3_pattern_b_of_a_rotation_just_above_the_separatrix(settings):
-    # pendulum rotation at h = 1.14: every turn stalls at the top pi with min/mean 0.554
+def _energy_of(potential, zone, sigma_only=CheckValue.PASS):
+    return EnergyAnalysis(
+        potential_e=potential,
+        potential_f=None,
+        ve_vf_agree_fraction=NAN,
+        well_coherence=0.99,
+        zone=zone,
+        sigma_only=sigma_only,
+    )
+
+
+def test_g3_free_rotation_above_the_separatrix_is_a_circulation(settings):
+    # pendulum rotation at h = 1.14: every turn is slowest at the top pi with min/mean 0.554 = r_pend(1.14), its own
+    # branch: a stall at the top alone is no sign of the separatrix (the 2J-1 pilot), so G3 does not fire
     t, sigma, rate, g, potential, zone = _rotation_geometry(settings)
     assert len(g.turning_points) == 0 and g.episodes == []
+    assert g.pattern_b.stall_fraction == pytest.approx(1.0)
+    assert g.pattern_b.rate_min_over_mean_med == pytest.approx(r_pend_ref(1.14), abs=0.01)
+    assert g.pattern_b.counted_fraction == 0.0 and not g.pattern_b.detected
+    dec, _, _ = _decide(settings, (t, sigma, rate), energy=_energy_of(potential, zone), geometry=g)
+    assert (dec.angle_status, dec.rule) == (AngleStatus.CIRCULATION, 'G4')
+
+
+def test_g3_pattern_b_of_turns_below_their_branch(settings):
+    # the turns of a rotation at h = 1.01 (min/mean 0.234 at the top) read at h = 1.14 (branch 0.554): each dips 0.32
+    # below its branch, and its top passage, read on its samples, is at its true energy 1.01 <= h_hi + 2 sigma_h = 1.24
+    # (the branch-scaled 1 + 0.14 (0.234 / 0.554)^2 = 1.025 assumed the 1.14 branch's duration)
+    t, sigma, rate, g, potential, zone = _rotation_geometry(settings, h=1.01, h_measured=1.14)
+    assert len(g.turning_points) == 0 and g.episodes == []
+    assert g.pattern_b.rate_min_over_mean_med == pytest.approx(r_pend_ref(1.01), abs=0.01)
+    assert g.pattern_b.h_top_med == pytest.approx(1.01, abs=2e-4)
     assert g.pattern_b.detected
     energy = EnergyAnalysis(
         potential_e=potential,

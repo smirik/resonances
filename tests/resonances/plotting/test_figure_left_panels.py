@@ -471,6 +471,37 @@ def test_resolved_cycles_get_no_strip():
     assert len(fig.axes) == len(mc.PANELS) and not mc.needs_strip(mc._Frame(analysis, series, LAYOUT))
 
 
+def test_panel_b_names_the_overlaid_subresonance_and_owner_at_the_right():
+    # the author (2026-11-29, 180122 9J-4): the other angle drawn on (b) is named at its right end, as on (j); the
+    # overlays end at 90 deg (subresonance) and 270 deg (owner), so the subresonance's name sits below the owner's
+    from resonances.resonance.analysis.mmr.analyse import analyse_mmr
+    from resonances.resonance.analysis.settings import settings_from_config
+
+    series = _dense_tadpole(3000.0)
+    analysis = analyse_mmr(series, settings_from_config(), scan_subresonances=False, scan_owner=False)
+    frame = mc._Frame(analysis, series, LAYOUT)
+    n = len(series.t_yr)
+    ax = _axis()
+    mc.draw_wrapped_panel(ax, frame, LAYOUT)
+    assert _texts(ax) == ['(b)']  # nothing overlaid, no name
+    frame.centre_lines = [
+        mc.CentreLine('1E-1+1-1', np.zeros(n), 'subresonance', np.full(n, math.radians(90.0))),
+        mc.CentreLine('2E-2', np.zeros(n), 'owner', np.full(n, math.radians(270.0))),
+        mc.CentreLine('1E-1-1+1', np.zeros(n), 'member'),  # a member has no overlay on (b)
+    ]
+    ax = _axis()
+    mc.draw_wrapped_panel(ax, frame, LAYOUT)
+    names = {text.get_text(): text for text in ax.texts if text.get_text() != '(b)'}
+    assert set(names) == {'1E-1+1-1', '2E-2'}
+    assert to_hex(names['1E-1+1-1'].get_color()) == style.SUBRESONANCE and to_hex(names['2E-2'].get_color()) == style.OWNER
+    assert all(text.get_position()[0] > 1.0 for text in names.values())  # outside the panel, at its right edge
+    low, high = ax.get_ylim()
+    for name, value in (('1E-1+1-1', 90.0), ('2E-2', 270.0)):
+        inside = [v for v in (value - 360, value, value + 360) if low <= v <= high]  # the overlay's value in the view
+        assert len(inside) == 1
+        assert names[name].get_position()[1] == pytest.approx((inside[0] - low) / (high - low), abs=0.05), name
+
+
 # --------------------------------------------------------------------------------------------- round 2 (2026-10-16 16:42)
 # Truths by hand:
 # - 2002 AA29: an episode from TP 70.7 to 883 yr (P 193.3 yr, gaps 0.37 P and 0.61 P <= 0.7 P) covers both edges of the
@@ -636,7 +667,7 @@ def test_bottom_slots_are_squares():
 # Truths by hand: numpy's linear percentile of 0, 1, ..., 999 at 0.5 % is at index 0.005 x 999 = 4.995 (value 4.995),
 # at 99.5 % at 994.005; spikes +5 and +3 at 10.0 and 10.1 yr (one group: 0.1 < 2 % of 100 yr), +2 at 50 yr and -4 at
 # 80 yr beyond [-1, 1] are two triangles at the top (10.0 and 50) and one at the bottom (80); the d'Alembert sum of
-# 10E-17 + p_E + p + 2 (Omega) = 0 gives p_E + p = 5 for the nodal members [N+2,NE+0] of 2003 UG22.
+# 10E-17 + p_E + p + 2 (Omega) = 0 gives p_E + p = 5 for the nodal members +0+2 of 2003 UG22.
 
 
 def test_envelope_range_is_the_half_percent_band():
@@ -728,9 +759,9 @@ def test_axis_view_without_a_filtered_a_uses_the_band_not_a_spike():
 def test_planar_members_of_a_nodal_angle_keep_its_nodes():
     from resonances.resonance.analysis.mmr.subresonances import member_spec
 
-    nodal = member_spec(ResonanceSpec.from_key('10E-17+0+7'), (5, 0, 2, 0))  # 10E-17+0+5[N+2,NE+0]
+    nodal = member_spec(ResonanceSpec.from_key('10E-17+0+7'), (5, 0, 2, 0))  # 10E-17+0+5+0+2
     members = mc.planar_members(nodal)
-    expected = {f'10E-17{p_e:+d}{5 - p_e:+d}[N+2,NE+0]' for p_e in range(1, 6)}
+    expected = {f'10E-17{p_e:+d}{5 - p_e:+d}+0+2' for p_e in range(1, 6)}
     assert {member.key for member in members} == expected
     for member in members:
         assert member.body_node_coefficient == 2 and member.planet_node_coefficient(0) == 0

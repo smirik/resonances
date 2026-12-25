@@ -38,6 +38,18 @@ test-portable: install
 	  && cd $$tmp && env -u RESONANCES_BENCHMARK_DATA $(ALLOCATOR_ENV) $(CURDIR)/.venv/bin/python -m pytest $(XDIST) -q -p no:cacheprovider \
 	  -m "not slow and not benchmark and not long" tests; status=$$?; rm -rf $$tmp; exit $$status
 
+# test-benchmark as on a fresh clone with a copy of the benchmark data: the files git knows copied into a temporary
+# folder, and a data folder that holds only what is distributed (examples, runs, fixtures, inputs, the solar-system caches cache/solar-*.bin; links to
+# RESONANCES_BENCHMARK_DATA or benchmark/data). Nothing local (tmp/, experiments/, the maintainer's local files) is seen.
+BENCH_DATA = $(or $(RESONANCES_BENCHMARK_DATA),$(CURDIR)/benchmark/data)
+test-benchmark-portable: install
+	@tmp=$$(mktemp -d) && mkdir $$tmp/repo $$tmp/data \
+	  && git ls-files -co --exclude-standard | grep -v '^experiments/\|^tmp/' | rsync -a --ignore-missing-args --files-from=- . $$tmp/repo/ \
+	  && for d in examples runs fixtures inputs; do ln -s $(BENCH_DATA)/$$d $$tmp/data/$$d; done \
+	  && mkdir $$tmp/data/cache && ln -s $(BENCH_DATA)/cache/solar-*.bin $$tmp/data/cache/ \
+	  && cd $$tmp/repo && RESONANCES_BENCHMARK_DATA=$$tmp/data $(ALLOCATOR_ENV) $(CURDIR)/.venv/bin/python -m pytest $(XDIST) -v -rP \
+	  -p no:cacheprovider -m "benchmark" tests; status=$$?; rm -rf $$tmp; exit $$status
+
 # Integrations of several minutes and more (pytest marker `long`): the 10-Myr z1 run (~13 min)
 test-long: install
 	$(ALLOCATOR_ENV) KEEP_TEST_CACHE=$(KEEP) uv run pytest -v -m "long" tests

@@ -275,10 +275,14 @@ def test_earth_coorbital_run_uses_the_geocentre(tmp_path):
     diff = np.angle(np.exp(1j * (body.angles[key] - expected)))
     assert np.max(np.abs(diff)) < 1e-12
 
-    # the saved Earth at the end is the geocentre particle, not the Earth-Moon barycentre
+    # the saved Earth at the end is the geocentre particle, not the Earth-Moon barycentre; it is read in the run's
+    # frame (ELEMENTS_FRAME=jacobi: about the Sun + Mercury + Venus, the Moon excluded with the Earth)
     ps = sim.integration_engine.sim.particles
     sun, geo, moon = ps['Sun'], ps['Earth'], ps['Moon']
-    lam_geo = geo.orbit(primary=sun).l
+    inner = [ps['Sun'], ps['Mercury'], ps['Venus']]
+    m_in = sum(p.m for p in inner)
+    centre = rebound.Particle(m=m_in, **{k: sum(p.m * getattr(p, k) for p in inner) / m_in for k in ('x', 'y', 'z', 'vx', 'vy', 'vz')})
+    lam_geo = geo.orbit(primary=centre, G=sim.integration_engine.sim.G).l
     assert abs(np.angle(np.exp(1j * (lam_geo - earth['l'][-1])))) < 1e-12
     m = geo.m + moon.m
     emb = rebound.Particle(

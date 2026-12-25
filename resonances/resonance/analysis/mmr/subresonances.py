@@ -72,7 +72,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 import numpy as np
 
 from resonances.data import const
-from resonances.data.invariable_plane import to_invariable_plane
+from resonances.data.invariable_plane import FRAME_ECLIPTIC, FRAME_INVARIABLE, rotate_elements, rotation_between, to_invariable_plane
 from resonances.resonance.analysis import filtering
 from resonances.resonance.analysis.filtering import unwrapped
 from resonances.resonance.analysis.geometry import (
@@ -109,8 +109,9 @@ from resonances.resonance.analysis.mmr.models import (
     SubresonanceResult,
     SubresonanceTrigger,
     column_number,
-    planet_letter,
+    in_plane,
     planet_terms,
+    plane_of,
 )
 from resonances.resonance.analysis.pendulum import amplitude_factor
 from resonances.resonance.analysis.rules import Rule, fire
@@ -450,16 +451,15 @@ def _vectors(n: int, total: int, budget: int) -> Iterator[Tuple[int, ...]]:
 
 
 def member_key(spec: ResonanceSpec, coefficients: Sequence[int]) -> str:
-    """The package notation of a member (`9M-16+2+5`, `3J-1S-1+0+1-2`) and, for a nodal one, its nodes
-    `[N+1,NM-1]` (no package notation exists for them)."""
+    """The package notation of a member (`9M-16+2+5`, `3J-1S-1+0+1-2`); a nodal one adds its node coefficients, planets
+    first (`8J-3-1+0+0-4`: 8 lambda_J - 3 lambda - varpi_J - 4 Omega), the key `TwoBody`/`ThreeBody.to_s()` prints."""
     n = len(spec.planets)
     varpi, planet_varpi = coefficients[0], coefficients[1 : n + 1]
     node, planet_node = coefficients[n + 1], coefficients[n + 2 :]
-    letters = [planet_letter(p) for p in spec.planets]
     text = planet_terms(spec.planets, spec.planet_coefficients)
     text += f'{spec.body_coefficient:+d}' + ''.join(f'{c:+d}' for c in planet_varpi) + f'{varpi:+d}'
     if node or any(planet_node):
-        text += '[' + ','.join([f'N{node:+d}'] + [f'N{letter}{c:+d}' for letter, c in zip(letters, planet_node)]) + ']'
+        text += ''.join(f'{c:+d}' for c in planet_node) + f'{node:+d}'
     return text
 
 
@@ -609,7 +609,7 @@ def nodal_applies(sin_half_inc: float, settings: AnalysisSettings) -> bool:
     `strength_factors`) reaches that of mmr_subresonance_nodal_inc_min_deg. A nodal term of degree |q| trades two
     powers of e for two of sin(i/2), a factor (sin(i/2) / e)^2: at 10 deg sin(i/2) = 0.087, comparable with the
     e = 0.1-0.2 of the scanned bodies; below it the planar members dominate, and a weak nodal member can still win
-    the centre-range test (12218 4M-7 at i = 5.5 deg: 4M-7+2+1[N-1,NM+1], factor 1.2e-3, against the accepted +1+2)."""
+    the centre-range test (12218 4M-7 at i = 5.5 deg: 4M-7+2+1+1-1, factor 1.2e-3, against the accepted +1+2)."""
     return bool(np.isfinite(sin_half_inc) and sin_half_inc >= np.sin(np.radians(settings.mmr_subresonance_nodal_inc_min_deg) / 2))
 
 
@@ -643,24 +643,28 @@ def _mode_longitude(t_yr: np.ndarray, planet: str, kind: str, epoch_jd: float) -
 
 def slow_angles(series: MMRSeries, invariable: bool = False) -> Dict[str, np.ndarray]:
     """The unwrapped slow angles of the angle's members [rad]: 'varpi', 'Omega' of the body and 'varpi:<P>',
-    'Omega:<P>' of each planet of the resonance; ecliptic, or all from the invariable plane. A planet that is not
-    saved gets its mode longitudes g_j t + phase_j, s_j t + phase_j (rates usable, phases not: SPEC §6.3)."""
+    'Omega:<P>' of each planet of the resonance; ecliptic, or all from the invariable plane, whatever plane the series
+    is in (`MMRSeries.plane`: a series already in the asked plane is read as it is, never rotated twice). A planet that
+    is not saved gets its mode longitudes g_j t + phase_j, s_j t + phase_j (rates usable, phases not: SPEC §6.3)."""
     spec = series.resonance
     t = np.asarray(series.t_yr, dtype=float)
+    target = FRAME_INVARIABLE if invariable else FRAME_ECLIPTIC
+    rotation = rotation_between(series.plane, target)
+    same = series.plane == target
     angles = {}
-    if invariable:
-        _, node, varpi = to_invariable_plane(series.inc, series.Omega, series.omega)
-        angles['varpi'], angles['Omega'] = unwrapped(varpi), unwrapped(node)
-    else:
+    if same:
         angles['varpi'], angles['Omega'] = unwrapped(series.varpi), unwrapped(series.Omega)
+    else:
+        _, node, omega = rotate_elements(series.inc, series.Omega, series.omega, rotation)
+        angles['varpi'], angles['Omega'] = unwrapped(node + omega), unwrapped(node)
     for name in spec.planets:
         planet = series.planets.get(name)
         if planet is None:
             angles[f'varpi:{name}'] = _mode_longitude(t, name, 'g', series.regime.epoch_jd)
             angles[f'Omega:{name}'] = _mode_longitude(t, name, 's', series.regime.epoch_jd)
-        elif invariable:
-            _, node, varpi = to_invariable_plane(planet.inc, planet.Omega, np.asarray(planet.varpi) - np.asarray(planet.Omega))
-            angles[f'varpi:{name}'], angles[f'Omega:{name}'] = unwrapped(varpi), unwrapped(node)
+        elif not same:
+            _, node, omega = rotate_elements(planet.inc, planet.Omega, np.asarray(planet.varpi) - np.asarray(planet.Omega), rotation)
+            angles[f'varpi:{name}'], angles[f'Omega:{name}'] = unwrapped(node + omega), unwrapped(node)
         else:
             angles[f'varpi:{name}'], angles[f'Omega:{name}'] = unwrapped(planet.varpi), unwrapped(planet.Omega)
     return angles
@@ -682,10 +686,12 @@ def _combine(coefficients: Dict[str, int], angles: Dict[str, np.ndarray], n: int
 def slow_offset(spec: ResonanceSpec, member: ResonanceSpec, series: MMRSeries) -> np.ndarray:
     """Delta_s(t) = sigma_member - sigma0 [rad], from the body's and the planets' varpi (and Omega for nodal members).
 
-    Planar members: ecliptic elements, so sigma0 + Delta_s is exactly the member's angle in the frame of the
-    saved sigma0 (a nodal catalogue angle included: its planar members differ from it by ecliptic nodes). Nodal
-    members: the member's angle in the invariable plane, Delta_s from the invariable plane plus sigma0's change of frame
-    (`plane_shift`; the mixed frame, Delta_s alone, when a planet of the angle is not saved).
+    Each member is measured in its own plane (`models.plane_of`): a planar member from the ecliptic, a nodal one from
+    the invariable plane, sigma0 (`angle_wrapped`) in the plane of the series. Delta_s is the change of the slow angles
+    in the member's plane plus sigma0's change of plane (`_sigma0_plane_change`; zero when the series is in the
+    member's plane). An ecliptic series and a planar member: exactly the member's angle in the frame of the saved
+    sigma0 (a nodal catalogue angle included: its planar members differ from it by ecliptic nodes). Without a planet of
+    the angle that change is unknown and Delta_s alone stays (the mixed frame).
     ValueError for a retrograde angle or a member of another commensurability."""
     if spec.retrograde or member.retrograde:
         raise ValueError('retrograde angles have no subresonances here (varpi* convention)')
@@ -695,23 +701,29 @@ def slow_offset(spec: ResonanceSpec, member: ResonanceSpec, series: MMRSeries) -
         or spec.body_coefficient != member.body_coefficient
     ):
         raise ValueError(f'{member.key} is not a member of the multiplet of {spec.key}')
-    if not is_nodal(member):
-        return _combine(offset_coefficients(spec, member), slow_angles(series, False), len(series.t_yr))
+    target = plane_of(member)
+    if target == series.plane:
+        return _combine(offset_coefficients(spec, member), slow_angles(series, target == FRAME_INVARIABLE), len(series.t_yr))
     angles = {frame: slow_angles(series, frame) for frame in (False, True)}
-    offset = _combine(offset_coefficients(spec, member), angles[True], len(series.t_yr))
-    shift = plane_shift(series, angles)
-    return offset if shift is None else offset + shift
+    offset = _combine(offset_coefficients(spec, member), angles[target == FRAME_INVARIABLE], len(series.t_yr))
+    change = _sigma0_plane_change(series, angles)  # sigma0(invariable) - sigma0(ecliptic)
+    if change is None:
+        return offset
+    return offset + change if target == FRAME_INVARIABLE else offset - change
 
 
 def member_series(series: MMRSeries, member: ResonanceSpec) -> MMRSeries:
-    """The member's own record: angle_wrapped = (sigma0 + Delta_s) mod 2 pi, from the saved elements (no integration)."""
+    """The member's own record: angle_wrapped = (sigma0 + Delta_s) mod 2 pi, from the saved elements (no integration),
+    with the elements in the member's plane (`models.in_plane`: a nodal member from the invariable plane), so that its
+    analysis rebuilds sigma from them in one frame."""
     offset = slow_offset(series.resonance, member, series)
     wrapped = np.mod(np.asarray(series.angle_wrapped, dtype=float) + offset, TWO_PI)
     numpy_angle = None if series.angle_unwrapped_numpy is None else np.asarray(series.angle_unwrapped_numpy, dtype=float) + offset
-    return replace(series, resonance=member, angle_wrapped=wrapped, angle_unwrapped_numpy=numpy_angle)
+    moved = in_plane(series, plane_of(member))
+    return replace(moved, resonance=member, angle_wrapped=wrapped, angle_unwrapped_numpy=numpy_angle)
 
 
-def plane_shift(series: MMRSeries, angles: Optional[Dict[bool, Dict[str, np.ndarray]]] = None) -> Optional[np.ndarray]:
+def _sigma0_plane_change(series: MMRSeries, angles: Optional[Dict[bool, Dict[str, np.ndarray]]] = None) -> Optional[np.ndarray]:
     """sigma0(invariable) - sigma0(ecliptic) [rad] along the record: every longitude changes by its varpi' - varpi (the
     mean anomalies do not depend on the plane: lambda' = varpi' + M), so the difference is sum_j (k_j + p_j)(varpi_j' -
     varpi_j) + (k + p)(varpi' - varpi) + the node terms; the d'Alembert sum makes it independent of the longitude
@@ -730,6 +742,20 @@ def plane_shift(series: MMRSeries, angles: Optional[Dict[bool, Dict[str, np.ndar
         total = total + coefficient * (invariable[f'varpi:{name}'] - ecliptic[f'varpi:{name}'])
         total = total + spec.planet_node_coefficient(i) * (invariable[f'Omega:{name}'] - ecliptic[f'Omega:{name}'])
     return np.asarray(total, dtype=float)
+
+
+def plane_shift(series: MMRSeries, angles: Optional[Dict[bool, Dict[str, np.ndarray]]] = None) -> Optional[np.ndarray]:
+    """sigma0(invariable) - sigma0 [rad]: the change of plane of the saved sigma0 a nodal member adds to its offset
+    (`_sigma0_plane_change` for an ecliptic series, zeros for a series already in the invariable plane). None for a
+    retrograde angle or without a planet of the angle. A scan of an invariable-plane catalogue row (a nodal resonance
+    given by the user) reads its planar members' offsets from the ecliptic onto that sigma0: the mixed frame (the scan's
+    planar offsets carry no change of plane)."""
+    if series.plane == FRAME_INVARIABLE:
+        spec = series.resonance
+        if spec.retrograde or any(p not in series.planets for p in spec.planets):
+            return None
+        return np.zeros(len(series.t_yr))
+    return _sigma0_plane_change(series, angles)
 
 
 def plane_offset(series: MMRSeries, angles: Optional[Dict[bool, Dict[str, np.ndarray]]] = None) -> float:
@@ -1278,9 +1304,13 @@ def evaluate(
         if not reasons[c.spec.key]:
             admissible.append(c)
     if admissible and not _strong_enough(theory, settings, ledger):
+        # E reads the planar multiplet's strength: it rejects the planar members; a nodal member's terms are not in that
+        # theory, so E says nothing about it (462672 8J-3: |P| of the planar members is small while 8J-3-1+0+0-4
+        # librates; its own row checks its strength by direct averaging, which holds the nodes)
         for c in admissible:
-            reasons[c.spec.key] = REASON_E
-        admissible = []
+            if not (c.nodal and settings.mmr_subresonance_nodal_accept):
+                reasons[c.spec.key] = REASON_E
+        admissible = [c for c in admissible if c.nodal and settings.mmr_subresonance_nodal_accept]
     if not admissible:
         if _indistinguishable(candidates, reasons, e_mean, inc_max_rad, symmetric_centre, theory, settings, ledger):
             return Outcome(None, False, None, reasons, [str(Flag.SUBRESONANCE_UNDETERMINED)], undetermined=True)
@@ -1291,7 +1321,7 @@ def evaluate(
     confirms = theory_confirms(best, candidates, theory, settings, ledger) if theory is not None else None
     if confirms is False:
         flags.append(FLAG_THEORY_DISAGREES)
-    reasons[best.spec.key] = REASON_NODAL if best.nodal else ''
+    reasons[best.spec.key] = REASON_NODAL if best.nodal and not settings.mmr_subresonance_nodal_accept else ''
     return Outcome(best, tie_weak, confirms, reasons, flags, by_theory=by_theory)
 
 
@@ -1321,7 +1351,8 @@ def decide(
     `symmetric_centre` is False (1:n, co-orbital: the caller knows the resonance) or e_mean > _centre_e_max or
     inc_max > _centre_inc_max_deg. E runs with a measured `theory` (t0_ratio); D never rejects (it only raises the
     confidence: `evaluate().theory_confirms`). A tie that neither order nor coefficient resolves accepts the smallest
-    range and also returns True (cap medium). A nodal winner is not accepted (None). With `beta_librates` every
+    range and also returns True (cap medium). A nodal winner is accepted with mmr_subresonance_nodal_accept (2026-11-27), else
+    not (None). With `beta_librates` every
     member's centre is bounded: nothing is decided (None, False, True); so it is when, with `small_swing`, several
     members are left that only the unmeasured test A could tell apart (`evaluate`)."""
     if beta_librates:
@@ -1329,7 +1360,7 @@ def decide(
     outcome = evaluate(
         candidates, sigma0_phi0_coherence, e_mean, inc_max_rad, settings, symmetric_centre, theory, ledger, small_swing, centres
     )
-    if outcome.winner is None or outcome.winner.nodal:
+    if outcome.winner is None or (outcome.winner.nodal and not settings.mmr_subresonance_nodal_accept):
         return None, outcome.tie_weak, outcome.undetermined
     return outcome.winner, outcome.tie_weak, False
 
@@ -2154,7 +2185,9 @@ def _outcome(
     )
     if outcome.undetermined:
         return outcome, CheckValue.NOT_MEASURED, False
-    if outcome.winner is not None and outcome.winner.nodal:
+    # a nodal winner is accepted for two- and three-body angles alike (the author 2026-11-27: 2003 UG22 8M-4S-7 via
+    # 8M-4S-7+0+1+0+0+1+1, resonant/certain); off, it stays a candidate
+    if outcome.winner is not None and outcome.winner.nodal and not scan.settings.mmr_subresonance_nodal_accept:
         outcome.flags.append(str(Flag.NODAL_SUBRESONANCE_CANDIDATE))
         outcome.winner = None
         return outcome, CheckValue.NOT_MEASURED, False

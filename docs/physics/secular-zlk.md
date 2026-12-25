@@ -204,6 +204,9 @@ the center track that bracket it (or the record's edges), of range $R$:
   `SECULAR_STALL_ARM_MIN_FRACTION` of the episode's span is not read) and keep inside the episode at least
   `SECULAR_STALL_RATE_RATIO` (0.5, a convention) of that rate. 348018 g−g5+s−s7: a 4° ripple on 4.4 turns, 0.73:
   `non_resonant`; the captures of 19289 and 278067 s−s6 read 0.04–0.05, 455327 s−s3 0.24.
+  A swing close to a full turn is no stall by itself: for $H = p^2/2 - \omega_0^2\cos\sigma$ a half-amplitude of
+  174° gives $H/\omega_0^2 = -\cos A = 0.995 < 1$, still below the separatrix. 165548 s−g5+g6−s6 (one 347° swing
+  at 11.0–14.1 Myr, stall rate 0.498) stays `transient`.
 
 A record-covering episode is never a wave (no motion beside it). The rule runs at every scale (a ripple filtered at
 the center scale is still one), and the exit and entry are read again on the episodes left.
@@ -245,9 +248,17 @@ $\dot e \propto p\sin\sigma$ and $\frac{d}{dt}\sin\frac i2 \propto q\sin\sigma$ 
 1999, eqs. 6.146 and 6.150, pp. 251–252). At finite inclination the equation for $i$ also contains the perihelion
 derivative, so even $q = 0$ need not give a zero response of $\sin\frac i2$. The package fits
 $\dot x = A\sin\sigma_f + B\cos\sigma_f + C$ for $x = e$ and/or $x = \sin\frac i2$, whichever the angle contains, with
-free amplitudes: a phase and shape diagnostic that does not enforce the theoretical coefficient. It is reported as
-`check_secular_e_response` (pass at $R^2 \ge$ `SECULAR_RESPONSE_R2_MIN` = 0.5), a column only: it changes no status
-and no confidence.
+free amplitudes: a phase and shape diagnostic that does not enforce the theoretical coefficient. Both $x$ and $\sigma$
+are low-passed at the response cutoff, `SECULAR_RESPONSE_CUTOFF_FACTOR` (3) × $P_c$ but at most the libration period /
+`SECULAR_RESPONSE_LIBRATION_CUTOFFS` (1.5) (column `rsp_cutoff_yr`): the derivative multiplies every forced wave $P_c$
+lets through by its frequency, so at $P_c$ a combination angle's forced waves fill $\dot x$ (7343
+$2(g-g_6)+(s-s_6)$: $R^2$ 0.03 at $P_c$, 0.97 at $3P_c$). A window shorter than
+`SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS` (1) response cutoff is `not_measured`: the smoothed series holds less than one
+independent value there, and any slow sine fits it. It is reported as `check_secular_e_response` (pass at
+$R^2 \ge$ `SECULAR_RESPONSE_R2_MIN` = 0.5), a column only: it changes no status and no confidence. It tells whether
+the term drives $e$ (or $i$), not whether $\sigma$ librates: the equation holds on both sides of the separatrix, so
+a circulation near the resonance passes too (56232), while a kinematic libration, the $e$ vector on a circle of
+constant radius, does not.
 
 **How long to integrate.** An `uncertain` verdict names the next check in `extend_to_years`: the baseline
 $\tfrac32 P + 2P_c$ with $P$ at least the shortest libration (500 kyr for a secular angle at the defaults), capped at

@@ -24,7 +24,8 @@ sys.path.insert(0, str(TOOLS))
 
 import bench_io as bio  # noqa: E402
 
-KINEMATIC_CONTROLS = ('zlk__591986__LK', 'zlk__591986__LK__4myr', 'zlk__624__LK', 'zlk__1866__LK')
+# 2026-11-28: zlk__591986__LK (the 500-kyr fixture-free-omega record) left the benchmark; its 4-Myr record stays
+KINEMATIC_CONTROLS = ('zlk__591986__LK__4myr', 'zlk__624__LK', 'zlk__1866__LK')
 WINDOW_YR = 2000.0
 GATE = {'zlk__1866__LK': 'confirmed'}  # W34: confirmed inside its episodes (rho >= 3, 0.04 turns per cycle); else kinematic
 MAX_EXCESS_TURNS = 0.75  # card g09-9: a step is a gain of more than 0.75 turn in 2 kyr beyond the median rate

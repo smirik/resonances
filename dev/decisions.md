@@ -1,6 +1,6 @@
 # Decisions (index by topic)
 
-An English map of `benchmark/DECISIONS.md` (the author's log, Russian, append-only) and of the decisions recorded in
+An English map of the maintainer's decision log (kept outside git; cited as "DECISIONS <date>") and of the decisions recorded in
 the wave reports. Each line: date, the decision, why. "Superseded" marks an entry a later one replaced; the log keeps
 both. "(author)" means the author decided; "(measured)" means the decision followed a measurement he accepted.
 The exact current behavior is in the code and in `docs/physics/`; the rule IDs are indexed in `docs/libration-analysis.md` and are explained in
@@ -322,6 +322,30 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   `smp_fold_free_step_yr` and action `resample`.
 - **Oct 24 (author, D11).** R-ALIAS-A: on a folding step with F direct passing and a's short-period scatter above
   `MMR_SHORT_PERIOD_A_RATIO`, a failed L4/L3 is not_measured.
+- **Nov 27 (approved by the author as a task; the default frame is Claude's choice, Codex astra consulted, not yet
+  the author's answer).** `ELEMENTS_FRAME=jacobi` (default): every saved element and angle about the centre of mass
+  of the Sun and the massive bodies with a smaller heliocentric a at the start of the run (fixed; a co-orbital takes
+  its planet's primary, `ELEMENTS_COORBITAL_HILL_FACTOR` = 3 Hill radii; the Moon with the Earth), mu = G x that
+  mass; planets alike. Why: one principle that is heliocentric inside (main belt, Trojans, NEAs: differences ≤ 4e-5
+  in e) and barycentric outside (Gladman & Volk 2021 §2); a full barycentre raises the fast e-vector of inner bodies
+  1.8–32x (a 1.7–74x), so "barycentric for everything" is rejected. Codex (independently, before seeing the design):
+  a qualified C (heliocentric inside, barycentric with mu = G M_tot for TNOs) with a fixed interior hierarchy (D) for
+  intermediate regions and outer-planet co-orbitals, the co-orbital host excluded, membership fixed for the run. It
+  agrees with the rule on every measured class; it differs in asking for planets "clearly interior" (the rule uses a
+  smaller a plus the co-orbital zone) and in calling wide crossers (Centaurs) unresolved, where it would compare
+  frames: measured on 2060, 10199, 54598, 5145, 8405 (5 kyr), Jacobi = barycentric to ~1 %, 1.1–4.4x quieter than
+  heliocentric in e). Measured on one 20-kyr trajectory read in both frames: the fast e-vector of TNOs drops
+  17–31x (548504 0.0047 → 0.00028), the fast a 11–71x. 548504 4N-7 200 kyr:
+  invalid/undefined_phase → non_resonant/circulation/medium (re-integrated). The 93 N/U benchmark examples converted
+  offline to the frame (exact per row; checked against the direct re-integration of 548504 to 2e-4 au in a, 4e-6 in
+  e: Mercury's reflex, not saved in that run, 1.5e-4 au) and reclassified with frozen code against the same records as saved: 9 rows change, 2 statuses against the
+  author's labels (145480 1N-4 1 Myr near_separatrix → non_resonant/high: pattern B's counted share 0.9 → 0.7;
+  385458 9N-17 uncertain → resonant/low), `filter_sensitive` leaves 5 rows; 34 inner rows (main belt two- and three-body, NEAs, Earth/Mars/Jupiter
+  co-orbitals with saved planets) converted the same way: no verdict changes. Counted episodes differ on 3 N/U
+  records (182223, 385458, 66652), and two episode cases written for the heliocentric records would fail on the
+  Jacobi ones (E30 385266: no 55–100 kyr forced-wave run; E76 523683: episodic/origin_unknown, not baseline_needed). The benchmark keeps its heliocentric
+  records and labels (no KNOWN_DISAGREEMENTS change); a restore never converts. Open: B6a's orbit bound in the Jacobi
+  frame, the analysis' a <-> n with GM_sun (ε/3 for a TNO).
 
 ## Confidence
 
@@ -332,6 +356,22 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   caps and `certain` is shown; calibration cells are reported only (`cell_*`, `resonances/data/confidence_cells.json`).
 - **Oct 19 (author, q1).** Every cap down to medium or low names the other reading and what decides it
   (`verdict_text.CAP_ALTERNATIVES`).
+- **Nov 30 (round 9, step 6; the author's answer 6 yes, done by Claude).** The level of a row of separate episodes
+  (transient) reads its best-proven counted episode, not the one the status tree names (`policy.best_episode`: the most
+  complete cycles, then the most cycles between its own turning points, then the earlier; N and the core from that
+  one episode). The cause on 64613 8J-3 (FAIR run 3, both rows): rule G1c (the record ends in a circulation) hands the
+  last librating episode to `status_basis` as the decisive one, so N and the core were the 2-TP return-closed episode at
+  44.6-45.4 kyr (N 1, low), beside a 51-TP capture at 3.3-23.8 kyr whose force law (R^2 0.85) is the witness rule R
+  already read for F; `decide.decisive_episode` (most turning points) was not on that path. It replaces the transient
+  branch of `_counted_cycles` and of `_finish_long` (the decisive episode, else the longest); a libration keeps its
+  decisive episode, a union its sum; M, S, V and F stay the tree's (they were already the witness's or the record's);
+  the decisive episode itself is unchanged (member choice, rule R, the end reading, the extend clause). No new setting.
+  N never falls (the decisive episode is one of the candidates); the core may (797204 ZLK 500 kyr: N 5.5 -> 5.62, core
+  5.5 -> 5.0, still certain). Benchmark against v2-w38-r9base (run v2-w38-r9s6): no status moves; levels 1863 7J-2
+  low -> high (6.5 cycles at 2.2-6.6 kyr, R^2 0.93, then one cycle after one 2x2pi slip), 413228 9J-4 and 566324 9J-4
+  low -> high (2 and 2.5 cycles; their F is the direct strength only, no episode has a force-law window), 2025 BL 1:1 low -> medium; N or core on 10 more MMR rows without a level change. 1863's author label
+  transient/low (2026-11-28, the blanket acceptance of the Jacobi verdicts) now disagrees: the gate fails on that row;
+  committed locally (not pushed) as its own patch, the label waits for the author.
 
 ## Secular and ZLK
 
@@ -432,6 +472,20 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
 
 ## Figures
 
+- **Nov 27 (author's FAIR-study points 1, 3, 5b, 7b; implemented by Claude, not yet reviewed by him).** REFERENCE
+  PERIODS of every MMR row start with the expected libration period: `T₀ theory, own well` (the strength's
+  `str_P_lib_theory_*`, at the episode's snapshots) and `T₀ theory, deepest` (new display columns
+  `str_P_deep_theory_*`, `strength.deepest_well_period`: the global minimum of ⟨D⟩ at snapshots of the record's window,
+  no observed swing read, so circulating rows have it; double precision, one attempt at the base L and the Hill guard of F, ≤ 0.14 s CPU a row on 1864 51M-50, 2013 AS27, GQ107; nothing decides on it). `own well` reads `nearest well` when F found no swing in it.
+  Key facts say `observed period P`; Evidence `own period` reads `small-swing T₀ … from the observed cycles against
+  T₀ theory …` with the cycles' P and the band allowed on T₀ (T₀ theory ÷ or × √10). When no snapshot's swing lies in
+  the well (`centre_outside_well`, F fails), a first row `✗ in the well` names the failed criterion and the period and
+  strength rows are – (not read), unless the ratio is implausible (rule 5s reads it: 385266 keeps its ✗); with some
+  snapshots in the well, the strength row prints the ratio F read. An `undefined_phase` Why says why in measured words
+  (near-circular orbit, ϖ lost, the λ part read cleanly), and a*, mean a − a*, σ̇ print `(not used)` there.
+  Then (author on 7b: the text row alone is not enough) F's well test is drawn under Evidence A when some snapshot is
+  outside the well: one panel per snapshot, ⟨D⟩(σ), the observed half-cycle as a bar, ● minimum, ▲ top, ✓/✗ with
+  `crosses the top` / `misses the minimum by X°` (`plotting/well_snapshots.py`, drawn only when its count equals F's).
 - **Nov 5 (author).** The right column has one place per block on every figure: header → Checks in the left half,
   Evidence at the top of the right half, then Caveats, Numbers, footer (`verdict_column_draw.SECOND_SUBCOLUMN`); Numbers
   groups in one order for every family; the time axis labeled under (b) too. 'a-scales' everywhere ('a-ranges' gone);
@@ -487,7 +541,7 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   one map input → panels (`verdict_vocab.GLANCE_PANELS`), to be reviewed by the author once. D6 A: the forced-wave
   veto keeps reason kinematic_libration; the text reads `origin_detail` (no new Reason for 4 rows). D7 A: the
   secular e-response stays out of Caveats until Q11 (it fails on 15 of 25 resonant secular rows, 13 combination
-  angles). D8 B, with his note «А почему бы просто не увеличить высоту?»: the figure grows downward first
+  angles). D8 B, with his note to simply make the figure taller: the figure grows downward first
   (`COLUMN_MAX_GROWTH_IN`), then Numbers groups and ✓ sub-checks are trimmed; Evidence is compacted, never dropped.
   D9 A: the package's terms with plain glosses (owner, kinematic, witness/leg/run/episode kept); only 'overruled by X'
   and 'not certain because …' adopted. D10 A: R0 with a also checks the period law in V_F
@@ -575,3 +629,318 @@ The exact current behavior is in the code and in `docs/physics/`; the rule IDs a
   corrector ran with 17); `SimulationSerializer.restore` drops them from an old simulation.json (the benchmark's runs
   hold the last two). (3) Docs and skill: under the minimal policy `short_period_aliased` is a flag; the level drops
   and `action=resample` comes only where R-ALIAS-A withdrew a check (`rsp_short_period_unmeasured`).
+- **Nov 20 (author; log entry by Claude, `benchmark/DECISIONS.md` 2026-11-20, second entry).** 709123 2J-1+0-1
+  (2012 UO134) is resonant/high (answer 4: yes, fix it now): the G2c guard. A coarser reading of the angle may
+  replace the fine one only when it is at least as well established as the resonance's own libration: a fine origin
+  dynamic against a center-scale reading left unknown on an objection leaf (5a, 5a*, 5b, 5e, 5f, 5g, 5o; one set
+  `mmr.decide.OBJECTION_LEAVES`, read by the policy too) keeps the fine verdict; the coarse reading goes to the slow
+  scale and `geo_cs_displaced_*` (rule `centre_scale_displaced`, `LIBRATION_CENTRE_SCALE_OBJECTION_GUARD`). The
+  mirror of the return condition of rejected rule (b): a measured support is not lost at another scale either. 709123:
+  resonant/low (P 3.26 kyr, leaf 5g at W_c 1374 yr) → resonant/high (P_cyc 458 yr, slow scale 3.26 kyr at g − g5);
+  the 22 G2c rows of the benchmark byte-identical. Rejected variants: [rejected.md](rejected.md).
+- **Nov 20 (author; log entry by Claude, `benchmark/DECISIONS.md` 2026-11-20, third entry).** near_separatrix
+  pattern B is fixed through its cause (answer 3: yes, through the cause; Codex's ε = 0.10 energy gap declined). The zone's
+  strength modulation comes only from motion slower than `LIBRATION_CENTRE_CYCLES` × P_own (members only when their
+  slow offset turns once; a record shorter than twice that: standing separatrix [1, 1], `zone_external_unresolved`);
+  a revolution counts for pattern B only below its own rotating branch by `LIBRATION_STALL_RATE_TOL` with its top
+  passage within reach. The rule is the zone's only: the frames of V_E keep the members' own fit (applied to them it
+  cost R0 on 10 rows, UG22 10E-17 a moving center among them), and the ×2 guard compares pattern B only where G3 can
+  read it, a record without librating episodes (compared on 17445 5J-2S-2 it flipped on turns reversing inside a
+  libration). Moves: 564160 3N-4 100 kyr → non_resonant, 145480 1N-4 1 Myr → near_separatrix/medium; 523899 stays.
+  Open: Btoptol vs Bor, 564160 at 50 kyr, 145480 (the last two answered below, fifth entry).
+- **Nov 20 (Claude, after Codex's review of 84af9cd; `benchmark/DECISIONS.md` 2026-11-20, fourth entry).** Five
+  defects of the near_separatrix fix, each fixed in its own physics, no new setting. F1/F2: the top passage is read on
+  the turn's samples (`geometry.top_passages`): h at the slowest sample from the observed speed and V_E at the measured
+  phase, in the frame of the energies; a turn that backs up at the top is read at its turning point, h = V/depth ≤ 1
+  (a turning point at the top is a moment on or below the separatrix: it counts; `geo_stall_reversed_fraction`). The
+  turn is found and placed on σ; the frame enters the energy only. F3: the members modulate the zone when their fit
+  carries out of sample, on alternate blocks of the offset's cutoff (`zone.members_held_out_gain`, gain ≥
+  `MMR_FORCE_MULTI_GAIN` both ways); in sample only → e^q with flag `zone_members_unresolved`. Measured before
+  choosing: time halves −1772 on 31935 9M-16 (7 members, 1.08 turns), −1.14 on 65366, against 0.66/0.80 by blocks;
+  17886 36M-61 (26 members on one turn) −2495 by blocks: unresolved. F4: one trend fit inside the edge-free window
+  gives dK/K and Ω²; the oscillation, not e, is held at the edges. F5: the resolution is checked on the effective
+  window max(external, W_c) on every branch (q ≠ 0): a librator on a record shorter than 6 P_cyc gets the standing
+  separatrix and the flag; its cycles are classed against [1, 1] ± zσ_h (a flagged fallback). Full MMR benchmark:
+  the same two moves as 84af9cd and nothing else (no level, R0 or cap change); 523899 stays near_separatrix (turning
+  points 1.000), 709123 resonant/high, the 2J-1 pilot circulation. Rejected variants: [rejected.md](rejected.md).
+- **Nov 20 (author's answers 17:03; log entry by Claude, `benchmark/DECISIONS.md` 2026-11-20, fifth entry).**
+  Answers 1-4 accepted (1: 564160 agreed as a circulation). (1) 564160 3N-4 is a circulation:
+  his 2026-10-17 acceptance of near_separatrix at 50 kyr is withdrawn; labels non_resonant/circulation on the 100 kyr
+  and 300 kyr records (no level); the W18 test now asserts the circulation (8 of 10 turns slowest at the top, 3 of 10
+  counted), the slow edge-case expectation is non_resonant. (2) 145480 1N-4 1 Myr is near_separatrix, pattern B
+  (label, no level); second gallery example `near-separatrix-slowing`. (4) The standing separatrix [1, 1] ± zσ_h with
+  `zone_external_unresolved` for a record shorter than its resolution window is an accepted convention. (3) Btoptol
+  vs Bor: open, checked against the literature and Codex. No rule changed.
+- **Nov 20 (Claude and Codex, the author's question 3: check the literature and Codex, reach an
+  agreement; `benchmark/DECISIONS.md` 2026-11-20, sixth entry).** Btoptol stays: a regular rotation exactly on its
+  rotating branch is a circulation even when its top passages lie within the energy noise of a standing separatrix.
+  The literature defines the near-separatrix domain by behaviour (chaotic layer, regime switching: Murray & Dermott
+  p. 448, Wisdom 1983 p. 68, Shevchenko 2020 p. 16), not by energy proximity; σ_h sits on its 0.02 floor in every
+  row concerned, so "within noise" is a fixed gap of 0.04, a count-like convention. The literal OR (Bor) moves 3 rows
+  (15807 4N-7, 523588 5N-9, 145480 100 kyr), all through the branch clause alone, out of reach; the narrower form
+  (A ∧ ((D ∧ R) ∨ h_top ≤ 1 + zσ_h)) moves none. Code unchanged; one paragraph of `docs/physics/geometry.md`. Open
+  for the author: a column-only overlap diagnostic (`separatrix_energy_overlap_fraction`), no status or level.
+- **Nov 21 (author; log entry by Claude, `benchmark/DECISIONS.md` 2026-11-21).** 709123 2J-1 on the 20-kyr FAIR
+  stage-1 record is resonant/high/libration ("one episode over the whole record; the split into two is wrong"), added
+  as c0819 (`mmr2__709123__2J-1+0-1__stage1-20kyr`); v1.1.0 reads transient/high from a false break at 15.8-16.7 kyr,
+  listed as a test-first known disagreement until the episode-detector fix. Requested (not done): when two librations
+  are found, report the others and what drives them, as for induced libration. 523616 5M-4 (not in the benchmark):
+  the author reads one episode 0-8.5 kyr plus one at 9-10.5 kyr; the package took the 155-yr forced wave as the
+  cycles. The column diagnostic `separatrix_energy_overlap_fraction`: not needed for now (author).
+- **Nov 21 (Claude, the author's go "fix the code, check with Codex and a subagent", `benchmark/DECISIONS.md`
+  2026-11-21, last entry).** Three detector fixes, each a generalisation of an existing rule: G2u's edge reached by a
+  bounded continuation (A7 at the record's edge, at most one cycle at the episode's slowest pace: 709123 2J-1 20 kyr
+  resonant; 2003 TG2's 12.6-P stall stays out); the unfinished arc of an uncertain row as a candidate span `arc`
+  (523683 2U-9 50 kyr); rule G1w `MMR_FORCED_WAVE_SCALE`, a forced-wave veto re-read at the theory's shortest
+  libration T0_th/sqrt(x)/2 (523616 5M-4 transient/high). Only 709123 20 kyr changes status on the benchmark.
+- **Nov 27 (Claude, the FAIR stage-2 verdicts the author doubted; Codex astra independent, not yet the author's
+  answer).** The 8J-3 multiplet of 244504 and 642537 (libration ~45x faster than varpi - varpi_J) librates over the
+  whole 50 kyr in the package's own moving well (c_th from direct averaging reproduces PILOT's fitted beta = 1.75; the
+  leading coefficients give beta = -f1/(5 f0) = 1.74). Two generalisations, no threshold: G2u's chain span read in
+  psi when it goes round in sigma (rule `union_span_in_well`: 2A plus the centre's travel is no turn; 244504
+  transient -> resonant), and rule C never takes a record-covering catalogue reading away (`catalogue_covers`;
+  642537 transient -> resonant, the member row stays transient). Benchmark: no row moves (neither fires there).
+  Open, proposals only: rule q's edges in the same frame (511724 8J-3 -> transient), F's centre_outside_well as a
+  veto (500732), a psi-frame episode detector with a member-resolution setting (279600, 527970).
+- **Nov 27, second round (the author's answers relayed by the coordinator; `benchmark/DECISIONS.md` 2026-11-27).**
+  P1: a run joined by rule q has no band in sigma (`_classify_run(frame_joined=)`, not the 1:1 joins in wells:
+  439908's compound swing keeps its band, E106): 511724 8J-3 resonant/low -> transient/low. P2: no swing of the
+  decisive episode in the theory's well (direct F fails with n_consistent 0, every half-swing < pi) keeps the tree's
+  uncertain, flag `outside_well` (Codex: uncertain, not non_resonant, while an untested stretch or a non-adiabatic
+  well remains): 500732 and three unlabelled benchmark rows (482824 19N-32, 523672 13N-16, 87555 4N-5) transient/low ->
+  uncertain. The stall diagnostic `stl_*` (`mmr.stall`, `MMR_STALL_SMOOTHING_REV`) and its Why. P3 (episodes in the
+  moving well) stopped at the design: Codex's review forks it (branch continuation with saddles, TPs read in psi,
+  epsilon_c = |c_ddot|/omega0^2 and epsilon_w gates, member overlap by widths S_pq, lift-only layer); eight examples
+  c0823-c0830 added (five author labels, three Claude + Codex readings), episode cases E127-E134.
+- **Nov 27, third round (Claude; the author's agreed changes of 2026-11-27, relayed by the coordinator;
+  `benchmark/DECISIONS.md` 2026-11-27, third entry).** (1) Node terms: notation (positional λ+ϖ+Ω or markers p/n),
+  the angle and its elements from the invariable plane, nodal keys positional; a nodal winner of a two-body scan is
+  accepted (`MMR_SUBRESONANCE_NODAL_ACCEPT`; test E reads the planar multiplet and rejects planar members only;
+  three-body nodal winners stay candidates: 2003 UG22 8M-4S-7 went resonant/certain against the author's
+  non_resonant). 462672 8J-3 resonant via 8J-3-1+0+0-4 — but only with P3's lifted episodes as scan windows (without
+  them test A is not measured and the scan is undetermined). `7J-2S-3+0+0-1+0-1-1` sums to −1: refused, reported.
+  (2) P3 (`analysis/residence.py`, rule G2w, Codex's design): continued minimum with saddle mergers, outer barrier =
+  global maximum, psi's own TPs, eps_c/eps_w ≤ 0.1, member overlap S ≥ 1, period law and a swing per cycle; cycle
+  classes holds / contradicted (beyond sqrt(x)) / weak (untested, A ≥ 45°, valid well) / small / not measured.
+  **Lift and reject only, catalogue rows only**: a first version made the residences the episode source and moved ~70
+  benchmark checks of stationary records (AS27 split at small untested cycles); a member row reading the composite well
+  handed 642537 the member's reading through rule C. Lift = the pieces of a holding span outside every accepted run of
+  sigma (150539's 0.4–14.4 kyr); reject = an accepted run a valid crossing passes, the well valid over it, no holding
+  span over it (652664; 33128's crossings over a half-invalid track no longer reject). G4w (no episode): terminal
+  capture -> extend; barrier never crossed (valid well, nothing merged) -> insufficient_time; a weak-only residence ->
+  few_cycles (a loop not measured is no evidence: 29M+50 went uncertain). (3) Fix 2 (`LIBRATION_WHOLE_RUN_PSI`) is
+  built but OFF: on the benchmark it joins the slow edge cycles the author counts apart (31935 E77/E78, GQ107 E01,
+  TK14 E51/E52, 2002 XA high -> certain). (7) mu of the element frame in a <-> n (`context.PRIMARY_MASS_RATIO`), a
+  no-op on heliocentric records. 755047 10J-3 stays uncertain (both loops fail eps: 0.20/0.15, 0.11/0.11). Codex's
+  review of the implementation (round3/codex/ANSWERS.md): accepts 755047 uncertain and small holding cycles as
+  low-confidence lifts; asks to establish applicability before calling a cycle contradicted and to drop the 45° floor
+  (both would move 476403/598244 against the author: open question), to scope lifts/rejections locally (done for
+  lifts) and to verify branch/barrier identity before rejecting (open). Rejection needs a net revolution relative to
+  the valid well inside the run (`_passes_over`: 33128's out-and-back excursion, A 171 deg, keeps its episode). Final
+  heliocentric gate: 16017 angle_status `unreviewed` in KNOWN_DISAGREEMENTS; E40 (182223: fine psi cycles lifted, G2c
+  not reached), E78 (31935 +2+5: slow cycles 5.2-31.4 kyr lifted, the same move that makes 150539 resonant) and E131
+  `known_fail`, questions to the author; unlabelled 482824 uncertain -> non_resonant/high; 527970 (Claude + Codex
+  reading) transient -> non_resonant; five per-record benchmark tests of other mechanisms run with P3 off. Measured at
+  eps 0.15: 755047 -> transient/low (on sigma's 6-deg episode, not the psi loop), 500732 -> non_resonant/high.
+- **Round 3b, P3 never degrades a sigma episode (2026-11-27, the author's review of round 3: "all got worse";
+  `benchmark/DECISIONS.md` fourth entry of the day).** Rejection (`residence._passes_over`) now needs the moving-well
+  model over the whole run (`_adiabatic_over`: valid at every node, eps_c/eps_w <= `MMR_WELL_ADIABATIC_EPS` in every
+  one-period window) and one-way cells of sigma_f relative to the barrier at sigma's TPs: 755047 (eps up to 3.2),
+  16017, 500732, 719 and 120348 keep their sigma runs; 482824 (crossings both ways: a swing about the theory's top)
+  is uncertain again; 652664 and 527970 stay rejected. A lift needs `MMR_WELL_LIFT_SIGMA_TURNS` = 2 sigma TPs inside
+  the piece (511724 17-22 kyr had none: E131 passes; 709123, 180096, 462672 lose tiny lifts). P3 runs on the main
+  pass only (not at the G2c centre scale, not in inner passes) and a main pass whose librating episodes are all lifts
+  still runs G2c (`analyse._lifted_only`): 182223's 25.8-64 kyr G2c reading is back (E40 passes). 16017: the author
+  accepts episodic or circulation (label `episodic|circulation`; the gates read `a|b` as alternatives). 527970
+  non_resonant/medium is now his label. Vs HEAD only 279600 (medium -> low) and 527970 move on the benchmark; gate
+  630 passed. Open: 31935 E78 (known_fail) — its lift 5.2-31.4 kyr (8 sigma turns, psi P/T 0.91-1.04, eps <= 0.057)
+  is the same move that gives 106765/332543 their agreed transient/low; by sigma closure 31935 is the cleaner case and
+  Codex (blind) finds no visual rule separating them: the author decides. Fix 2 stays off (Codex: split first, lift in
+  the gaps, keeps the slow/fast boundary). 2003 UG22 three-body nodal winner: not accepted, a question.
+  279600's medium -> low comes from R0 (the energy check becomes measurable with the lifted second episode and fails),
+  not from the lift's cycles: open whether a lift may lower a sigma-decided level. The per-record tests of 482824,
+  16017 and 182223 run with P3 on again; only the 31935 member-selection tests keep it off (E78).
+- **Round 3c (2026-11-27 night; the author's answers to round 3b, decided with Codex and an independent subagent;
+  `benchmark/DECISIONS.md` round 3c).** 31935 E78: the author accepts the lifted 5.2-31.4 kyr episode; Codex (blind)
+  finds no physical reason against (the sloping baseline is the stable point moving): E78 rewritten to two episodes,
+  no known_fail left. 755047 label -> uncertain. 2003 UG22 8M-4S-7 -> resonant/certain: three-body nodal winners are
+  accepted (`subresonances`: the two-body restriction dropped). A lift may not lower a level: Codex said it may, the
+  independent subagent said not (the R0 failure appears only with the lifted cycle: X R^2 0.96 / law 1.15, Y 0.78 /
+  1.24, so it counts against the lift); split, no two-sentence argument for lowering survived, so the energy reads a
+  lifted episode's cycles as diagnostic (`zone._run_of_turning_points`): 279600 back to medium. Vs round 3b only
+  279600 and UG22 (+ its member row) move.
+- **Nov 28 (the author: Jacobi everywhere, no heliocentric records; done by Claude).** `benchmark/data/examples` holds
+  the 866 Jacobi records, the heliocentric ones are kept aside (`examples-helio-2026-11-27`). The four
+  fixture-free-omega ZLK examples left the benchmark (their suffixed records stay; E57 removed, E56 covers it). The
+  author relabelled the 118 records that left their old trajectory (`author_label_decisions_2026-11-28.csv`); the
+  frame changes on the same trajectory (138537, 385266, 523683) are `frame_change` rows, not relabelled, and the
+  per-record tests whose claim they removed are strict xfails; tests pinned to numbers were re-pinned, tests on
+  records with another trajectory repointed or dropped (benchmark/DECISIONS.md 2026-11-28).
+- **Nov 29 (round 7, after a /simplify pass and an ad hoc audit; the author's answers 1-4, then Claude and Codex
+  decided the rest; `DECISIONS 2026-11-29`).** The disabled fix 2 (`LIBRATION_WHOLE_RUN_PSI`) removed
+  (`dev/rejected.md`). `MMR_WELL_LIFT_SIGMA_TURNS` stays a definition, not a capture threshold: a psi loop in an
+  acting adiabatic well is a capture even when sigma is monotone, but then no episode of that angle is visible (the
+  `res_*` columns keep it). F6g reads every planetary inequality whose wave in the planets' own longitudes is at least
+  `MMR_PLANET_INEQUALITY_MIN_ARCSEC` = 30″ (a convention in the empty gap 4.5-137″: the great inequality, 2808″, and
+  Uranus-Neptune 1:2, 301″); reading all five commensurabilities moved 2003 TG2, 16126 and broke E46 through period
+  coincidences. Codex objected that a wave in the planets' longitudes is not the force on the body; the figure now
+  says "an unconfirmed ripple at the period of ..."; the body's predicted response as the criterion is open. G5w and
+  the P2 arc baseline are computed by the tree (`MMRAnalysis.slow_swing_arc_baseline`), the policy only reads them.
+  The tail cut of a two-body angle with P3 needs sigma_f to cross the moving well's outer barrier between the core
+  and the tail and to stay beyond it (no crossing, no cut); where the well cannot be read, the ratio rule and the
+  geometric segmentation stay (1865). No benchmark row changed.
+- **Nov 29 (round 8; the author: option A, with Codex).** Panel (b) labels another subresonance's or owner's angle at
+  its right edge, as (j) does. A sigma run that P3 rejects as `barrier_crossed` stays a candidate
+  (`geometry.short_runs`): drawn faint, counting nothing, capping the level as a near episode (medium), still
+  `accepted=False` (755731 11J-5: psi advances 1.9 turns over the run, eps ~ 0.07: a forced passage, not a capture;
+  the well objects but does not erase what sigma shows). Every short run is judged on its own
+  (`mmr.decide.near_episode_runs`: period not below the floor less the thin band, centre less than one turn) and
+  each that passes is a candidate; the cap reads the longest (755731: candidates 1;2;3). No new threshold. Benchmark
+  against v2-w38-r7: 652664 1M-3 non_resonant high -> medium, 527970 9J-4 candidates 0 -> 0;1, both agreeing with
+  the author; secular/ZLK unchanged.
+- **Nov 30 (P3 lifts, after Codex's review of two failing slow tests; done by Claude).** The synthetic w18 record
+  (a centre running against the well's, the saved elements giving the reversed well) and the w9 catalogue row (the
+  librating member plus varpi_J - varpi, circulating) both had episodes lifted from residences that held most of their
+  cycles while psi's centre ran 230-265 deg across the cell. A lift is now a libration of psi about that well: psi's
+  full-cycle centres over the run of psi that holds the piece (cut by untested cycles only) pass the centre test a run
+  of sigma must pass not to be `centre_moves` (`geometry.centre_holds`: bands overlap, or modulated with
+  LIBRATION_CENTRE_RETURNS_MODULATED / LIBRATION_MODULATED_RANGE_MAX_RAD; no new setting). The run, not the piece: w9's
+  2-3-cycle pieces pass the band test alone, as a short window of a rejected sigma run would. A holding span is no
+  longer bridged across a contradicted cycle. The terminal capture needs its first half-swing to go through the well's
+  minimum (w9's 60-deg swing about the barrier after its 15th crossing was read as a capture). Column
+  `res_centre_moved`. Benchmark against v2-w38-r8: 435092 1M-2+0+1 resonant/high -> uncertain/insufficient_time
+  on the first version (its psi centre swings about +-75 deg at the ~36-kyr e-cycle: two returns in 50 kyr where
+  the count needs three; bands miss by 9 deg; measuring from the double well's middle only moves that to 6 deg). The
+  author chose (2026-11-30): in a residence never left (no crossing at either side) a centre that turns back at least
+  once is a modulation, not a drift, and passes; a centre drifting one way inside the cell stays refused (synthetic
+  test). Rejected: exempting a never-left residence from the centre test altogether (lifts the one-way drift); the
+  secular turning-centre rule in psi (435092 misses its swing cover by 2-4 deg). 435092 is back to resonant/high;
+  315180 11J-5 loses `zone_edge_cycle` (its lift starts after the contradicted cycle).
+- **Nov 30 (round 9, step 1; the author's answers 5a and 1b, done by Claude with Codex).** (5a) A comparison that can
+  only add a doubt is read with the thin band and stands on the row's ledger: `Ledger.compare_setting_within_band`
+  holds a thin miss of a convention and writes both readings (the hand-written forms `near_episode_floor`,
+  `_eligible_floor`, `turn_reflects_within_band`, `_travel_thin` are the same reading). Rule end_arc_extend reads its
+  two conventions so (733736 1M-3+0+2, FAIR run 3: 13.9 kyr after 7.0-kyr revolutions, 1.993 against 2, had missed
+  on a scratch ledger). The minimal policy had turned the cap `record_ends_unresolved` into a flag that nothing read
+  (729890 9J-4 held it and stayed high without an action); it now reads the cap as the stretch it names: the end arc a
+  candidate span 'arc' (non_resonant at most medium) and extend clause A5 (A1/A2/A5 = C14's leg/half/slowdown) —
+  this replaces the dead cap, no new threshold. The other scratch ledgers feed statuses or triggers (F6/B6b/F6g
+  predicates, kinematic routes, subresonance triggers and screens, the QS trigger), not caps: unchanged. 733736
+  integrated to 100 kyr: the 50-kyr end arc is a reversal of the slow circulation; transient/low (one 1.5-cycle
+  episode at 85.7-95.1 kyr, the energy objection, F with no snapshot in the well), extend to 200 kyr. (1b) Codex
+  (independent) confirms: members can read bounded at once only when their difference Delta is bounded or slow over
+  the window; then it is one composite-well libration seen in several frames (246843 9J-4, 486159 3J-1: periods
+  from the projected first harmonic 515-661 / 795-997 yr against 530-683 / 781-977 observed); 462672's Delta winds
+  6.9 turns during the member's libration. `status` stays the commensurability's; additive measured columns
+  `argument_status`/`_confidence`/`_reason` are the row's own angle (`analyse._argument_reading`: on a rule-C row the
+  angle analysed again with the member scan off; 462672 8J-3+0-5 transient/high). The figure's plaque is that own
+  reading, the line under it `multiplet …: STATUS · librates best: …`; the Why/Key facts no longer call a rule-C
+  row's uncounted stretches a libration. Codex: "librates best" names the best-confined angle, not a proven cause.
+- **Dec 1 (round-9 audit, done by Claude with Codex; no behaviour change).** Correction of the entry above: the older
+  hand-written thin bands (`near_episode_floor`, `_eligible_floor`, `turn_reflects_within_band`, `_travel_thin`) are
+  not the same reading as `compare_setting_within_band` (other scope, bounds or ledger entries;
+  `resonance/analysis/CLAUDE.md`) and stay as they are. What the audit found and left for a decision:
+  `dev/status.md`, "Open after the round-9 audit".
+- **Dec 1 (round 9, step 4a; the author's answer 4a "read short bounded stretches in the frame of the computed well",
+  design `step4a-design` reviewed by Codex; done by Claude).** P3's cycle is now one revolution of psi about the moving
+  well's bottom: four quarter-turns alternating a crossing of psi = 0 (read in the residence's cell) and a turning
+  point of psi. Type A from a turning point (three TPs on alternating sides) replaces `closure_ratios` inside P3; type
+  B from a crossing (two TPs bracketed by bottom crossings) is the phase return taken at the section psi = 0. Every
+  window of five events is a witness, overlapping witnesses count once in the episode convention ((n_TP - 1) / 2 of a
+  block, at least 1); a revolution is read only where every node of the well over it is valid. The frozen well's time
+  is taken leg by leg (`WellLegs` replaces `LoopTheory`: each quarter-turn at its own turning point's energy, A 1:2:1,
+  B 1:1; the a swing from the mean bottom speed; Codex rejected an equal-weight mean of loops). The validity of the
+  computed track over one revolution is its physical tests (valid nodes, eps, member overlap, period and a swing),
+  never `well_track_valid`, which is degenerate on one cycle centre. A lone revolution's span is its own (not
+  stretched to the barrier crossings). On a 2-TP run over which the well is valid and adiabatic, sigma's phase return
+  gives way to the type-B revolution (`_well_reads`); it stays for 1:1, three-body and member rows, G2c and inner
+  passes, regimes before the last jump. F's snapshot test reads an episode accepted in psi in that frame (`well_frame`:
+  psi's own half-cycle shifted by c(t), the descent seeded at c(t)). G4h is kept. No setting added or removed. FAIR
+  run 3 against df51846 (`reclass_r9s6_base` -> `reclass_r9s4a`): 189880 9J-4 and 402762 9J-4 non_resonant/high ->
+  transient/low (type-B revolutions, P/Pth 1.04-1.10), 466855 11J-5 -> transient/low (A, leg-wise P/Pth 1.14; 1.22
+  with the old loop), 711914 7J-2, 744844 1M-2, 92178 11J-5 uncertain -> transient/low (new holding revolutions on
+  rows the prototype did not scan), 341219 9J-4 reason geometric -> dynamic (F passes in psi), 91021 11J-4
+  insufficient_time -> circulation (its weak cycles were swings on one side of the bottom, no revolution: the G4w
+  unresolved residence went), actions only on 137798, 625570 (a new end lift: extend) and 315180 (its end swings of
+  -26..-5 deg about a centre 15 deg off c(t) are no revolution: no end lift, no extend). 462672 8J-3 resonant/certain
+  -> transient/high and its nodal member row gone: one type-A revolution (8.26-12.58 kyr) is 0.796 of the frozen
+  well's leg-wise time (0.802 with the old loop) against SEPARATRIX_PERIOD_TOL 0.2, so the lift starts at 9.27 instead
+  of 8.26 kyr and the subresonance scan of that window no longer accepts the nodal member (the trap noted under P3);
+  the angle's own reading (`argument_status` transient/high) is unchanged. 413228, 601540 get their extra loops
+  (lifted episodes) without a verdict change; 46598 stays transient/low (F now passes in psi, V's force-law objection
+  holds the level). Deferred: the barrier break in `split_runs` with the deletion of rule q, and Option W-F (dev/status.md).
+  Benchmark against v2-w38-r9s6 (df51846; secular/ZLK unchanged): 15874 5N-23 non_resonant/high -> transient/low (one
+  type-B revolution 63.9-84.1 kyr, P/Pth 0.94, a 1.29, eps 0.0002: against the author's label, the design's open
+  question; Codex: a period and a peak-to-peak a can match a forced oscillation), 527970 9J-4 non_resonant/medium ->
+  transient/low (a type-B revolution 21.3-24.5 kyr, P/Pth 1.16, a 0.95, eps 0.012; its `barrier_crossed` run at
+  3.5-6.4 kyr stays rejected: against the author's label), 27011 4M-7 transient -> resonant (type-B revolutions after sigma's last episode inside
+  a residence never left: an end lift 91.1-96.6 kyr, so the union covers the record: against the author's transient),
+  462672 8J-3 (as on run 3); 598244 11J-5 circulation -> insufficient_time (an unresolved non-adiabatic residence
+  8.5-20.0 kyr: the tree says uncertain/insufficient_time, the policy keeps non_resonant/high), actions of 315180
+  and 65366. No new `barrier_crossed` rejection (benchmark and run 3); the controls 37908 and 323879 are unchanged.
+  `union_gap_in_well` now fires on no row: 315180's gap 6.05-10.09 kyr is a lifted revolution of psi (its per-record
+  test asserts the rule and fails; its verdict is unchanged). The phase-return episodes of 1997 GK3 (x2) and 34706
+  7J-2 are now type-B lifts of the same period (318.6/317.6 against 318.6/320.1 yr; 1691 against 1692 yr); 6489 is
+  untouched. Cost: P3's `member_overlap` per witness doubles with the B windows: 4177 and 1362 2J-1 take 12-14 -> 21-23 s
+  CPU (open).
+- **Dec 1 (the author's answers to the round-9 summary).** Steps 1 and 6 accepted; step 4a merged with every verdict
+  it moved: labels (`author_label_decisions_2026-12-01.csv`) 1863 7J-2 transient/high, 15874 5N-23 and 527970 9J-4
+  transient/low, 27011 4M-7 resonant, 462672 8J-3 transient (the leading member's figure; a phase-resolved restoring
+  test of 15874's revolution was asked for as a look, not as a condition). Test 315180: the gap is read in the well or
+  covered by a lifted revolution. 2a postponed. The audit's open items go in one step with the benchmark. 733736 is
+  not extended. Figure: the action chip stays beside the level on up to two lines (a number keeps its unit), and goes
+  under the plaque only when two lines do not fit (733736's 'extend to 100 kyr' had dropped under it).
+- **Dec 1 (round-9 audit applied, the author's "in one step"; Codex reviewed the diff).** The never-left lift needs
+  a residence that is the whole record and the modulated range bound (`MMR_WELL_RECORD_CENTRE_RETURNS`, 1, a
+  convention): 435092 keeps its lift, 385533 7N-12 300 kyr loses one (centre range 203 deg at 52-deg half-swings;
+  verdict unchanged, from G2c). A terminal capture's first half-swing changes sign within one visit of its cell.
+  `MMR_COORBITAL_TURN_ZONE_MAX` is a convention (four 1:1 rows get a thin G4c margin, nothing else moves). A5 reads
+  the arc's own travel. `best_episode` ranks by the level N and core allow. The own-angle plaque only where the own
+  reading ran. Benchmark against v2-w38-r9s4a: no status, level, reason, action or episode change.
+- **Dec 1 (the author on the strict xfails).** The four Jacobi-frame xfails re-pinned to the Jacobi reading (138537,
+  385533, 182223; 145480's edge rule on a synthetic record). 37087 3J+8S-3: kinematic_libration at the secular cycle
+  accepted (K3s; the slow libration check fails, a does not follow the slow swing). W16: the independent tests read
+  the outcome (episode, verdict), not the jump locator's jumps (the locator joins reversals 250 yr apart; the verdicts
+  are right). 2003 TX9: resonant over the whole record (or two episodes), the p_c fragility deferred unless simple
+  (dev/status.md).
+- **Dec 15 (the author on 56232 2(g-g6)+(s-s6) at 40 Myr).** The two libration-like stretches of the wrapped angle
+  (16.5-22.4 and 32.3-37.6 Myr) are half-swings of a circulating angle near the separatrix of 7343's libration (each
+  followed by ~2.9 turns the other way; Codex and a Claude analyst agree): non_resonant/high, benchmark example c0852
+  and episode case E135 (no accepted episode). Cost: 1 s of the 6-s secular/ZLK reclassification.
+- **Dec 24 (the author 2026-12-17 on 269363 2J-1, FAIR stage 1, 20 kyr: a circulation that pauses, non-resonant; open).** The
+  package reads uncertain/baseline_needed: sigma goes round 49 times with five short pauses, each one type-B revolution
+  of psi of ~306 yr; four are contradicted or miss the period law, the fifth (11.8-12.6 kyr) is weak (eps_w 0.14 >
+  MMR_WELL_ADIABATIC_EPS), so G4w reads its residence as untested (few_cycles) and the end witness (0.88 rev after the
+  last pause) keeps the row uncertain. Three criteria for "a loop passed through is a pause" were tried and none was
+  kept (Codex's review): one untested revolution alone (a one-cycle capture at the well's own period becomes
+  circulation); plus a miss of the frozen period law (a frozen law read on the cycles the model calls not frozen; an
+  integrated time-dependent pendulum's captured loop passes it); plus a loop faster than any libration of the wells it
+  passes (the Sturm comparison bound 2 pi / sqrt(max V'/psi): on the real 2J-1 profile V'/psi exceeds V''(c) by up to
+  5x, and the loop is only 13 % faster, inside the grid's error). The record is benchmark example c0853 with the
+  author's label; the disagreement is listed (`KNOWN_DISAGREEMENTS.csv`, open_question) and episode case E136 is
+  `known_fail` until the author decides (dev/status.md).
+- **Dec 24, later (the author's answer on 269363 2J-1: a lone loop is a pause; and on the secular e-response).**
+  - *The pause* (`residence.is_pause`, `MMR_WELL_PAUSE_REVOLUTIONS` = 1, a convention). A residence the angle passes
+    through (crossed at both sides the same way), with no holding cycle and untested cycles of at most one counted
+    revolution, is a pause of the circulation, not a stay G4w reads as few_cycles. A one-cycle capture the well cannot
+    test reads the same and goes with it; that is the author's choice over Codex's objection above. The
+    phase-resolved restoring test was measured first and does not separate the two: over every cycle of the 334
+    two-body benchmark rows, the share of psi_dot's swing that the mean-motion part (a) carries is 0.93 or more on 99 %
+    of holding cycles, but about 0.2 on 269363's five loops, which the perihelion term turns (varpi fast at e 0.06).
+    17346 2J-1's episodes (the author's transient/high, e 0.04, four or five loops each) are turned by varpi the same
+    way (a share 0.11-0.16). So varpi-turned loops can be a resonance; what sets 269363 apart is one loop per pause.
+    Moves: 269363 uncertain/baseline_needed -> non_resonant/circulation/medium (extend), the author's label; 598244
+    11J-5's tree word (insufficient_time -> circulation), status unchanged. E136 passes; the known disagreement is
+    cleared.
+  - *The secular e-response* (`check_secular_e_response`, a column). It is read at its own cutoff,
+    `SECULAR_RESPONSE_CUTOFF_FACTOR` (3) x P_c, at most the decisive libration period /
+    `SECULAR_RESPONSE_LIBRATION_CUTOFFS` (1.5) (column `rsp_cutoff_yr`). At P_c, the forced waves the filter lets through
+    (gain 1/17 at P_c/2) fill e_dot, because the derivative multiplies each wave by its frequency: 7343 2(g-g6)+(s-s6),
+    R^2 0.03 at P_c and 0.97 at 3 P_c. On the secular benchmark it now passes 25 of 26 resonant rows (was 9), 6 of 11
+    transient (was 4), 4 of 11 non-resonant (was 0) and 1 of 17 uncertain (was 0). A window shorter than
+    `SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS` (1) response cutoff is not measured (Codex: 9068 s-2s3+s4 and 313701
+    g-g4+s4-s6, windows of 0.1 and 0.4 cutoffs, fitted R^2 0.99-1.00 on nothing): not_measured 5 -> 7. The
+    non-resonant rows that pass are circulations near the resonance: the column says whether the term drives e, not
+    whether sigma librates (Lagrange's equation holds on both sides of the separatrix); a kinematic libration (e on a
+    circle of constant radius) fails at any cutoff. It changes no status, level or episode. The panel (g) and the
+    footer say so; it stays out of Caveats.

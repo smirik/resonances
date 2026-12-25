@@ -9,20 +9,22 @@ The benchmark lives in `benchmark/`
 ## What it holds
 
 Each example is one body in one resonance, with its saved series (`series.csv.gz`), the run's metadata and, where
-saved, the planets. Nothing is integrated to classify it again.
+saved, the planets. Nothing is integrated to classify it again. Since 2026-11-28 every example is a record in Jacobi
+elements (`ELEMENTS_FRAME`, barycentric for a trans-Neptunian body); the earlier heliocentric records are kept outside
+the benchmark.
 
 | type | examples |
 |---|---|
-| two-body MMR (`mmr2`) | 289 |
+| two-body MMR (`mmr2`) | 326 |
 | three-body MMR (`mmr3`) | 178 |
 | co-orbital (`coorbital`) | 265 |
 | secular | 64 |
-| Lidov-Kozai (`zlk`) | 37 |
+| Lidov-Kozai (`zlk`) | 33 |
 
-The 732 MMR and co-orbital examples cover 601 bodies, from near-Earth space to the trans-Neptunian region.
+The 769 MMR and co-orbital examples cover 635 bodies, from near-Earth space to the trans-Neptunian region.
 
 `benchmark/candidates.csv` is the working catalog (the visual verdict where one was given, the sources),
-`benchmark/labels.csv` the labels, `benchmark/DECISIONS.md` the decisions on disputed cases. Labels proposed by a
+`benchmark/labels.csv` the labels, `dev/decisions.md` the decisions on disputed cases. Labels proposed by a
 program or a language model are marked as such and never count as labels. The examples of every status
 shown in the [Gallery](physics/gallery.md) are benchmark examples.
 
@@ -51,28 +53,30 @@ figures are drawn elsewhere by `make docs-figures` (see [Gallery](physics/galler
    confidence where given) and with the unambiguous verdicts of `candidates.csv` must be listed in
    `benchmark/KNOWN_DISAGREEMENTS.csv`. A new disagreement, a listed one that now agrees, and a listed one whose values
    changed all fail the gate. The list's category and reason are explanations, not labels.
-2. **Episodes.** `benchmark/EPISODE_EXPECTATIONS.csv` holds 177 cases of episodes named in the visual review, each
+2. **Episodes.** `benchmark/EPISODE_EXPECTATIONS.csv` holds 187 cases of episodes named in the visual review, each
    with machine checks ("one accepted episode covers the record", "no episode in 39.5–40.2 kyr") and the reviewer's
-   verbatim words in `benchmark/EPISODE_QUOTES.json`. Tiers: A, the reviewer's own words (79 cases); B, a reading the
-   reviewer accepted (35); C, old verdicts
-   or provisional readings (63); D, analogies (none at present). A failing A or B case that is not flagged `known_fail` fails the gate, and so does a flagged
-   case that passes; C and D are only printed. No case is flagged `known_fail`: all A and B cases pass (15 of the 63 C cases fail and are printed only).
+   verbatim words in `benchmark/EPISODE_QUOTES.json`. Tiers: A, the reviewer's own words (81 cases); B, a reading the
+   reviewer accepted (40); C, old verdicts
+   or provisional readings (66); D, analogies (none at present). A failing A or B case that is not flagged `known_fail` fails the gate, and so does a flagged
+   case that passes; C and D are only printed. Five cases are flagged `known_fail` (two where the Jacobi frame changed the
+   reading of the same trajectory, three whose records left the trajectory the case describes); 21 of the 66 C cases
+   fail and are printed only.
 
 ## Current agreement
 
-Run `v2-qs-final` (MMR and co-orbital, 2026-11-15, settings hash `553e42ee7dc6`) with `v2-w37-clean-secular-zlk`
-(secular and ZLK, 2026-11-14; the shared end-of-record witness since then leaves its verdicts unchanged), checked by
-`known_disagreements.py` against the labels of 2026-11-15:
+Run `v2-w38-jacobi` (MMR and co-orbital, the Jacobi records, 2026-11-28) with `v2-w38-jacobi-secular-zlk`, checked
+by `known_disagreements.py` against the labels of 2026-11-28:
 
 | field | agree / labeled |
 |---|---|
-| status | 238 / 238 |
-| angle_status | 188 / 188 |
-| confidence | 181 / 181 |
-| the verdicts in candidates.csv | 150 / 150 |
-| secular and ZLK: status / angle_status / confidence / verdicts | 53 / 53, 22 / 22, 38 / 38, 8 / 8 |
+| status | 317 / 319 |
+| angle_status | 247 / 249 |
+| confidence | 237 / 239 |
+| the verdicts in candidates.csv | 145 / 145 |
+| secular and ZLK: status / angle_status / confidence / verdicts | 69 / 70, 56 / 56, 53 / 53, 5 / 5 |
 
-No disagreement is listed. Labeled examples are a minority of the benchmark, and the labels are themselves revised when a figure is read again; the numbers say that the rules
+Seven disagreements are listed: four where the Jacobi frame moved the reading of the same trajectory (to be confirmed),
+one known gap of the episode reading, two awaiting approved fixes. Labeled examples are a minority of the benchmark, and the labels are themselves revised when a figure is read again; the numbers say that the rules
 reproduce today's labels, not that they are right on unlabelled bodies.
 
 ## Synthetic tests

@@ -87,7 +87,8 @@ class Cap(StrEnum):
     # 2026-10-17)
     EPISODES_IN_SEPARATRIX_ZONE = 'episodes_in_separatrix_zone'
     # near_separatrix of the angle's geometry (G3, pattern A or B, no episode) while the zone is not measured
-    # (check_mmr_separatrix_zone not pass): the pattern alone does not place the angle at the separatrix (564160 3N-4)
+    # (check_mmr_separatrix_zone not pass): the pattern alone does not place the angle at the separatrix (523899 3N-5;
+    # 564160 3N-4 until 2026-11-20, a circulation since the per-turn pattern B)
     NEAR_SEPARATRIX_WITHOUT_ZONE = 'near_separatrix_without_zone'
     # the force law and the potential with a are not measured, and neither is the strength by direct averaging: the
     # status rests on the geometry alone (rule 5u/6); the owner search cannot lift it (it excludes a foreign force,
@@ -107,6 +108,9 @@ class Cap(StrEnum):
     # a verdict without libration while a run of turning points is short of an episode by at most
     # libration_near_episode_tp_deficit TPs: one more turn back would make it transient
     NEAR_EPISODE = 'near_episode'
+    # a verdict without libration while sigma librates over a run that the theory's moving well rejects (rule G2w:
+    # psi = sigma - c(t) crosses its outer barrier, a forced passage, not a capture): the angle and the well disagree
+    WELL_CROSSED_RUN = 'well_crossed_run'
     # the output step folds short-period terms of the elements into slow ones (dt >= min(P_orb, P_syn) / 2): the
     # record cannot measure how much of them reached sigma_f and a_f (only a finely sampled pilot can)
     SHORT_PERIOD_ALIASED = 'short_period_aliased'
@@ -169,6 +173,7 @@ CAP_CEILING = {
     Cap.EPISODE_BEFORE_JUMP: Confidence.MEDIUM,
     Cap.EPISODE_FORCE_LAW_MIXED: Confidence.MEDIUM,
     Cap.NEAR_EPISODE: Confidence.MEDIUM,
+    Cap.WELL_CROSSED_RUN: Confidence.MEDIUM,
     Cap.SHORT_PERIOD_ALIASED: Confidence.MEDIUM,
     Cap.SECOND_CAPTURE_UNRESOLVED: Confidence.MEDIUM,
     Cap.STRENGTH_SCALE_ONLY: Confidence.MEDIUM,

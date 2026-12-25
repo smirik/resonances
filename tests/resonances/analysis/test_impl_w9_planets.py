@@ -298,7 +298,7 @@ def test_solar_system_cache_gives_the_epoch_longitudes(tmp_path):
 def test_adapter_catalogue_from_the_run_cache(tmp_path):
     _write_solar_system(tmp_path / 'solar.bin', LONGITUDES)
     simulation = types.SimpleNamespace(
-        config=types.SimpleNamespace(solar_system_moon=False),
+        config=types.SimpleNamespace(solar_system_moon=False, elements_frame='heliocentric'),  # longitudes as written
         integration_engine=types.SimpleNamespace(_solar_system_filename=lambda moon=False: str(tmp_path / 'solar.bin')),
     )
     t_yr = np.array([-20.0, -10.0, 0.0])  # a backward run, time-ordered: t_yr[0] is 20 yr before the epoch

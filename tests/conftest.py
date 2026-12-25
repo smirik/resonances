@@ -17,6 +17,7 @@ if ROOT_DIR not in sys.path:
 BENCHMARK_TOOLS = os.path.join(ROOT_DIR, 'benchmark', 'tools')
 
 from tests.tools import TEST_CACHE  # noqa: E402  (cache/tests/<worker or session>: parallel runs never meet)
+from tests.benchmark_runs import reclassified_run, secular_zlk_run  # noqa: E402,F401  (session runs of make test-benchmark)
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -90,7 +91,7 @@ def hide_local_data(request, monkeypatch):
     monkeypatch.setenv('RESONANCES_BENCHMARK_DATA', str(NO_LOCAL_DATA))
     bio = sys.modules.get('bench_io')
     if bio is not None:
-        for name in ('DATA', 'EXAMPLES', 'RUNS', 'REVIEW'):
+        for name in ('DATA', 'EXAMPLES', 'RUNS', 'REVIEW', 'INPUTS'):
             monkeypatch.setattr(bio, name, NO_LOCAL_DATA if name == 'DATA' else NO_LOCAL_DATA / name.lower())
 
 

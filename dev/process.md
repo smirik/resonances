@@ -1,6 +1,6 @@
 # How the work is done
 
-Working conventions agreed with the author during the program, and the resource rules learned the hard way.
+Working conventions agreed with the maintainer during the program, and the resource rules learned the hard way.
 
 ## An iteration
 
@@ -12,7 +12,7 @@ Working conventions agreed with the author during the program, and the resource 
    (`AnalysisSettings` field + `.env.dist` key + `docs/config.md` line) whose comment says it is a convention and
    what it means physically.
 3. **Literature with a skeptic.** Follow good literature, then let an independent reviewer (a second model or a
-   context-free subagent, with access to the papers) try to break the argument. Ask the author only where the skeptic
+   context-free subagent, with access to the papers) try to break the argument. Ask the maintainer only where the skeptic
    disagrees.
 4. **Independent tests.** Tests for a wave are written by a subagent without the implementer's context
    (`tests/resonances/independent_wN/`). When one fails, check the code first: on Oct 15, 6 of 9 failures were the
@@ -26,24 +26,6 @@ Working conventions agreed with the author during the program, and the resource 
    same exported series and item list (`tmp/.../w28/audit-secular-zlk/data/`), Codex freezes and hashes its part
    before it reads the repository, and the comparison separates conventions (a coherence cut) from disagreements of
    sign or physics. A change to one's estimator after the comparison is recorded with its reason and old output.
-7. **Author page.** Open questions go to the author on one page (see below). No new iteration starts while
-   disagreements remain undiscussed, and an iteration starts on his explicit go.
-
-## Working with the author
-
-- His labels are tentative: argue on the merits and disagree openly; agreement with him is not evidence. His visual
-  verdict still overrides old labels and algorithmic statuses, and a final label needs his confirmation
-  (`label_source=author:<date>`).
-- Make answering cheap: one folder of figures numbered by question, in the current figure format; full paths; plain
-  words with the mechanism, not internal codes (R0, rule C); a recommended option per question; a one-line reply form
-  ("1a, 2b, 3 yes"); no stale questions left on the page.
-- Explanatory material (derivations) in LaTeX, plain language, full derivations, literature references with page or
-  equation from the reference library. Do not cite the author's own papers.
-- Before explaining what a check means, read what it compares (see [pitfalls.md](pitfalls.md), process). Do not put
-  words in his mouth: quote, or say it is your reading.
-- His verbatim answers stay local (`tmp/`); the repository holds `benchmark/DECISIONS.md` (his log) and paraphrases.
-- Benchmark examples may be added freely with honest label sources; reruns under 10 minutes need no approval; runs of
-  an hour or more wait for the final stage.
 
 ## Resources
 

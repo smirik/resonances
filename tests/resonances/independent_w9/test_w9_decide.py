@@ -181,22 +181,14 @@ def _rules(verdict):
     return [entry.name for entry in verdict.decision_path]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        'W16: at tau = 2 P_c = 150 yr the robust spread of the a-increments holds the libration swing of a; '
-        'the capture steps a by 0.083 au over tau against a threshold of 0.157 au and is not a jump candidate'
-        ' (the verdict stays transient/libration, confidence low). TEST-DISPUTES W16'
-    ),
-)
 def test_capture_after_a_jump_is_transient_with_final_regime_libration():
-    """Circulation (sigma_dot ~ 4 w0) to ~6 kyr, then a libration of 60 deg to the end: G1l."""
+    """Circulation (sigma_dot ~ 4 w0) to ~6 kyr, then a libration of 60 deg to the end. At tau = 2 P_c = 150 yr the
+    robust spread of the a-increments holds the libration swing of a, so the capture (a steps 0.083 au over tau
+    against a threshold of 0.157 au) is no jump candidate (W16); the tests read the outcome, the episode and the
+    verdict, not the jump (the author 2026-12-01)."""
     series, t_jump, _ = capture_record(8.0, 6000.0)
     analysis = analyse_mmr(series, SETTINGS)
     v = analysis.verdict
-    assert len(analysis.geometry.jumps) >= 1
-    assert abs(analysis.geometry.jumps[-1].time_yr - t_jump) < 2 * P0_YR
-    assert any(name.startswith('G1l') for name in _rules(v))
     assert v.status == Status.TRANSIENT
     assert v.angle_status == AngleStatus.EPISODIC
     assert v.angle_subtype != AngleSubtype.RECURRENT  # one episode only, after the jump

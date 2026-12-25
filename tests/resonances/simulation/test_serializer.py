@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from resonances.simulation import Simulation, DataManager, SimulationSerializer
 from resonances.secular.free_elements import FreeElements
@@ -204,3 +205,22 @@ def test_restore_a_retrograde_resonance(tmp_path):
     assert [(m.p, m.q, m.k) for m in mmrs] == [(1, 3, 0), (7, 9, 6)]
     assert mmrs[1].index_of_planets == [8]  # Neptune in Sun, Mercury, ..., Neptune
     np.testing.assert_allclose(restored.bodies[0].angles["1J-3r0"], np.linspace(0.0, 1.0, sim.config.Nout))
+
+
+def test_restore_keeps_the_frame_the_series_were_saved_in(tmp_path):
+    # a run records the frame of its series and the restore keeps it (never the current default); a simulation.json
+    # without the key was written before 1.1.0 (heliocentric series) and is refused, not read in the default frame
+    _build_minimal_simulation(tmp_path)
+    json_path = tmp_path / "simulation.json"
+    data = json.loads(json_path.read_text())
+    assert data["config"]["elements_frame"] == "jacobi"
+    assert SimulationSerializer.restore(str(json_path), recompute_librations=False).config.elements_frame == "jacobi"
+
+    data["config"]["elements_frame"] = "heliocentric"
+    json_path.write_text(json.dumps(data))
+    assert SimulationSerializer.restore(str(json_path), recompute_librations=False).config.elements_frame == "heliocentric"
+
+    data["config"].pop("elements_frame")
+    json_path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="without elements_frame"):
+        SimulationSerializer.restore(str(json_path), recompute_librations=False)

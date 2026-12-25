@@ -35,6 +35,9 @@ judgment; formulas, every column, every setting and every threshold are in the r
 
 Keys: two-body `3J-1` (full key `3J-1+0-2`), three-body `4J-2S-1` (`4J-2S-1+0+0-1`), co-orbital `1E-1`, retrograde
 `1J-3r0` (p, planet, q, k; only for i > 90°), secular `g-g6` (ν6), `s-s6` (ν16), `g-g6+s-s6` (z1), Lidov-Kozai `LK`.
+Node terms: ϖ then Ω coefficients, planets first (`3J-1+0+0+0-2` = 3λ_J − λ − 2Ω, key of all 3n + 3 numbers), or
+markers `3J-1n0-2`, `5J-1p0-2n0-2`; the Ω coefficients sum to an even number; a nodal angle is measured from the
+invariable plane. Nodal members of a multiplet use the same key (`8J-3-1+0+0-4`).
 The output files use the full key. Notation: references/matrix.md, references/core.md.
 
 Data source (`source=`): `nasa` (default; Horizons elements at `date`, which defaults to **today's midnight**),
@@ -75,6 +78,12 @@ only with ias15, for Earth encounters. Highly eccentric ZLK bodies may need `dt 
 dt = 1). Time units: 2π REBOUND units = 1 yr (`tmax`, `dt`, `sim.times`); `integration_years` and `output_step` are
 in years; years = `sim.times / (2 * np.pi)`.
 
+**Frame of the elements.** Saved elements and angles are osculating about the centre of mass of the Sun and the
+bodies interior to the orbit (`ELEMENTS_FRAME=jacobi`, default since 1.1.0): heliocentric for the main belt, NEAs and
+Trojans, barycentric for TNOs (the Sun's reflex no longer enters a TNO's e, ϖ, a). `elements_frame='heliocentric'`
+reproduces earlier runs; a restored run keeps the frame it was saved in (simulation.json `elements_frame`; a run
+saved before 1.1.0, without the key, is refused). Your input elements stay heliocentric.
+
 **Dry-run before a long run** (seconds, no integration at the static level; references/dry-run.md):
 
 ```bash
@@ -114,6 +123,11 @@ anything longer than a few minutes, tell the user the estimate, then run it in t
   verdicts, only the nominal is reclassified (its clones.csv columns and summary.csv rows are rewritten together).
 - Settings: argument of `Simulation`/`check`/`find` (lower case) > `.env` in the working directory > environment >
   `resonances/.env.dist` (references/config.md).
+- A study of more than one run (a survey, a paper): lay it out as in references/experiments.md. README.md for the
+  person (the answer with numbers, parameters, what to open), `memory/` for you (decisions with reasons, how to
+  reproduce), `inputs/`, `scripts/` (the steps that are run, numbered in run order), `runs/<run>/run.json` (package commit, elements and epoch, integrator, step,
+  span, frame), `storage/` for the saved series (keep them: results depend on them), `share/` for the final figures
+  and `table.csv`, stage prefixes (`s1-`, `s2-`) for a study in stages.
 
 ## 4. Read the verdict
 
@@ -129,6 +143,7 @@ references/output.md; every value: references/physics/overview.md and references
 | `angle_status` | what σ does over the whole record (`libration`, `episodic`, `near_separatrix`, `circulation`, `drift`, `insufficient_time`, `undefined`); not the answer |
 | `final_regime` | how the record ends after librating episodes (`circulation`, `libration` = captured at the end), or `arc`/`stall` when σ slows down after circulating (flag `extend_time`) |
 | `reason`, `libration_origin` | why; `dynamic` = this resonance's force was measured; `kinematic`, `induced`, `subresonance`, `unknown` otherwise |
+| `argument_status`, `argument_confidence`, `argument_reason` | MMR: the row's own angle; = `status` except on a `subresonance_librates` catalog row, where it is that angle analysed without the member (the figure's plaque shows it, the line under it the multiplet) |
 | `confidence` | `certain` > `high` > `medium` > `low`: ordinal evidence, not a probability; empty for `uncertain`/`invalid`. Minimal policy: from the evidence alone (below), `confidence_basis` says on what |
 | `caps`, `flags` | `caps` is empty: every cap of the W28 tree is a flag and changes neither status nor level (references/physics/confidence.md) |
 | `policy`, `v2_verdict` | `minimal`; `v2_verdict` is what the W28 tree (the policy's input) said (`status/confidence/reason/action/angle_status`), for comparison only |
@@ -144,9 +159,11 @@ the whole record → resonant, bounded stretches between circulation → transie
 uncertain, never bounded → non_resonant. A bounded angle becomes non_resonant **only** on a measured contradiction
 (`veto`); a check that was not measured, or is thin, is a flag (`gate_unavailable`, `measured_objection`,
 `veto_needs_length`, `one_coorbital_leg`, …), never a status. The level: `certain` needs N ≥ 3 complete cycles (3 observed inside
-the decisive episode), a clear amplitude margin, every needed objection measured and none found, and a filter-stable
+the counted episode), a clear amplitude margin, every needed objection measured and none found, and a filter-stable
 record; `high` N ≥ 2; `medium` 1.5 ≤ N < 2 or a needed objection not measured; `low` N < 1.5 or a measured objection on
-a libration (`measured_objection`). An MMR libration whose own force is not shown (no force law, energy law or strength
+a libration (`measured_objection`). A transient counts its episode with most cycles, not the last one (a long capture
+followed by a one-cycle episode is not low for that cycle); one objection keeps `uncertain` instead: no counted swing lies in the resonance's
+well (`outside_well`: the episodes are candidates, the Why gives the offset and periods). An MMR libration whose own force is not shown (no force law, energy law or strength
 passes: `F=none` in `confidence_basis`) is at most `low`: the angle is bounded, the mechanism is not shown. A measured
 veto is `high`; a non_resonant row is `medium` when a candidate episode was rejected (it is plotted in review mode) or
 the veto was thin (`veto_thin`), or a secular/ZLK record too short for one cycle ends in circulation by less than
@@ -216,6 +233,19 @@ Distinctions that matter when you report:
   cutoff that keeps its slow extrema (`geo_scale_ladder_cutoff_yr`, `geo_scale_ladder_n_tp` against
   `_n_tp_centre`), and neither the force law nor R0 was measured there: only the theoretical strength supports it.
   Ask for a record of ≥ 5.25 P (TNOs: ≥ 300 kyr) before trusting the level.
+- **A slow reading set aside.** `rules_fired` with `centre_scale_displaced`: at the center scale (G2c) the angle read
+  as a slower libration whose own physics failed (`geo_cs_displaced_leaf`, `geo_cs_displaced_failed`), while the fine
+  scale measured this resonance's own libration; the fine verdict stands and the slower motion is the slow scale
+  (`slow_period_yr`, `slow_cause_term`, often g − g5 for a Jupiter 2:1 body). Read the period from `geo_period_cycle_yr`,
+  not from `geo_cs_displaced_period_yr`.
+- **near_separatrix pattern B.** Since 2026-11-20 a revolution counts only when it crosses the top slower than a free
+  rotation at its own energy (`geo_stall_counted_fraction` ≥ 0.75; `geo_h_top_med` is the energy of the top passages,
+  read at each turn's slowest sample from its observed speed): a free rotation that is merely slowest at the top is a
+  circulation. A turn that backs up at the top (`geo_stall_reversed_fraction`) has a turning point there and counts.
+  `zone_external_unresolved`: the record is too short to see any motion slower than the angle (librators too), so the
+  separatrix is taken as standing (zone [1, 1]); ask for a longer record before reading the zone.
+  `zone_members_unresolved`: the multiplet members fit the force in sample but not on the blocks they were not fitted
+  on, so the zone reads e^q; that is an unmeasured modulation, not an absent one.
 - **Both resonances at once?** An induced row is never "in both": the flag `second_capture_unresolved` (≤ medium)
   means it was not ruled out. It is ruled out when x = Ψ/u sweeps ≥ 180° without an energy integral, or when ẍ follows
   the 2ω / ϖ − ϖ_j cycle and not sin x (`own_second_capture_route` = `secular_forcing`, rule `second_capture_f3`).
@@ -229,8 +259,21 @@ Distinctions that matter when you report:
   `unknown`: the shape of σ says libration but no force of this resonance could be measured. Say "librates
   geometrically; the dynamical origin was not established", not "confirmed resonant".
 - **`subresonance_librates`.** The catalog angle takes the status of a member of its multiplet (σ ± 2mω, nodal
-  terms) that holds the center. When counting bodies, count each commensurability once: deduplicate on
-  (`name`, `parent` or `resonance`).
+  terms) that holds the center, never more than the member carries: a catalog angle that covers the record itself
+  (libration or a union of episodes in its moving well) keeps its own verdict. When counting bodies, count each commensurability once: deduplicate on
+  (`name`, `parent` or `resonance`). `status` is the commensurability's answer; the catalog angle's own reading is
+  `argument_status` (462672 8J-3+0-5: resonant through 8J-3-1+0+0-4, its own angle transient). Count arguments by
+  `argument_status`. Several members reading bounded at once is one libration of an overlapped multiplet's composite
+  well seen in several frames, not several resonances.
+- **Episodes in the moving well (two-body MMR, v1.1.0).** σ's own episodes stay; the moving well (columns `res_*`;
+  rule `well_residence`, G2w) adds stretches between crossings of its outer barrier that hold a revolution of
+  ψ = σ − c(t) about the well's bottom (three turning points on alternating sides, or two bracketed by crossings of the
+  bottom: one return of a short capture) whose time and a swing match the frozen well's, and in which σ itself turns
+  (a lone revolution is low, `res_n_rev_b` counts the two-turn ones), and rejects a run of σ that goes over that
+  barrier one way where the well is valid and changes slowly (`barrier_crossed`). With no episode, `uncertain`/`insufficient_time` instead of circulation or drift when the
+  barrier is never crossed or a residence's cycles cannot be tested (the well changes too fast: `res_unresolved_kyr`);
+  flag `terminal_capture` (+ extend) when the record ends inside a residence. A nodal member (`8J-3-1+0+0-4`) can be
+  the accepted `resonant_argument` and has its own row.
 - **`transient`** = librating episodes that do not cover the record (capture, escape, jump of a). Check
   `final_regime` before saying "left the resonance" or "was captured".
 - **`uncertain`** is not `non_resonant`. `baseline_needed` (angle `insufficient_time`) and `drift_mechanism_unknown`:
@@ -246,14 +289,16 @@ Distinctions that matter when you report:
   a swing below 45° alone keeps `review`.
 - **`extend_time` is a flag, not an action.** It marks a record whose edge a longer integration would resolve, in
   `extend_direction` (`forward`, `backward`, `both`) to `extend_to_years`: σ slows to an arc or a stall after
-  circulating at the end (`final_regime` `arc`/`stall`; a `non_resonant` circulation there is capped
-  `record_ends_unresolved`, ≤ medium), the same at the start, one reflection cut by an edge, a clean 1:1 edge leg.
-  It changes no status or level and keeps the row's action (often `review` or `none`). In a mass run, collect these
+  circulating at the end (`final_regime` `arc`/`stall`; a `non_resonant` circulation there gets the arc as a
+  candidate, `candidate_episode_ids` `arc`: at most medium, action `extend`, clause `A5`; a slowdown within the thin
+  band of the factor 2 counts), the same at the start, one reflection cut by an edge, a clean 1:1 edge leg.
+  Otherwise it changes no status or level and keeps the row's action (often `review` or `none`). In a mass run, collect these
   rows for a second, longer integration (backward ones from the start epoch into the past) rather than reporting
   them as settled; do not count them as captures.
 - **`invalid`** says nothing about the resonance: `alias`/`undersampled` → resample at `resample_step_yr`;
   `unphysical` → the orbit left the ellipse (encounter, ejection: check the integrator); `undefined_phase` → ϖ is
-  undefined at e ≈ 0. A non_resonant `alias` (one branch, far from a*) is a real circulation seen through the step.
+  undefined at e ≈ 0 (on a heliocentric TNO record also when the Sun's reflex, ~0.005 in e, is as large as e:
+  integrate again in the default Jacobi frame). A non_resonant `alias` (one branch, far from a*) is a real circulation seen through the step.
 - **Secular episodes.** A secular libration makes few cycles in a record (published and measured periods run from
   ~0.25 Myr for ν6 to ~12 Myr; no period is predicted per body), so read the figure's (a) and the filtered Charlier
   portraits (k), (l) before trusting a short episode. σ_f running a turn or more after the last turning point is an
@@ -348,8 +393,8 @@ The right column is the verdict, in ten blocks that come in the same order for e
 3. **Key facts**: σ, the period and amplitude, the episodes (◆ marks the deciding one), the resonance or driver, the
    orbit, the radial overlaps and the run.
 4. **Why**: at most five sentences, each test with its number, the last on what limits the level; then one line,
-   `Needed: …` (uncertain, invalid), `Would change the verdict: …`, `Next check: …` or `A longer record cannot make it
-   resonant: …`. This line comes only from computed conditions, such as the extend length or a veto that needs a
+   `Needed: …` (uncertain, invalid), `Would change the verdict: …`, `Next check: …` or `This record stays transient
+   whatever follows it: …` (with `No longer record is needed.` when nothing else asks for one). This line comes only from computed conditions, such as the extend length or a veto that needs a
    longer record.
 5. **Confidence**: `Confidence: high — not certain because …`, then one pill per input of the level
    (`pol_level_inputs`):
@@ -363,7 +408,11 @@ The right column is the verdict, in ten blocks that come in the same order for e
    (`pol_decided_by` ≠ `tree`), ◆ is on a `P · …` line and the tree's leaf reads `overruled`. The steps not reached
    are one gray line. The three-body e^q strength scale is a gray `– scale only`, never an objection.
 7. **Evidence**: `is this X's own pendulum?` and `what makes the cycles?` (owner search, identity, `both resonances at
-   once?`: `excluded`, `not ruled out` or confirmed). Secular and ZLK rows ask `what holds ω?`, answered with the
+   once?`: `excluded`, `not ruled out` or confirmed). Three periods are named apart: the observed cycle period P, the
+   small-swing T₀ from those cycles and T₀ theory; `✗ in the well` means no observed swing librates in the theory's
+   well (the period/strength numbers below it are then not read); when some snapshot is outside the well, small panels
+   under these rows draw the test per snapshot (⟨D⟩(σ), the swing as a bar, ● minimum, ▲ top). REFERENCE PERIODS starts with T₀ theory (own well,
+   deepest well) on every MMR row, circulating ones included. Secular and ZLK rows ask `what holds ω?`, answered with the
    forced vector, the center wave, the node lock and the e–i coupling.
 8. **Caveats**: one sentence per flag the reader must know (`verdict_vocab.FLAG_CAVEATS`), or `none`. A failed check
    that the level does not read is said here, with the reason it is not read.
@@ -430,6 +479,10 @@ If you can view images, open the figure of every `medium`/`low` verdict before r
 5. Name the origin: `dynamic` vs `unknown` (geometric), `kinematic`, `induced` (with `owner`), `subresonance`.
    `subfloor_pass` in `rules_fired`: a two-body libration faster than the 150-yr floor, accepted because its own
    averaged potential, center and force law confirm it (G1f; `geo_subfloor_*`).
+   `forced_wave_scale` in `rules_fired`: the fine cycles were the background's forced wave, and the angle was read
+   again at its own theory's libration scale, where F passes (G1w; `geo_forced_wave_scale_*`). `arc` in
+   `candidate_episode_ids` of an uncertain row: the whole window without a revolution and without a closed slow cycle
+   (a stay, not an episode; integrate longer).
 6. `certain`/`high`: state it. `medium`: look at the figure and name what limits it (the ⚠/?/✗ pills of the
    Confidence block, `pol_level_inputs`; the flags). `low`: a measured objection (`pol_objection_check`), N < 1.5 or
    an MMR own force not shown: review.
@@ -450,6 +503,7 @@ Record 100 kyr at 1 yr, SABA(10,6,4), Horizons 2026-01-01. Next: none.
 | file | read when |
 |---|---|
 | quick-start.md, core.md, examples.md, install.md | writing the code of a run; installation |
+| experiments.md | organizing a study: where figures, inputs, scripts, saved series, notes for an agent and the manuscript go; archiving |
 | dry-run.md, physics/signal.md | choosing the output step and integrator; alias, short periods, cutoff |
 | physics/overview.md, physics/status-tree.md | the meaning of every status, reason and origin; the order of the decision |
 | physics/confidence.md | margins, caps and the other reading of each cap, actions, how long to extend, which step to resample at |

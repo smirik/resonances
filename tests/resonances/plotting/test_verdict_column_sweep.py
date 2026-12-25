@@ -24,6 +24,7 @@ matplotlib.use('Agg')
 import pytest  # noqa: E402
 
 from resonances.plotting import verdict_column as vc  # noqa: E402
+from resonances.resonance.analysis.verdict import borrowed_from_member  # noqa: E402
 
 pytestmark = pytest.mark.benchmark
 
@@ -37,10 +38,11 @@ STRATA = (
     'angle_subtype',
     'pol_decided_by',
 )
-RUN = 'test-benchmark'
 
 
 def _contract(column: vc.Column, status: str, level: str) -> list:
+    """The column's problems, and a header that is not the plaque's status and level (a rule-C catalogue row's plaque
+    is its own angle's reading, `argument_status`, round 9)."""
     out = list(vc.problems(column))
     if (column.header.status, column.header.level) != (status, level):
         out.append(f'header {column.header.status}/{column.header.level} != verdict {status}/{level}')
@@ -66,16 +68,13 @@ def mmr_sample(run_dir) -> list:
     return sorted(picked['example_id'])
 
 
-def test_every_kind_of_mmr_verdict_keeps_the_contract():
-    import bench_io as bio
+def test_every_kind_of_mmr_verdict_keeps_the_contract(reclassified_run):
     from resonances.plotting.verdict_column_mmr import figure_column
     from resonances.resonance.analysis.mmr import io
     from resonances.resonance.analysis.mmr.analyse import analyse_mmr
     from resonances.resonance.analysis.settings import settings_from_config
 
-    run_dir = bio.DATA / RUN
-    if not (run_dir / 'summary.csv').exists():
-        pytest.skip(f'no {RUN} run in {bio.DATA} (make test-benchmark writes it)')
+    run_dir = reclassified_run  # this session's run, written on first use (not a stale one from an earlier session)
     sample = mmr_sample(run_dir)
     assert len(sample) >= 60, sample
     settings = settings_from_config()
@@ -91,7 +90,11 @@ def test_every_kind_of_mmr_verdict_keeps_the_contract():
             name = example if index == 0 else f'{example} / {one.resonance.key}'
             v = one.verdict
             try:
-                found = _contract(figure_column(one, None, settings), str(v.status), str(v.confidence or ''))
+                status, level = str(v.status), str(v.confidence or '')
+                if borrowed_from_member(v) and v.argument_status:  # round 9: the plaque is the angle's own reading
+                    status, level = v.argument_status, '' if v.argument_confidence in ('', 'none') else v.argument_confidence
+                    level = '' if status in ('uncertain', 'invalid') else level
+                found = _contract(figure_column(one, None, settings), status, level)
             except Exception as exc:  # noqa: BLE001 - a builder that raises is a failure of this example
                 found = [f'builder: {exc!r}']
             built += 1

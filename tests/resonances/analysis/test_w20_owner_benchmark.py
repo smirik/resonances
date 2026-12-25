@@ -161,11 +161,19 @@ def test_1997_gk3_owner_covers_the_episode():
 
 
 @pytest.mark.benchmark
-def test_2003_ug22_drift_is_induced_by_10e17():
-    # the owner's centre moves with varpi, so its single phase drifts; its averaged potential explains a_dot (F3)
+def test_2003_ug22_owner_10e17_and_the_nodal_member():
+    # the owner's centre moves with varpi, so its single phase drifts; its averaged potential explains a_dot (F3). Since
+    # round 3c (the author 2026-11-27) the three-body nodal member 8M-4S-7+0+1+0+0+1+1 that librates wins the multiplet
+    # scan and decides the row (resonant/certain by rule C); the owner search still finds 10E-17 the same way
     _, analysis = _analysis('mmr3__2003_UG22__8M-4S-7+0+0+3')
     v, result = analysis.verdict, analysis.owner
-    assert (str(v.status), str(v.angle_status), str(v.reason), v.owner) == ('non_resonant', 'drift', 'induced_libration', '10E-17+0+7')
+    assert (str(v.status), str(v.angle_status), str(v.reason), str(v.confidence)) == (
+        'resonant',
+        'drift',
+        'subresonance_librates',
+        'certain',
+    )
+    assert v.resonant_argument == '8M-4S-7+0+1+0+0+1+1'
     assert result.accepted.route == 'potential' and result.accepted.phi0_coherence < S.mmr_owner_phi0_coh_min
     assert 0.9 <= result.accepted.potential.scale_lo <= result.accepted.potential.scale_hi <= 1.1
 
@@ -204,12 +212,6 @@ def test_3j1_multiplet_owner_unchanged(example):
     )
 
 
-@pytest.mark.benchmark
-def test_1627_two_episodes_are_not_each_others_owners():
-    # Ivar: sigma 11E-28 and 13E-33 each named the other as owner (both induced). Each owner acts outside the other's
-    # decisive episode, so neither takes it (F7) and each row reads its own episode.
-    rows = [_analysis(example)[1] for example in ('mmr2__1627__11E-28+0+17', 'mmr2__1627__13E-33+0+20')]
-    for analysis in rows:
-        assert analysis.owner.cover < S.mmr_owner_cover_min
-        assert 'owner_outside_episode' in analysis.verdict.flags
-        assert str(analysis.verdict.libration_origin) != 'induced'
+# test_1627_two_episodes_are_not_each_others_owners (Ivar: 11E-28 and 13E-33 each named the other as owner; F7 keeps
+# each row's own episode) was removed on 2026-11-28: the Jacobi records of 1627 left the heliocentric trajectory at
+# 9.7 kyr, and on the new one 11E-28 has no accepted owner and 13E-33 circulates: the pair of mutual owners is gone

@@ -289,7 +289,9 @@ def test_ug22_flattest_planar_frames_are_no_force():
 
 
 @pytest.mark.benchmark
-@pytest.mark.parametrize('example_id', ['mmr3__2003_ND__6J-6S-1+0+0+1', 'mmr3__2003_EH16__1M-3J-1+0+0+3'])
+# 2003 ND 6J-6S-1 left on 2026-11-28: its Jacobi record left the heliocentric trajectory at 10.3 kyr and T8 no longer
+# triggers there
+@pytest.mark.parametrize('example_id', ['mmr3__2003_EH16__1M-3J-1+0+0+3'])
 def test_t8_diagnostic_changes_no_verdict(example_id, monkeypatch):
     analysis = _analyse(example_id)
     row = analysis.numbers_row()

@@ -201,7 +201,8 @@ def test_synthetic_pendulum_at_400_and_800_yr():
     # P = 1066 yr >= 2 x 400: measured; 2 P_c = 800 yr is itself too slow for the shape: those are not checked
     assert at_400.verdict.status == Status.RESONANT and not at_400.prep.filter_too_slow
     assert at_400.extra_columns['flt_filter_sensitive'] is False
-    assert at_400.extra_columns['flt_unchecked_quantities'] == 'energy;shape'
+    # and the stall (pattern B) is not compared on a record with a librating episode: no decision reads it there
+    assert at_400.extra_columns['flt_unchecked_quantities'] == 'stall;energy;shape'
     at_800 = analyse_mmr(series, settings_from_config(mmr_filter_cutoff_yr=800.0), scan_owner=False, scan_subresonances=False)
     # P < 2 x 800 (filter_too_slow): the shape of the oscillation is not measured, whatever the geometry says
     assert at_800.prep.filter_too_slow and str(Flag.FILTER_TOO_SLOW) in at_800.verdict.flags
@@ -232,7 +233,8 @@ def test_1221_is_sensitive_and_loses_its_shape_margins():
     # P_c = 150 yr / 2 = 75 yr at the 5-yr step. Before W18: 70 TPs against 64 at 150 yr and an episode at 315-505 yr
     # only at P_c (sensitive: episodes). Without the libration's own image in the threshold (1.99 deg instead of 5.31)
     # all 92 TPs form one run that circulates (centre_moves; the author: circulation), 72 at 2 P_c: 20 > max(2, 0.1 x 92)
-    assert numbers['flt_cutoff_yr'] == 75.0 and (numbers['flt_x1_n_tp'], numbers['flt_x2_n_tp']) == (92, 72)
+    # Jacobi record (2026-11-28): it left that trajectory at 6.4 kyr; 137 TPs, 119 at 2 P_c: 18 > max(2, 0.1 x 137)
+    assert numbers['flt_cutoff_yr'] == 75.0 and (numbers['flt_x1_n_tp'], numbers['flt_x2_n_tp']) == (137, 119)
     assert numbers['flt_filter_sensitive'] is True and 'turning_points' in numbers['flt_sensitive_quantities']
     assert str(Flag.FILTER_SENSITIVE) in verdict.flags and verdict.checks['check_mmr_filter'] == CheckValue.NOT_MEASURED
     for margin_id in ('L5', 'L6'):  # were full (sol); no episode now: not there at all

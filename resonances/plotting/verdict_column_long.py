@@ -1308,10 +1308,10 @@ def number_groups(analysis, row, frequencies, family: str) -> Tuple[vc.NumberGro
         gate += _turn_rows(analysis, row)
         if gate:
             groups.append(vc.NumberGroup('FREE-ω GATE', gate))
-    else:  # D7: the secular e-response is a column only (Q11): here and in the footer, never a caveat
+    else:  # D7: the secular e-response is a column only (the author 2026-12-24): here and in the footer, never a caveat
         response = _rows(row, (('elements', 'rsp_variables'), ('R² of e', 'rsp_e_R2'), ('R² of sin(i/2)', 'rsp_i_R2')))
         if response:
-            groups.append(vc.NumberGroup('RESPONSE OF e AND i (recorded only; no status reads it)', response))
+            groups.append(vc.NumberGroup('RESPONSE OF e AND i (does the term drive them; no status reads it)', response))
     orbit = [
         _range(row, 'a', 'ctx_a_min_au', 'ctx_a_max_au', ' au', med='ctx_a_med_au'),
         _range(row, 'e', 'ctx_e_min', 'ctx_e_max'),
@@ -1350,7 +1350,8 @@ def footer(analysis, row, decided_rule: str, family: str) -> Tuple[str, ...]:
         )
     response = common.text(analysis.verdict.checks.get('check_secular_e_response', '')) if family == 'secular' else ''
     if response:
-        extra.append(f'e-response {response} (recorded only, Q11)')
+        names = (analysis.response.variables if analysis.response is not None else ()) or ('e',)
+        extra.append(f"{'/'.join(names)}-response {response} (does the term drive {' and '.join(names)}; a column)")
     return tuple(items[:1] + extra + items[1:])
 
 

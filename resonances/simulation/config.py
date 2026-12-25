@@ -13,6 +13,7 @@ from resonances.config import config as c
 from resonances.logger import logger
 from resonances.plotting.style import MMR_PLOT_KINDS, SECULAR_PLOT_KINDS, resolve_plot_options
 from resonances.simulation import layout
+from resonances.data.frames import JACOBI, check_frame
 from resonances.resonance.analysis.verdict import needs_review
 from resonances.resonance.analysis.settings import (
     AnalysisSettings,
@@ -352,6 +353,13 @@ class SimulationConfig:
         self.solar_system_moon = bool(kwargs.get('solar_system_moon', c.get('SOLAR_SYSTEM_MOON', 'False') == 'True'))
         if self.solar_system_moon:
             check_integrator_with_moon(self.integrator)
+        # The frame of the output elements and angles (data/frames.py): 'jacobi' or 'heliocentric'
+        self.elements_frame = check_frame(str(kwargs.get('elements_frame', _config_or(c, 'ELEMENTS_FRAME', JACOBI))).strip().lower())
+        self.elements_coorbital_hill_factor = float(
+            kwargs.get('elements_coorbital_hill_factor', _config_or(c, 'ELEMENTS_COORBITAL_HILL_FACTOR', '3.0'))
+        )
+        if not self.elements_coorbital_hill_factor >= 0:
+            raise ValueError(f"elements_coorbital_hill_factor must be >= 0, got {self.elements_coorbital_hill_factor}")
 
     def _setup_save_params(self, kwargs):
         """Setup save and output parameters."""

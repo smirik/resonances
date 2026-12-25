@@ -39,6 +39,7 @@ import numpy as np
 from resonances.resonance.analysis import filtering
 from resonances.resonance.analysis.mmr import averaged_potential as averaging
 from resonances.resonance.analysis.mmr import strength
+from resonances.resonance.analysis.mmr.context import gm_primary
 from resonances.resonance.analysis.mmr.models import Context, MMRSeries, PotentialFit, PotentialWindow, ResonanceSpec
 from resonances.resonance.analysis.mmr.response import sine_coefficients
 from resonances.resonance.analysis.settings import AnalysisSettings
@@ -209,7 +210,7 @@ def owner_potential(
         distance_hill = float(np.min(closest[visited])) / strength.hill_radius(planet.a, mu)
         if distance_hill < settings.mmr_strength_min_distance_hill:
             return PotentialFit(REASON_CLOSE_APPROACH, tuple(windows), name)
-        n = math.sqrt(strength.GM_SUN / body.a**3)
+        n = math.sqrt(gm_primary() / body.a**3)
         coefficient = 2 * k / (n * body.a) * strength.GM_SUN * mu
         lo, hi = int(np.searchsorted(t, start - pad, 'left')), int(np.searchsorted(t, end + pad, 'right'))
         prediction = coefficient * np.interp(np.mod(phi_wrapped[lo:hi], TWO_PI), grid, slope, period=TWO_PI)

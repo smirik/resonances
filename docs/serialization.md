@@ -100,7 +100,11 @@ configuration; the free-element and free-gate settings such as `FREE_GATE_ENABLE
 `FREE_GATE_MASK_QUANTILE`, the coherence settings and the secular-angle construction keep the saved run's values); its
 derived rows come out of that analysis again. A secular or
 Lidov-Kozai angle is analyzed again by `analyse_secular`/`analyse_zlk` on its saved unwrapped angle and elements (the
-center scale and the free-omega gate are steps of it). Only the resonances whose series were saved are analyzed again
+center scale and the free-omega gate are steps of it). The series are analyzed in the frame they were saved in
+(`elements_frame` of simulation.json): a restore never converts them, and a heliocentric TNO run keeps the Sun's
+reflex in its elements ([The frame of the elements](physics/signal.md#the-frame-of-the-elements)); integrate again for
+the Jacobi frame. A simulation.json without the key (written before 1.1.0) is refused.
+Only the resonances whose series were saved are analyzed again
 (their periodograms are rebuilt); the others keep their `summary.csv` verdict. A saved derived row whose parent was not
 saved (`SAVE=resonant` keeps a resonant subresonance of a non-resonant angle) is analyzed alone, at depth one.
 With clones only the nominal is reclassified: the clones keep their stored verdicts, and in the run's folder (the

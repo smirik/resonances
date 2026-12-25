@@ -268,7 +268,9 @@ def test_nd13_libration_in_a_two_lobed_well_is_a_dynamic_episode():
     assert columns['rsp_force_law'] == R.LAW_HARMONIC and columns['rsp_force_harm_N'] == 2
     assert columns['rsp_force_harm_R2'] == pytest.approx(0.646, abs=0.02)
     assert columns['rsp_force_R2_h1'] == pytest.approx(0.18, abs=0.02)  # one harmonic
-    assert columns['rsp_force_harm_coherence'] >= 0.99 and columns['rsp_force_harm_null_max'] == pytest.approx(0.095, abs=0.02)
+    # Jacobi record (2026-11-28): the re-integration left the heliocentric trajectory at 3.8 kyr; every claim holds on the
+    # new one, only the shifted null moves (0.095 -> 0.066, still far below the law's 0.646)
+    assert columns['rsp_force_harm_coherence'] >= 0.99 and columns['rsp_force_harm_null_max'] == pytest.approx(0.066, abs=0.02)
     assert columns['rsp_force_harm_c2_over_c1'] == pytest.approx(1.9, abs=0.1)
 
 
@@ -276,7 +278,11 @@ def test_nd13_libration_in_a_two_lobed_well_is_a_dynamic_episode():
 def test_33128_is_refused_on_independent_halves():
     columns, verdict = _numbers('mmr2__33128__6N-7+0+1')
     assert columns['rsp_force_harm_reason'] == R.HARMONIC_HALVES
-    assert columns['rsp_force_harm_oos'] == pytest.approx(0.26, abs=0.02)
+    # rsp_force_harm_oos: R^2 with which the two-harmonic law fitted on the samples before the middle of the windows'
+    # span predicts those after it (and the reverse); the law needs >= MMR_FORCE_R2_FAIL (0.4). Jacobi record
+    # (2026-11-28, same trajectory): 0.084 (0.26 on the heliocentric record; two force windows only): the halves
+    # disagree even more clearly, the refusal holds
+    assert columns['rsp_force_harm_oos'] == pytest.approx(0.084, abs=0.02)
     assert columns['rsp_force_law'] != R.LAW_HARMONIC
     # W28 B4 (q-2 b): high needs a physical support with its full margin; L4 is thin, R0 not measured -> medium (the
     # W28 tree's level; W34: the minimal policy reads its own and moves the cap into the flags)

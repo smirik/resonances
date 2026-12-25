@@ -1,0 +1,6 @@
+example_id,status,confidence,angle_status,source
+mmr2__1863__7J-2+0-5,transient,high,episodic,author:2026-12-01
+mmr2__15874__5N-23+0+18,transient,low,episodic,author:2026-12-01
+mmr2__527970__9J-4+0-5,transient,low,episodic,author:2026-12-01
+mmr2__27011__4M-7+0+3,resonant,,,author:2026-12-01
+mmr2__462672__8J-3+0-5,transient,,,author:2026-12-01
