@@ -166,7 +166,7 @@ class TestConfigurationPropagation:
         sim = Simulation(integrator='SABA(8,6,4)', dt=4.0, integration_safe_mode=1, tmax=1000)
 
         # Mock file operations
-        with patch('pathlib.Path.exists', return_value=False):
+        with patch('pathlib.Path.exists', return_value=False), patch('resonances.simulation.integration.os.replace'):
             sim.create_solar_system()
 
         # Verify that sim object was created and parameters applied

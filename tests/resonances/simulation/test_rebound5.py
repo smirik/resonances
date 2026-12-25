@@ -127,3 +127,50 @@ def test_named_cache_gives_catalogue_longitudes():
     path = folder / 'solar-unnamed.bin'
     unnamed.save_to_file(str(path))
     assert solar_system_longitudes(path) is None
+
+
+def test_mislabelled_cache_gives_no_catalogue(caplog):
+    """Names out of the cache's layout (REBOUND 5.2.5 can restore an appended archive's names mixed up) give no
+    longitudes, never a planet's longitude under another planet's name."""
+    folder = Path(TEST_CACHE) / 'mislabelled'
+    folder.mkdir(parents=True, exist_ok=True)
+    sim = rebound.Simulation()
+    sim.add(m=1.0, name='Sun')
+    order = list(PLANET_NAMES_ORDER)
+    order[4], order[5] = order[5], order[4]  # Saturn where Jupiter should be
+    for index, name in enumerate(order):
+        sim.add(m=1e-9, a=0.4 + index, primary=sim.particles[0], name=name)
+    path = folder / 'solar-swapped.bin'
+    sim.save_to_file(str(path))
+    with caplog.at_level(logging.WARNING):
+        assert solar_system_longitudes(path) is None
+    assert 'no catalogue' in caplog.text
+
+
+def test_cache_is_written_anew_never_appended(monkeypatch):
+    """create_solar_system(force=True) over an existing cache leaves one snapshot with the planets' names in order (an
+    archive appended to several times can restore its names wrongly in REBOUND 5.2.5)."""
+    from resonances.data.const import SOLAR_SYSTEM_WITH_SUN
+
+    def from_horizons(self, particle=None, **kwargs):
+        # A stand-in for the Horizons query: a body named as Horizons would name it, on a circular orbit.
+        if isinstance(particle, str):
+            index = SOLAR_SYSTEM_WITH_SUN.index(particle)
+            if index == 0:
+                return original(self, m=1.0, name='Sun (10)')
+            return original(self, m=1e-9, a=0.4 + index, primary=self.particles[0], name=f'{particle} Barycenter')
+        return original(self, particle, **kwargs)
+
+    original = rebound.Simulation.add
+    monkeypatch.setattr(rebound.Simulation, 'add', from_horizons)
+    folder = Path(TEST_CACHE) / 'anew'
+    folder.mkdir(parents=True, exist_ok=True)
+    config = SimpleNamespace(date=__import__('datetime').datetime(2020, 1, 1), solar_system_moon=False)
+    engine = IntegrationEngine(config)
+    path = folder / 'solar-1.bin'
+    for _ in range(3):
+        engine._create_or_load(SOLAR_SYSTEM_WITH_SUN, {}, str(path), force=True)
+    monkeypatch.setattr(rebound.Simulation, 'add', original)
+    assert rebound.Simulationarchive(str(path)).nblobs == 1
+    assert [p.name for p in rebound.Simulation(str(path)).particles] == list(SOLAR_SYSTEM_WITH_SUN)
+    assert not list(folder.glob('*.tmp'))

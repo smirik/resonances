@@ -349,11 +349,10 @@ disagreement page (`tmp/.../w30/disagreements/`).
 - **The frame of the elements (W28 B6a, cards g07-5/g07-6; done 2026-11-27 as `ELEMENTS_FRAME=jacobi`).** Heliocentric
   elements of a distant body carry the Sun's reflex (Jupiter, Saturn) and a wave at its own P_orb of half-amplitude
   2 ε e a (measured 2026-10-31: 15874 0.126 au vs 0.128 predicted, 523683 0.0379 vs 0.0380, 145480 0.082 vs 0.079,
-  469333 0.053 vs 0.049). The Jacobi frame (docs/physics/signal.md) removes both at the source; saved runs and the
-  benchmark stay heliocentric. Open: (1) `MMR_FILTER_ORBIT_FACTOR` (B6a, 23 benchmark rows) is kept for both frames;
-  whether to drop it for Jacobi records; (2) the analysis converts a <-> n with GM_sun (a_res, a*, strength), off by
-  ε/3 for a TNO in the Jacobi frame (0.02 au at 44 au; 4ε/3 heliocentric): a per-body μ would remove it; (3) the
-  benchmark's TNO examples (heliocentric records) were not re-integrated: the author's labels belong to them.
+  469333 0.053 vs 0.049). The Jacobi frame (docs/physics/signal.md) removes both at the source; the benchmark holds Jacobi
+  records since 2026-11-28 (entry above) and a <-> n uses the frame's mu since 1.1.0 (`context.PRIMARY_MASS_RATIO`,
+  dev/decisions.md item 7). Open: `MMR_FILTER_ORBIT_FACTOR` (B6a, 23 benchmark rows) is kept for both frames;
+  whether to drop it for Jacobi records.
 
 - **Leaf 5o reads the old O1 ratio (W28 B4).** The cap `onset_failed` reads the narrowed O1 (a coherent, in-phase
   background a-wave not explained by the episode's own law); leaf 5o still reads the ratio alone, because narrowed it

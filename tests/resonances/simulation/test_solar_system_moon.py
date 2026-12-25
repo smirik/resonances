@@ -68,7 +68,7 @@ def test_default_config_is_the_barycentre_system(systems):
     assert plain.config.solar_system_moon is False
     sim = plain.integration_engine.sim
     assert sim.N == 10
-    assert [p.hash.value for p in sim.particles] == [rebound.hash(name).value for name in SOLAR_SYSTEM_WITH_SUN]
+    assert [p.name for p in sim.particles] == list(SOLAR_SYSTEM_WITH_SUN)
     assert sim.particles['Earth'].m / sim.particles['Sun'].m == pytest.approx(GM_EMB / GM_SUN, rel=1e-12)
 
 
@@ -76,7 +76,7 @@ def test_moon_system_particles_in_order(systems):
     _, moon = systems
     sim = moon.integration_engine.sim
     assert sim.N == 11
-    assert [p.hash.value for p in sim.particles] == [rebound.hash(name).value for name in MOON_ORDER]
+    assert [p.name for p in sim.particles] == list(MOON_ORDER)
     assert moon.integration_engine.massive_bodies == MOON_ORDER
 
 

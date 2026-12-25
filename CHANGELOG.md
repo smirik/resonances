@@ -12,6 +12,9 @@ All notable changes to `resonances` are listed here. The format follows
   `SABA(8,6,4)`, `SABACM4`, `whfast`, `ias15`, ...) and select the same method; options set on
   `sim.integration_engine.sim.integrator` before `run()` (IAS15's `epsilon`, ...) are kept, as before. Particles are
   named (`name=`) instead of hashed.
+- The solar-system cache is written as a new file (a temporary file, then renamed), never appended to: REBOUND 5.2.5
+  can restore the particle names of an archive written several times wrongly. The MMR catalogue reads the planets'
+  longitudes only from a cache whose names are in the expected order; otherwise it reads none and logs a warning.
 - Integrations are not bit-identical to REBOUND 4: the same state and settings differ at round-off from the first step
   (4·10⁻¹⁶ AU), ~5·10⁻⁸ AU after 1 kyr with SABA(10,6,4) or WHFast at dt = 1. Chaotic and planet-crossing orbits
   therefore diverge from runs made with 1.1.0, as between any two machines.

@@ -23,6 +23,7 @@ from __future__ import annotations
 import functools
 import gzip
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -40,6 +41,8 @@ from resonances.resonance.analysis.mmr.models import (
     in_plane,
     plane_of,
 )
+
+logger = logging.getLogger(__name__)
 
 DATA_ENV = 'RESONANCES_BENCHMARK_DATA'
 PLANET_FIELDS = ('a', 'e', 'inc', 'Omega', 'varpi', 'mean_longitude')
@@ -209,10 +212,18 @@ def _read_solar_system(path: str, mtime: float, frame: str = 'heliocentric') -> 
     try:
         sim = rebound.Simulation(path)
         orbits = ElementsFrame(sim, sim.N, frame=frame).orbits()
-        index = {sim.particles[i].name: i for i in range(1, sim.N)}
-        longitudes = {name: float(orbits[index[name] - 1].l) for name in PLANET_NAMES_ORDER}
-    except Exception:  # noqa: BLE001 - a REBOUND 4 cache or one without these names: no catalogue
+        names = [sim.particles[i].name for i in range(1, sim.N)]
+    except Exception as error:  # noqa: BLE001 - a REBOUND 4 cache or an unreadable file: no catalogue
+        logger.warning(f'solar-system cache {path} not read ({type(error).__name__}: {error}): no catalogue longitudes')
         return None
+    # The cache's layout (Sun, Mercury..Neptune, ...) must be read back by name: an unnamed cache, another layout, or
+    # names REBOUND 5.2.5 mixed up (an archive appended to several times restores names by matching their writers'
+    # memory addresses, which can repeat) give no catalogue rather than a planet's longitude under another name.
+    if names[: len(PLANET_NAMES_ORDER)] != list(PLANET_NAMES_ORDER):
+        if any(names):
+            logger.warning(f'solar-system cache {path}: particles {names} are not {PLANET_NAMES_ORDER}: no catalogue')
+        return None
+    longitudes = {name: float(orbits[i].l) for i, name in enumerate(PLANET_NAMES_ORDER)}
     return float(sim.t / TWO_PI), longitudes
 
 

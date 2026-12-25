@@ -163,8 +163,16 @@ class IntegrationEngine:
         logger.info(f"Creating new solar system simulation. Date = {self.config.date.isoformat()}")
         with horizons_tls():
             for name in names:
-                self.sim.add(horizons_ids.get(name, name), date=self.config.date, name=name)
-        self.sim.save_to_file(str(solar_file))
+                self.sim.add(horizons_ids.get(name, name), date=self.config.date)
+                # REBOUND 5 names a Horizons particle by Horizons' own name ('Jupiter Barycenter') and refuses name=
+                self.sim.particles[-1].name = name
+        # A new file, never appended to: REBOUND 5 can restore the names of an archive written several times wrongly
+        # (mmr.io.solar_system_longitudes); os.replace also keeps a reader from seeing a half-written file.
+        solar_file.parent.mkdir(parents=True, exist_ok=True)
+        partial = solar_file.with_name(f'{solar_file.name}.{os.getpid()}.tmp')
+        partial.unlink(missing_ok=True)
+        self.sim.save_to_file(str(partial))
+        os.replace(partial, solar_file)
 
     def _solar_system_filename(self, moon=False) -> str:
         """Generate filename for solar system cache: solar-<timestamp>.bin, or solar-moon-<timestamp>.bin."""

@@ -81,7 +81,7 @@ class TestRuntimeConfigValidation:
         sim = Simulation(integrator='SABA(10,6,4)', dt=0.05, tmax=314)  # Small tmax
 
         # Mock solar system creation
-        with patch('pathlib.Path.exists', return_value=False):
+        with patch('pathlib.Path.exists', return_value=False), patch('resonances.simulation.integration.os.replace'):
             sim.create_solar_system()
 
         # Call setup_integrator multiple times to verify consistency

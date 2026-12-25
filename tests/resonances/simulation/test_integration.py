@@ -7,7 +7,7 @@ This module tests the IntegrationEngine class.
 """
 
 import pytest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from resonances.simulation import SimulationConfig, IntegrationEngine
 from tests.tools import assert_com_at_origin, integrator_of, rebound_test_sim
@@ -32,17 +32,20 @@ class TestIntegrationEngine:
         """Test creating new solar system."""
         # Mock the simulation
         mock_sim = Mock()
+        mock_sim.particles = MagicMock()
         mock_simulation.return_value = mock_sim
 
-        # Mock file not existing
-        with patch('pathlib.Path.exists', return_value=False):
+        # Mock file not existing; nothing is written (save_to_file is a mock), so nothing is renamed either
+        with patch('pathlib.Path.exists', return_value=False), patch('resonances.simulation.integration.os.replace'):
             self.engine.create_solar_system()
 
         # Verify simulation was created
         mock_simulation.assert_called()
         mock_sim.add.assert_called()
-        assert all('name' in call.kwargs and 'hash' not in call.kwargs for call in mock_sim.add.call_args_list)
+        # REBOUND 5 refuses name= with a Horizons query: the name is set on the particle after it is added
+        assert all('name' not in call.kwargs and 'hash' not in call.kwargs for call in mock_sim.add.call_args_list)
         mock_sim.save_to_file.assert_called()
+        assert mock_sim.save_to_file.call_args.args[0].endswith('.tmp')  # a new file, renamed into place
 
     @patch('rebound.Simulation')
     def test_create_solar_system_load(self, mock_simulation):
