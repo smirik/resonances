@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1872,7 +1902,11 @@ configuration; the free-element and free-gate settings such as <code>FREE_GATE_E
 <code>FREE_GATE_MASK_QUANTILE</code>, the coherence settings and the secular-angle construction keep the saved run's values); its
 derived rows come out of that analysis again. A secular or
 Lidov-Kozai angle is analyzed again by <code>analyse_secular</code>/<code>analyse_zlk</code> on its saved unwrapped angle and elements (the
-center scale and the free-omega gate are steps of it). Only the resonances whose series were saved are analyzed again
+center scale and the free-omega gate are steps of it). The series are analyzed in the frame they were saved in
+(<code>elements_frame</code> of simulation.json): a restore never converts them, and a heliocentric TNO run keeps the Sun's
+reflex in its elements (<a href="../physics/signal/#the-frame-of-the-elements">The frame of the elements</a>); integrate again for
+the Jacobi frame. A simulation.json without the key (written before 1.1.0) is refused.
+Only the resonances whose series were saved are analyzed again
 (their periodograms are rebuilt); the others keep their <code>summary.csv</code> verdict. A saved derived row whose parent was not
 saved (<code>SAVE=resonant</code> keeps a resonant subresonance of a non-resonant angle) is analyzed alone, at depth one.
 With clones only the nominal is reclassified: the clones keep their stored verdicts, and in the run's folder (the

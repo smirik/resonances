@@ -305,6 +305,8 @@
       
         
       
+        
+      
     
     
     
@@ -629,6 +631,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1833,7 +1863,9 @@ years.</p>
 <p>A body is given by its number or designation (the elements are then taken from <code>source</code> at <code>date</code>) or by a dict of
 osculating heliocentric elements in the J2000 ecliptic: <code>a</code> in au, <code>e</code>, and <code>inc</code>, <code>Omega</code>, <code>omega</code>, <code>M</code> in
 radians. An <code>epoch</code> key (MJD) is checked against <code>date</code>: elements at another epoch are refused, since the planets are
-placed at <code>date</code>. With <code>source='mpc'</code> an MPC row at another epoch is integrated to <code>date</code> first
+placed at <code>date</code>. The saved series are read in <code>ELEMENTS_FRAME</code> (default <code>jacobi</code>: barycentric for a TNO,
+heliocentric for the main belt; <a href="../physics/signal/#the-frame-of-the-elements">The frame of the elements</a>), the input
+stays heliocentric. With <code>source='mpc'</code> an MPC row at another epoch is integrated to <code>date</code> first
 (<a href="../config/">Configuration</a>).</p>
 <h2 id="resonances">Resonances<a class="headerlink" href="#resonances" title="Permanent link">&para;</a></h2>
 <p>A resonance is given as an object or as a string; strings are parsed by <code>resonances.create_resonance</code>.</p>
@@ -1857,8 +1889,8 @@ placed at <code>date</code>. With <code>source='mpc'</code> an MPC row at anothe
 <tbody>
 <tr>
 <td><code>TwoBody</code></td>
-<td><code>3J-1</code> (short) or <code>3J-1+0-2</code> (full)</td>
-<td><span class="arithmatex">\(3\lambda_J - \lambda - 2\varpi\)</span> (<a href="../matrix/">Resonance matrices</a>)</td>
+<td><code>3J-1</code> (short) or <code>3J-1+0-2</code> (full); nodal <code>3J-1+0+0+0-2</code> or <code>3J-1n0-2</code></td>
+<td><span class="arithmatex">\(3\lambda_J - \lambda - 2\varpi\)</span>; <span class="arithmatex">\(3\lambda_J - \lambda - 2\Omega\)</span> (<a href="../matrix/">Resonance matrices</a>)</td>
 </tr>
 <tr>
 <td><code>ThreeBody</code></td>
@@ -1885,6 +1917,14 @@ placed at <code>date</code>. With <code>source='mpc'</code> an MPC row at anothe
 <p>The full key (<code>4J-2S-1+0+0-1</code>) is the one in the output files and in <code>body.statuses</code>. The short form fills the
 perihelion coefficients so that the coefficients sum to zero (d'Alembert's rule), putting the remainder on the body's
 <span class="arithmatex">\(\varpi\)</span>.</p>
+<p>Node terms. After the λ part come the ϖ coefficients and then the Ω coefficients, planets first, the body last:
+<code>3J-1+0+0-1-1</code> is <span class="arithmatex">\(3\lambda_J - \lambda - \Omega_J - \Omega\)</span>, <code>6J-2S-2+0+0+0+0-1-1</code> is
+<span class="arithmatex">\(6\lambda_J - 2\lambda_S - 2\lambda - \Omega_S - \Omega\)</span>. With markers, <code>p</code> precedes the ϖ coefficients and <code>n</code> the
+Ω coefficients, and a part not written is zero: <code>3J-1n-1-1</code>, <code>5J-1p0-2n0-2</code> (<span class="arithmatex">\(5\lambda_J - \lambda - 2\varpi -
+2\Omega\)</span>). Every coefficient counts in d'Alembert's sum, and the Ω coefficients sum to an even number. The key of a
+nodal resonance is the positional form; a planar key is unchanged. A nodal angle is measured from the invariable
+plane: every longitude, perihelion and node of the body and its planets is rotated there (<span class="arithmatex">\(\lambda' = \varpi' + M\)</span>),
+whatever the element frame of the run.</p>
 <h2 id="check-and-find"><code>check</code> and <code>find</code><a class="headerlink" href="#check-and-find" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>resonances.check(asteroids, resonance, **kwargs)</code> checks the given resonances for the given bodies

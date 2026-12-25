@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -2159,6 +2189,9 @@ passes), but its turns read out/in 0.61 and 1.59: two kicks by Earth approaches,
 1.20, K 1.2, energy passes) is a transient.</p>
 <h2 id="energy-and-potential">Energy and potential<a class="headerlink" href="#energy-and-potential" title="Permanent link">&para;</a></h2>
 <p><em>Question.</em> Does <span class="arithmatex">\(\sigma\)</span> move in a fixed potential well, with the period that well predicts?</p>
+<p>The cycles read are those of <span class="arithmatex">\(\sigma\)</span>'s own episodes; an episode lifted from the moving well (P3,
+<a href="../geometry/#residences-in-the-moving-well">residences</a>) has passed its own loop test and is read as diagnostic here, so a
+lift can neither raise nor lower this check (round 3c, 279600 7J−3: the pooled fit failed only with the lifted cycle).</p>
 <p><em>Measurement.</em> Within each cycle the energy is constant, so a potential <span class="arithmatex">\(V_E\)</span> (up to <code>SEPARATRIX_HARMONICS_MAX</code> = 2
 harmonics) is fitted from</p>
 <div class="arithmatex">\[
@@ -2524,9 +2557,17 @@ its midpoint against the span of the row's own episodes.</p>
 through which an inclined orbit's center moves with <span class="arithmatex">\(\omega\)</span> (Gallardo 2006, §3). If member <span class="arithmatex">\(s\)</span> librates about a fixed
 center <span class="arithmatex">\(c_s\)</span>, the catalog angle's center drifts as <span class="arithmatex">\(c_s - \Delta_s(t)\)</span>. Nodal members join when the inclination to
 the invariable plane is at least <code>MMR_SUBRESONANCE_NODAL_INC_MIN_DEG</code> = 10°. Nodal members are evaluated in the
-invariable-plane frame and <strong>listed for diagnosis only</strong>: a nodal winner is never accepted. The check is then
-<code>not_measured</code>, with the flag and cap <code>nodal_subresonance_candidate</code> (confidence at most <code>medium</code>), and nothing is
-passed to the catalog row. What follows applies to accepted planar members.</p>
+invariable-plane frame (every longitude, perihelion and node of the body and the angle's planets measured from that
+plane). Since 2026-11-27 a nodal winner of a two- or three-body scan is accepted like a planar one (<code>MMR_SUBRESONANCE_NODAL_ACCEPT</code>, the author on
+462672 8J−3: its catalogue angle circulates while <span class="arithmatex">\(8\lambda_J - 3\lambda - \varpi_J - 4\Omega\)</span>, key <code>8J-3-1+0+0-4</code>,
+librates over the whole 50 kyr): it gets a row of its own and, by rule C, gives the catalog row its status and
+<code>resonant_argument</code>. Since round 9 (2026-12-01) 462672's scan window is its lifted episode, which starts at 9.27
+instead of 8.26 kyr, and the scan of that window no longer accepts the nodal member: the row is transient/high on its
+own angle. Test E reads the planar multiplet's strength, which holds no node terms: it rejects planar members
+only, and the nodal row checks its strength by direct averaging, which holds them. A three-body nodal winner is accepted too
+(the author on 2003 UG22 8M−4S−7: <span class="arithmatex">\(8\lambda_M - 4\lambda_S - 7\lambda + \varpi_S + \Omega_S + \Omega\)</span>, key
+<code>8M-4S-7+0+1+0+0+1+1</code>, librates near 200–220° for about 20 kyr: resonant/certain). With the setting off a nodal winner
+is listed only (check <code>not_measured</code>, flag and cap <code>nodal_subresonance_candidate</code>). What follows applies to both.</p>
 <p>A member that stands still is not enough: in a libration about a moving well every member's frame looks steady. A
 member is accepted when its center range is at most <code>MMR_SUBRESONANCE_RANGE_RATIO</code> = 0.5 of the catalog angle's and
 does not drift or revolve; its d'Alembert factor is at least <code>MMR_SUBRESONANCE_STRENGTH_REL_MIN</code> = <span class="arithmatex">\(10^{-3}\)</span> of the

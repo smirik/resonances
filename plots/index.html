@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1838,14 +1868,22 @@ kind. One example for every status: <a href="../physics/gallery/">Gallery</a>.</
 <p>The right column is ten blocks (header, subtitle, key facts, why, confidence, checks, evidence, caveats, numbers,
 footer; <a href="../reading-figures/#the-right-column">reading the figures</a>), in two halves with a fixed place for each: header
 to checks on the left, evidence to the footer on the right, on every figure. The time axis is labeled under the last
-panel and under (b). Its plaque and ◆ take the status color (resonant <code>#1B7A3A</code>, transient <code>#B35400</code>,
+panel and under (b). The plaque is the status of the angle drawn (on a catalog row that takes its member's status,
+<code>argument_status</code>), with the line <code>multiplet …: STATUS · librates best: …</code> under it for a row of a multiplet of two
+rows. Its plaque and ◆ take the status color (resonant <code>#1B7A3A</code>, transient <code>#B35400</code>,
 near_separatrix <code>#6B3FA0</code>, non_resonant <code>#4A4F57</code>, uncertain <code>#2F5D9E</code>, invalid <code>#B2182B</code>;
 <code>style.STATUS_COLOURS</code>, also used by the clone figures). The icons are ✓ green, ⚠ amber, ✗ red, ? gray and – light
 gray. The action is one chip in the header: gray <code>no action needed</code>, amber <code>glance at (…)</code>, red <code>review figure +
 numbers</code>, blue <code>extend to …</code> or <code>resample to …</code>. A column that does not fit makes the figure taller, by at most
 <code>style.COLUMN_MAX_GROWTH_IN</code> (6 in); the left panels keep their place at the top. Beyond that the column trims (the
 Numbers groups first), and <code>verdict_column.column_text</code> gives the complete text of the column. Every time color bar
-uses the same map (viridis without its palest yellow). Wrapped angles are labeled in [0°, 360°). Time is in yr, kyr or Myr, whichever suits the span
+uses the same map (viridis without its palest yellow). An MMR column's REFERENCE PERIODS start with the expected
+libration period, the small-swing <code>T₀ theory</code> of the averaged potential in the occupied well and in the deepest well
+(columns <code>str_P_lib_theory_*</code>, <code>str_P_deep_theory_*</code>), so that an oscillation seen on σ can be compared with it on
+every row, circulating ones included. When the strength check F finds some snapshot whose observed swing is not a
+libration in the theory's well, Evidence draws that well test, one small panel per snapshot (the swing of ψ = σ − c(t)
+shifted by c for an episode accepted in ψ; <code>well_snapshots</code>, rebuilt
+from the record and kept only when its count equals F's; not drawn for a scanned planet phase: text only). Wrapped angles are labeled in [0°, 360°). Time is in yr, kyr or Myr, whichever suits the span
 (the <code>evolution</code> figure keeps years).</p>
 <p><code>plot_options={'combined': {'numbers': 'all'}}</code> prints every number of the decision in the right column of the
 combined figures instead of the ten blocks (<code>explained</code>, the default).</p>

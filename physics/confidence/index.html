@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1797,10 +1827,15 @@ asteroid orbits. <code>uncertain</code> and <code>invalid</code> verdicts have n
 <code>confidence_basis</code>; <code>policy.level_inputs</code>, column <code>pol_level_inputs</code>, lists each input the level read with the highest
 level it allows, and the level is the lowest of them):</p>
 <ul>
-<li><strong>N</strong>, complete libration cycles: <span class="arithmatex">\((n_{TP} - 1)/2\)</span> of the decisive episode, plus the gap of each covered edge in
-  periods (a 2-TP run closed by its phase return counts 1, one 1:1 leg 0.5); a resonant row over several episodes
-  sums them, an overlap counted once; a subresonance parent's N is its member's (<code>N=…(member)</code>: no episode of its
-  own);</li>
+<li><strong>N</strong>, complete libration cycles: <span class="arithmatex">\((n_{TP} - 1)/2\)</span> of one episode, plus the gap of each covered edge in periods (a
+  2-TP run closed by its phase return counts 1, one 1:1 leg 0.5; an episode lifted from the moving well counts its
+  holding revolutions of ψ once, <span class="arithmatex">\((n_{TP} - 1)/2\)</span> of a block and at least 1, <a href="../geometry/#residences-in-the-moving-well">moving well</a>). A libration counts its decisive (covering) episode;
+  a resonant row over several episodes sums them, an overlap counted once; a row of separate episodes (transient)
+  counts its best-proven episode, the counted one with most cycles (then most cycles between its own turning points,
+  then the earlier), not the one the status tree names: a transient claims a capture at some time, and that claim is
+  as strong as its strongest episode (64613 8J-3, FAIR run 3: a 25-cycle capture, then a one-cycle episode that the
+  final circulation makes the deciding one, was low; now high; M, S, V and F stay what the tree measured). A subresonance parent's N is its member's
+  (<code>N=…(member)</code>: no episode of its own);</li>
 <li><strong>M</strong>, the amplitude margin: L2 full (1:1: the zone known and no cycle in it; long-period: the largest
   half-amplitude below <span class="arithmatex">\((1 -\)</span> <code>CONFIDENCE_THIN_BAND</code><span class="arithmatex">\()\)</span> of the run break);</li>
 <li><strong>V</strong>, the vetoes: <code>clean</code> (the identity passes and the owner search found none, or does not apply; ZLK: the gate
@@ -1827,7 +1862,7 @@ level it allows, and the level is the lowest of them):</p>
 <tbody>
 <tr>
 <td>resonant, transient</td>
-<td>V ambiguous or N &lt; <code>CONFIDENCE_MEDIUM_CYCLES</code> (1.5: one closed cycle, a single 1:1 leg) → low; N ≥ <code>CONFIDENCE_CERTAIN_CYCLES</code> (3), at least <code>CONFIDENCE_CERTAIN_CORE_CYCLES</code> (3) observed cycles <span class="arithmatex">\((n_{TP}-1)/2\)</span> inside the decisive episode, with M, S and V clean → certain; N ≥ <code>CONFIDENCE_HIGH_CYCLES</code> (2) with V clean or partial → high; otherwise medium; MMR with F none: at most low</td>
+<td>V ambiguous or N &lt; <code>CONFIDENCE_MEDIUM_CYCLES</code> (1.5: one closed cycle, a single 1:1 leg) → low; N ≥ <code>CONFIDENCE_CERTAIN_CYCLES</code> (3), at least <code>CONFIDENCE_CERTAIN_CORE_CYCLES</code> (3) observed cycles <span class="arithmatex">\((n_{TP}-1)/2\)</span> inside the episode N counts, with M, S and V clean → certain; N ≥ <code>CONFIDENCE_HIGH_CYCLES</code> (2) with V clean or partial → high; otherwise medium; MMR with F none: at most low</td>
 </tr>
 <tr>
 <td>near_separatrix</td>
@@ -2014,7 +2049,7 @@ separatrix) never make a margin U. Which settings are conventions is marked "(co
 <td>N</td>
 <td>cap</td>
 <td>Was the record one turn short of an episode?</td>
-<td>no near-episode</td>
+<td>no near-episode (a run short of turning points, or a run of <span class="arithmatex">\(\sigma\)</span> the moving well rejected, <code>barrier_crossed</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -2178,6 +2213,11 @@ and the panel that decides between the two.</p>
 <td>transient: one more turning point would make a librating episode (a 1:1 leg between passages, or one whose two turns are kicks, counts: leaf G4c)</td>
 </tr>
 <tr>
+<td><code>well_crossed_run</code></td>
+<td>medium</td>
+<td>transient: <span class="arithmatex">\(\sigma\)</span> librates over a run that the moving well rejects (<span class="arithmatex">\(\psi = \sigma - c\)</span> crosses its outer barrier); the well reads a forced passage</td>
+</tr>
+<tr>
 <td><code>near_separatrix_without_zone</code>, <code>l2_without_zone</code></td>
 <td>medium</td>
 <td>a circulation, or a libration close to the separatrix</td>
@@ -2214,8 +2254,8 @@ and the panel that decides between the two.</p>
 </tr>
 <tr>
 <td><code>record_ends_unresolved</code></td>
-<td>medium</td>
-<td>a capture at the end of the record: after circulating, <span class="arithmatex">\(\sigma_f\)</span> slowed to an arc or a stall that lasts longer than twice its longest revolution (<a href="../status-tree/#how-the-records-edges-end">the record's edges</a>); a longer integration forward decides</td>
+<td>medium (the minimal policy: a candidate span <code>arc</code> and extend <code>A5</code>)</td>
+<td>a capture at the end of the record: after circulating, <span class="arithmatex">\(\sigma_f\)</span> slowed to an arc or a stall that lasts longer than twice its longest revolution, read with the thin band (<a href="../status-tree/#how-the-records-edges-end">the record's edges</a>); a longer integration forward decides</td>
 </tr>
 <tr>
 <td><code>one_coorbital_leg</code></td>

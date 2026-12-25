@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -999,6 +1029,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#notation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notation
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#initialization" class="md-nav__link">
@@ -1626,6 +1667,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#notation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#initialization" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1729,6 +1781,46 @@ It is used to find the resonances near a body before integrating it.</p>
 </ul>
 <p>These are nominal values from fixed planetary axes. The classifier does not use them: it measures the exact
 resonance <span class="arithmatex">\(a_*\)</span> of each angle from the integration (<a href="../physics/pendulum/">The resonant pendulum</a>).</p>
+<h2 id="notation">Notation<a class="headerlink" href="#notation" title="Permanent link">&para;</a></h2>
+<p>A resonance is written by its λ part (<code>3J-1</code>, <code>4J-2S-1</code>: the planets' coefficients with their letters R, V, E, M, J, S,
+U, N, then the body's), optionally followed by its slow coefficients, planets first and the body last:</p>
+<table>
+<thead>
+<tr>
+<th>form</th>
+<th>example</th>
+<th>angle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>short</td>
+<td><code>3J-1</code></td>
+<td><span class="arithmatex">\(3\lambda_J - \lambda - 2\varpi\)</span> (the body's ϖ takes the d'Alembert remainder)</td>
+</tr>
+<tr>
+<td>λ + ϖ</td>
+<td><code>3J-1-1-1</code></td>
+<td><span class="arithmatex">\(3\lambda_J - \lambda - \varpi_J - \varpi\)</span></td>
+</tr>
+<tr>
+<td>λ + ϖ + Ω</td>
+<td><code>5J-1+0-2+0-2</code></td>
+<td><span class="arithmatex">\(5\lambda_J - \lambda - 2\varpi - 2\Omega\)</span></td>
+</tr>
+<tr>
+<td>markers</td>
+<td><code>3J-1p-1-1</code>, <code>3J-1n0-2</code>, <code>5J-1p0-2n0-2</code></td>
+<td><code>p</code> before the ϖ coefficients, <code>n</code> before the Ω ones; a part not written is zero</td>
+</tr>
+</tbody>
+</table>
+<p>All coefficients, the nodes included, sum to zero, and the Ω coefficients to an even number (the factor
+<span class="arithmatex">\(\sin^{2m}(i/2)\)</span>); an angle that is an integer multiple of another argument is refused (<code>4J-2</code>, <code>6J-2+0+0+0-4</code>).
+The key printed in the output is positional: planar keys keep their form (<code>3J-1+0-2</code>), a nodal one has all
+3n + 3 numbers (<code>8J-3-1+0+0-4</code>). A nodal angle is measured from the invariable plane (every longitude, perihelion and
+node of the body and its planets). The catalogs list the planar angles of each commensurability; the nodal members are
+found by the multiplet scan (<a href="../physics/response/#subresonances">subresonances</a>).</p>
 <h2 id="initialization">Initialization<a class="headerlink" href="#initialization" title="Permanent link">&para;</a></h2>
 <p>When the app needs to know the value of the resonant semi-major axis for the first time, it calculates it and stores it in the file (the config items <code>MATRIX_3BODY_FILE</code>, <code>MATRIX_2BODY_FILE</code> and <code>MATRIX_2BODY_RETRO_FILE</code>). The files have the following structure:</p>
 <ol>

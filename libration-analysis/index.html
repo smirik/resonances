@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1815,6 +1845,13 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 <td><code>mmr/analyse.py</code> (<code>_subfloor_pass</code>), <code>mmr/preprocess.py</code> (<code>profile_period_floor</code>), <code>mmr/strength.py</code> (<code>theory_period</code>)</td>
 </tr>
 <tr>
+<td>G1w</td>
+<td>a two-body angle vetoed as the background's forced wave, analyzed again at the cutoff <span class="arithmatex">\(T_{0,\text{th}}/\sqrt{x}\)</span> / <code>FILTER_MIN_LIBRATION_CUTOFFS</code> of its own theory; kept when resonant or transient, without a veto, F passing by direct averaging (rule <code>forced_wave_scale</code>)</td>
+<td><code>MMR_FORCED_WAVE_SCALE</code>, <code>MMR_STRENGTH_CHECK_RATIO</code></td>
+<td><a href="../physics/status-tree/">status tree</a></td>
+<td><code>mmr/analyse.py</code> (<code>_forced_wave_scale</code>), <code>mmr/strength.py</code> (<code>period_theory_yr</code>)</td>
+</tr>
+<tr>
 <td>G2</td>
 <td>a librating episode: covering → <code>libration</code>, else <code>episodic</code>; for a 1:1 angle also a union of episodes; a 1:1 run whose turns reflect on the planet's or L3's top has the floor of the loop through its own turns (rule <code>coorbital_floor_profile</code>, <code>MMR_COORBITAL_PROFILE_FLOOR</code>), a run with a turn that is no reflection that of its reflecting pairs when its own force law passes (rule <code>coorbital_pair_loop_floor</code>, <code>MMR_COORBITAL_PAIR_LOOP_FLOOR</code>); a 1:1 run that misses the turning point the filter's edge trim hides takes it from the orbit-averaged raw angle, only to close a cycle (rule <code>coorbital_edge_turn</code>); a 1:1 episode ends only at a separatrix, its changes of well and amplitude are <code>episodes.csv</code> marks (rule <code>coorbital_well_cut</code>); a 1:1 run some of whose cycles miss the well is kept from its well-holding core, continued to the next crossing of the planet or L3 (rule <code>coorbital_well_core</code>); every accepted 1:1 run stores its core, sub-regimes and inferred residence (rule <code>coorbital_residence</code>); an accepted run that does not count for the status (forced wave, induced, below the period floor, a center that turns, before the last jump) has <code>eligible</code> false and its <code>ineligible_reason</code> (rule <code>eligible_reason</code>); an exit or entry is read against the local center at the edge (rule <code>local_centre_entry</code> where the mean center would read it otherwise)</td>
 <td><code>LIBRATION_*</code> (episodes, coverage), <code>MMR_COORBITAL_EDGE_TURN*</code>, <code>MMR_COORBITAL_TURN_ENERGY_TOL</code>, <code>MMR_COORBITAL_WELL_EPISODES</code>, <code>MMR_COORBITAL_WELL_CORE</code>, <code>MMR_COORBITAL_RESIDENCE</code></td>
@@ -1850,11 +1887,25 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 <td><code>geometry.py</code> (<code>_mark_regime_cuts</code>, <code>cycles_continue</code>)</td>
 </tr>
 <tr>
+<td>G2</td>
+<td>MMR: a run rejected for a moving center whose center moves only in a short tail at an end (fewer turning points than a measured center needs) is cut there when the tail's first turning point lies outside the core's band and the tail is another regime: on a two-body angle with the theory's moving well (P3), <span class="arithmatex">\(\sigma_f\)</span> passes the well's outer barrier between the core's last turning point and the tail's first and stays out over the tail (no passage: no cut); where the well cannot be read there (three-body, no theory, the well invalid or not adiabatic at the junction), the half-cycle into the tail swings at least <code>LIBRATION_EDGE_STEP_SWING_RATIO</code> (2, geometric segmentation) times wider than any of the core's; the core is an episode, the tail a rejected <code>edge</code> piece (rule <code>edge_step_cut</code>; 1865 5E+4M−8)</td>
+<td><code>LIBRATION_EDGE_STEP_CUT</code>, <code>LIBRATION_EDGE_STEP_SWING_RATIO</code>, <code>LIBRATION_MIN_TURNING_POINTS</code>, <code>LIBRATION_CENTRE_MIN_ESTIMATES</code></td>
+<td><a href="../physics/geometry/#runs-and-episodes">runs and episodes</a></td>
+<td><code>geometry.py</code> (<code>_cut_edge_step</code>, <code>_edge_step_pieces</code>)</td>
+</tr>
+<tr>
 <td>G2u</td>
-<td>a union of librating episodes of a non-1:1 angle, joined where <span class="arithmatex">\(\sigma_f\)</span> stays inside its neighbors' bands through every gap, however long (rule <code>bounded_gap_merge</code>): reported <code>libration</code> / <code>regime_change</code>, read as episodic by the tree (6u)</td>
-<td><code>LIBRATION_UNION_BAND_MARGIN_DEG</code></td>
+<td>a union of librating episodes of a non-1:1 angle, joined where <span class="arithmatex">\(\sigma_f\)</span> stays inside its neighbors' bands through every gap, however long (rule <code>bounded_gap_merge</code>), nothing going round over the chain, read in the moving well <span class="arithmatex">\(\psi\)</span> when it goes round in <span class="arithmatex">\(\sigma\)</span> (rule <code>union_span_in_well</code>); a gap that leaves the bands in <span class="arithmatex">\(\sigma\)</span> joins when <span class="arithmatex">\(\sigma_f\)</span> crosses no barrier of the moving well there and nothing goes round in <span class="arithmatex">\(\psi\)</span> (rule <code>union_gap_in_well</code>): reported <code>libration</code> / <code>regime_change</code>, read as episodic by the tree (6u)</td>
+<td><code>LIBRATION_UNION_BAND_MARGIN_DEG</code>, <code>LIBRATION_UNION_GAP_IN_WELL</code></td>
 <td><a href="../physics/geometry/#coverage-exits-and-entries">coverage</a></td>
 <td><code>geometry.py</code> (<code>covering_union</code>)</td>
+</tr>
+<tr>
+<td>G2w</td>
+<td>MMR two-body, not 1:1 (P3): the stretches of <span class="arithmatex">\(\sigma_f\)</span> between crossings of the outer barrier of the theory's moving well (its global maximum; a crossing where the well is not valid is merged) are residences; a revolution of <span class="arithmatex">\(\psi = \sigma_f - c(t)\)</span> about the well's bottom inside one (four quarter-turns alternating a crossing of <span class="arithmatex">\(\psi = 0\)</span> and a turning point of <span class="arithmatex">\(\psi\)</span>: type A from a turning point, three of them; type B from a crossing, two turning points, the phase return at the section <span class="arithmatex">\(\psi = 0\)</span>; overlapping ones counted once; every node valid) holds when the well is adiabatic over it (<span class="arithmatex">\(\lvert\ddot c\rvert/\omega_0^2\)</span>, <span class="arithmatex">\(\lvert\dot\omega_0\rvert/\omega_0^2\)</span> at most <code>MMR_WELL_ADIABATIC_EPS</code>), the two strongest members overlap (<span class="arithmatex">\(S \ge\)</span> <code>MMR_WELL_MEMBER_OVERLAP_MIN</code>), its period is the frozen well's sum of its four legs (each at its own turning point's energy) within <code>SEPARATRIX_PERIOD_TOL</code> and its <span class="arithmatex">\(a\)</span> swing within <span class="arithmatex">\(\sqrt{x}\)</span>; on the catalogue row's main pass only (not G2c, not the inner passes), the pieces of a span of holding cycles (not cut by an untested one; a lone revolution its own span) outside every accepted run of <span class="arithmatex">\(\sigma\)</span> inside which <span class="arithmatex">\(\sigma\)</span> turns at least <code>MMR_WELL_LIFT_SIGMA_TURNS</code> times are episodes (lift; a main pass whose librating episodes are all lifts still goes to G2c), an accepted run of <span class="arithmatex">\(\sigma\)</span> that no holding span overlaps, over which the well is valid and adiabatic in every window of one period, and whose cells relative to the barrier at its turning points change one way only, is rejected <code>barrier_crossed</code> (rule <code>well_residence</code>); the record ending in a residence of the loop's half-period with <span class="arithmatex">\(a\)</span> answering: flag <code>terminal_capture</code>, extend (rule <code>terminal_capture</code>); a 2-TP run over which the well is valid and adiabatic is not closed by <span class="arithmatex">\(\sigma\)</span>'s phase return (its closure is the type-B revolution); F's snapshot test reads an episode accepted in <span class="arithmatex">\(\psi\)</span> in that frame (<span class="arithmatex">\(\psi\)</span>'s half-cycle shifted by <span class="arithmatex">\(c(t)\)</span>, the descent seeded at <span class="arithmatex">\(c(t)\)</span>)</td>
+<td><code>MMR_WELL_RESIDENCES</code>, <code>MMR_WELL_LIFT_SIGMA_TURNS</code>, <code>MMR_WELL_ADIABATIC_EPS</code>, <code>MMR_WELL_MEMBER_OVERLAP_MIN</code>, <code>SEPARATRIX_PERIOD_TOL</code>, <code>MMR_STRENGTH_CHECK_RATIO</code>, <code>MMR_A_RESPONSE_MIN_AMP_DEG</code></td>
+<td><a href="../physics/geometry/#residences-in-the-moving-well">moving well</a></td>
+<td><code>residence.py</code>, <code>geometry.py</code> (<code>_moving_well_residences</code>, <code>_well_reads</code>), <code>mmr/centre_track.py</code> (<code>record_track</code>, <code>legs</code>, <code>member_overlap</code>), <code>mmr/averaged_potential.py</code> (<code>leg_in_profile</code>), <code>mmr/strength.py</code> (<code>well_frame</code>)</td>
 </tr>
 <tr>
 <td>G2a</td>
@@ -1865,17 +1916,24 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 </tr>
 <tr>
 <td>G2c</td>
-<td>no libration at <span class="arithmatex">\(P_c\)</span> but the center librates: analyzed again at the center scale; a slow libration the center scale trims to &lt; 2 periods at the shortest cutoff of the scale ladder that keeps its slow extrema (rule <code>scale_ladder</code>, cap <code>slow_scale_provisional</code>); G2c's slow runs are stored and judged at their own scale (<code>episodes.csv</code> <code>scale = slow</code>, rule <code>slow_scale</code>)</td>
-<td><code>LIBRATION_CENTRE_CYCLES</code>, <code>LIBRATION_CENTRE_SCALE_TP_AT_CENTRE</code>, <code>MMR_SCALE_LADDER</code>, <code>MMR_SCALE_TP_TIME_TOL</code></td>
+<td>no libration at <span class="arithmatex">\(P_c\)</span> but the center librates: analyzed again at the center scale; a slow libration the center scale trims to &lt; 2 periods at the shortest cutoff of the scale ladder that keeps its slow extrema (rule <code>scale_ladder</code>, cap <code>slow_scale_provisional</code>); G2c's slow runs are stored and judged at their own scale (<code>episodes.csv</code> <code>scale = slow</code>, rule <code>slow_scale</code>); a center-scale reading left unknown by a measured objection (leaves 5a, 5a*, 5b, 5e, 5f, 5g, 5o) does not displace a fine libration of dynamic origin, it is reported as the slow scale and in <code>geo_cs_displaced_*</code> (rule <code>centre_scale_displaced</code>)</td>
+<td><code>LIBRATION_CENTRE_CYCLES</code>, <code>LIBRATION_CENTRE_SCALE_TP_AT_CENTRE</code>, <code>LIBRATION_CENTRE_SCALE_OBJECTION_GUARD</code>, <code>MMR_SCALE_LADDER</code>, <code>MMR_SCALE_TP_TIME_TOL</code></td>
 <td><a href="../physics/geometry/#the-center-scale">center scale</a>, <a href="../physics/signal/#a-shorter-cutoff-for-a-slow-libration-the-scale-ladder-g2c">scale ladder</a>, <a href="../physics/response/#kinematic-origins">slow scale</a></td>
 <td><code>geometry.py</code> (<code>centre_scale_angle</code>), <code>mmr/analyse.py</code>, <code>mmr/kinematics.py</code> (<code>measure_slow_scale</code>)</td>
 </tr>
 <tr>
 <td>G3</td>
-<td>slips (pattern A) or stalls (pattern B) at the top of the well → <code>near_separatrix</code></td>
+<td>slips (pattern A) or turns slower than their own branch at the top, within reach of the zone (pattern B) → <code>near_separatrix</code></td>
 <td><code>LIBRATION_SLIP_*</code>, <code>LIBRATION_PATTERN_A_*</code>, <code>LIBRATION_STALL_*</code></td>
 <td><a href="../physics/geometry/#near-the-separatrix">near the separatrix</a></td>
 <td><code>geometry.py</code></td>
+</tr>
+<tr>
+<td>G4w</td>
+<td>MMR two-body without an episode, before G4 and G5 (P3): the outer barrier of the moving well never crossed → <code>insufficient_time</code> / <code>arc</code>; a residence whose closed cycles of <span class="arithmatex">\(\psi\)</span> the well cannot test (not adiabatic, members resolved, not measured; half-amplitude ≥ <code>MMR_A_RESPONSE_MIN_AMP_DEG</code>) → <code>insufficient_time</code> / <code>few_cycles</code>, but not a pause: a residence crossed through the same way, no cycle holding, untested cycles of at most <code>MMR_WELL_PAUSE_REVOLUTIONS</code> (1) revolution, is a loop of the circulation (269363 2J−1); the record ending in a residence (<code>terminal_capture</code>) → <code>insufficient_time</code> / <code>arc</code>, extend (rules <code>drift_barrier_guard</code>, <code>terminal_capture</code>)</td>
+<td><code>MMR_WELL_*</code></td>
+<td><a href="../physics/geometry/#residences-in-the-moving-well">moving well</a></td>
+<td><code>mmr/decide.py</code> (<code>_g4w</code>)</td>
 </tr>
 <tr>
 <td>G4, G4b</td>
@@ -1893,8 +1951,8 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 </tr>
 <tr>
 <td>end_arc_extend</td>
-<td>after the tree: an arc or stall after circulation at the record's end (slower than 2 × its longest revolution and than the slow center's reversals) → final_regime arc/stall, flag <code>extend_time</code> forward, a non_resonant circulation capped <code>record_ends_unresolved</code>; the start mirror, one 1:1 edge reflection, a 1:1 edge leg or an edge half-libration → the flag only (forward/backward)</td>
-<td><code>MMR_RECORD_EDGE_STRETCH</code>, <code>MMR_END_ARC_SLOWDOWN_FACTOR</code>, <code>MMR_END_ARC_MIN_FLOOR_PERIODS</code></td>
+<td>after the tree: an arc or stall after circulation at the record's end (slower than 2 × its longest revolution and than the slow center's reversals) → final_regime arc/stall, flag <code>extend_time</code> forward, a non_resonant circulation capped <code>record_ends_unresolved</code> (the policy: candidate span <code>arc</code>, ≤ medium, extend <code>A5</code>; both conventions read with the thin band); the start mirror, one 1:1 edge reflection, a 1:1 edge leg or an edge half-libration → the flag only (forward/backward)</td>
+<td><code>MMR_RECORD_EDGE_STRETCH</code>, <code>MMR_END_ARC_SLOWDOWN_FACTOR</code>, <code>MMR_END_ARC_MIN_FLOOR_PERIODS</code>, <code>CONFIDENCE_THIN_BAND</code></td>
 <td><a href="../physics/status-tree/#how-the-records-edges-end">the record's edges</a></td>
 <td><code>geometry.py</code>, <code>mmr/decide.py</code></td>
 </tr>
@@ -1907,7 +1965,7 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 </tr>
 <tr>
 <td>G5w</td>
-<td>MMR: the slow center turns back twice within a turn and the half-swing between the turns passes the slow identity, with its <span class="arithmatex">\(a\)</span> swing and period <span class="arithmatex">\(2(t_2-t_1)\)</span> within <span class="arithmatex">\(\sqrt{x}\)</span> of the directly averaged pendulum at its amplitude → <code>insufficient_time</code> / <code>arc</code> instead of <code>drift</code> or <code>few_cycles</code>; extension <code>MMR_EXTEND_SLOW_CYCLES</code> slow periods (rule <code>slow_swing_in_well</code>)</td>
+<td>MMR: the slow center turns back twice within a turn and the half-swing between the turns passes the slow identity, with its <span class="arithmatex">\(a\)</span> swing and period <span class="arithmatex">\(2(t_2-t_1)\)</span> within <span class="arithmatex">\(\sqrt{x}\)</span> of the directly averaged pendulum at its amplitude → <code>insufficient_time</code> / <code>arc</code> instead of <code>drift</code> or <code>few_cycles</code>; extension <code>MMR_EXTEND_SLOW_CYCLES</code> slow periods (rule <code>slow_swing_in_well</code>); G2c is then not tried (<code>decide.slow_swing_decided</code>)</td>
 <td><code>MMR_SLOW_SWING_IN_WELL</code>, <code>MMR_STRENGTH_CHECK_RATIO</code>, <code>MMR_IDENTITY_*</code>, <code>MMR_EXTEND_SLOW_CYCLES</code></td>
 <td><a href="../physics/status-tree/#steps-in-order">steps</a></td>
 <td><code>mmr/slow_swing.py</code>, <code>mmr/decide.py</code> (<code>_g5w</code>)</td>
@@ -1986,7 +2044,7 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 </tr>
 <tr>
 <td>R0, R0σ</td>
-<td>the potential: period law on <span class="arithmatex">\(\sigma\)</span> alone, and <span class="arithmatex">\(V_E \approx V_F\)</span> with <span class="arithmatex">\(a\)</span> (<code>check_mmr_potential</code>), counted only in the windows where <span class="arithmatex">\(\sigma\)</span> swings at least 45° (rule <code>r0_windows</code>) and compared on the visited arc, without a free constant (rule <code>potential_on_arc</code>)</td>
+<td>the potential: period law on <span class="arithmatex">\(\sigma\)</span> alone, and <span class="arithmatex">\(V_E \approx V_F\)</span> with <span class="arithmatex">\(a\)</span> (<code>check_mmr_potential</code>), counted only in the windows where <span class="arithmatex">\(\sigma\)</span> swings at least 45° (rule <code>r0_windows</code>); the cycles of an episode lifted from the moving well (G2w) are diagnostic, not counted and compared on the visited arc, without a free constant (rule <code>potential_on_arc</code>)</td>
 <td><code>SEPARATRIX_*</code></td>
 <td><a href="../physics/response/#energy-and-potential">energy and potential</a></td>
 <td><code>mmr/zone.py</code> (<code>r0_checks</code>)</td>
@@ -2039,6 +2097,13 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 <td><code>MMR_RIPPLE_ON_ARC</code>, <code>MMR_A_RESPONSE_MIN_AMP_DEG</code></td>
 <td><a href="../physics/status-tree/#steps-in-order">steps</a></td>
 <td><code>mmr/decide.py</code> (<code>ripple_waves</code>, <code>_g6_ripple</code>)</td>
+</tr>
+<tr>
+<td>F6g</td>
+<td>a ripple below <code>MMR_A_RESPONSE_MIN_AMP_DEG</code> (45°) at the period of a planetary inequality strong enough to force a wave (its planets' longitude wave at least <code>MMR_PLANET_INEQUALITY_MIN_ARCSEC</code>: the Jupiter–Saturn great inequality, Uranus–Neptune 1:2; within <code>MMR_KIN_PERIOD_TOL</code>) whose identity does not pass is set aside like F6 (rule <code>planet_inequality_ripple</code>)</td>
+<td><code>MMR_PLANET_INEQUALITY_RIPPLE</code>, <code>MMR_PLANET_INEQUALITY_MIN_ARCSEC</code>, <code>MMR_KIN_PERIOD_TOL</code>, <code>MMR_A_RESPONSE_MIN_AMP_DEG</code></td>
+<td><a href="../physics/status-tree/#steps-in-order">steps</a></td>
+<td><code>mmr/decide.py</code> (<code>planet_inequality_waves</code>)</td>
 </tr>
 <tr>
 <td>F7</td>
@@ -2129,7 +2194,7 @@ Full table: <a href="../physics/geometry/#from-geometry-to-angle_status">From ge
 </tr>
 <tr>
 <td>1</td>
-<td>an accepted subresonance → the member's status / <code>subresonance_librates</code></td>
+<td>an accepted subresonance → the member's status / <code>subresonance_librates</code>; not when the catalog angle covers the record by itself (libration or G2u union) and the member's row does not</td>
 <td><a href="../physics/status-tree/#steps-in-order">steps</a></td>
 </tr>
 <tr>
@@ -2462,6 +2527,11 @@ prints as <code>unmapped check</code>.</p>
 <td>a two-body angle read again at the floor of its own potential</td>
 </tr>
 <tr>
+<td><code>G1w</code></td>
+<td>forced wave's scale</td>
+<td>a two-body angle vetoed as a forced wave read again at its theory's libration scale</td>
+</tr>
+<tr>
 <td><code>G2</code></td>
 <td>librating episode</td>
 <td>at least three turning points about a fixed center</td>
@@ -2470,6 +2540,11 @@ prints as <code>unmapped check</code>.</p>
 <td><code>G2u</code></td>
 <td>episodes joined</td>
 <td>a union of episodes covers the record</td>
+</tr>
+<tr>
+<td><code>G2w</code></td>
+<td>residence in the moving well</td>
+<td>the episodes are the stretches between crossings of the moving well's outer barrier</td>
 </tr>
 <tr>
 <td><code>G2a</code></td>
@@ -2495,6 +2570,11 @@ prints as <code>unmapped check</code>.</p>
 <td><code>G4b</code></td>
 <td>net revolutions of the center</td>
 <td>circulation by net turns</td>
+</tr>
+<tr>
+<td><code>G4w</code></td>
+<td>the moving well holds the angle</td>
+<td>no circulation or drift while the barrier is not crossed or a residence is untested: <code>uncertain</code></td>
 </tr>
 <tr>
 <td><code>G4c</code></td>
@@ -3017,6 +3097,11 @@ prints as <code>unmapped check</code>.</p>
 <td><code>cap:near_episode</code></td>
 <td>almost an episode</td>
 <td>N failed</td>
+</tr>
+<tr>
+<td><code>cap:well_crossed_run</code></td>
+<td>the moving well objects</td>
+<td>σ librates over a run the moving well rejects (<code>barrier_crossed</code>)</td>
 </tr>
 <tr>
 <td><code>cap:short_period_aliased</code></td>

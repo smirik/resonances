@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1816,13 +1846,22 @@ everything; a policy layer (<code>resonance/analysis/policy.py</code>) then re-r
    other leaf that moved a status (5a, 5b, 5e, 5f, 5g, 5o, 5x, 5n, 5s three-body, 5s*, 2j, a ZLK gate without a
    verdict) gives the geometry's status back with a flag: <code>measured_objection</code> and <code>strength_scale_implausible</code> set
    the level to low, <code>gate_unavailable</code>/<code>gate_disabled</code> to at most medium (not when the integral holds and
-   <span class="arithmatex">\(\rho_{\max} \ge\)</span> <code>ZLK_RHO_KINEMATIC_EXCLUDED</code>: flag <code>kinematic_excluded</code>, no cap, no extension). A veto within <code>CONFIDENCE_THIN_BAND</code> of
+   <span class="arithmatex">\(\rho_{\max} \ge\)</span> <code>ZLK_RHO_KINEMATIC_EXCLUDED</code>: flag <code>kinematic_excluded</code>, no cap, no extension). One objection
+   keeps the tree's <code>uncertain</code>: no counted swing librates in this resonance's well (the strength check F by direct
+   averaging fails with <code>centre_outside_well</code>, every half-swing of the decisive episode below <span class="arithmatex">\(\pi\)</span>), flag <code>outside_well</code>;
+   the episodes are then candidates, not counted. It is no veto: a bounded stretch the fixed-angle geometry did not
+   test, or a moving well that changes faster than the libration, may still hold one (500732 11J−5, 50 kyr: swings of
+   ±19° centered 80–113° from the well's minimum, period 2.4–2.7 kyr against <span class="arithmatex">\(T_0\)</span> 4.2–5.6 kyr). When <span class="arithmatex">\(\sigma_f\)</span> makes
+   no revolution over the whole window and that unfinished slow swing is one in the resonance's own well (G5w), it is
+   the candidate left, which only a longer record can show: the word is <code>insufficient_time</code> with the window as the
+   candidate arc (<code>MMR_OUTSIDE_WELL_ARC</code>; 523683 2U−9 over 100 kyr: a 3°,
+   3.7-kyr ripple at the top of one slow swing of 206°). A veto within <code>CONFIDENCE_THIN_BAND</code> of
    its threshold still moves the status, at medium (<code>veto_thin</code>).</li>
 <li><strong>The level from the evidence</strong> (<a href="../confidence/#minimal-policy">Confidence</a>); no caps.</li>
 <li><strong>Everything else is a flag</strong>: every cap of the full tree, zone, owner, subresonance and edge mark. The alias (C5) and the
    undersampled step stay.</li>
 <li><strong>Extend</strong> only for an unfinished libration at the record's end (an end-edge 1:1 leg <code>A1</code>, an end-edge
-   half-swing <code>A2</code>, insufficient_time or a last counted episode at the end with fewer than
+   half-swing <code>A2</code>, a circulation whose record ends in a slow arc <code>A5</code> (below), insufficient_time or a last counted episode at the end with fewer than
    <code>CONFIDENCE_HIGH_CYCLES</code> cycles <code>A</code>), a deciding period above <span class="arithmatex">\(2T/\)</span><code>LIBRATION_MIN_TURNING_POINTS</code> (<code>B</code>), or a
    needed veto not measured for lack of length (flag <code>veto_needs_length</code>: MMR L4 short of force windows, a ZLK gate
    <code>short_window</code>/<code>planetary_residual</code>) whose record <code>pol_veto_need_yr</code> is within the next-check budget
@@ -1931,6 +1970,12 @@ center decides: one turn → the G5a arc, else <code>arc</code> or <code>stall</
 at the turn of a 281° slow swing → <code>uncertain</code> / <code>insufficient_time</code> (<code>arc</code>), extend to 50 kyr; 2002 BG 1E-10S-1 over
 20 kyr: a 2° 735-yr ripple (identity not measured) at the one turn of a 1.68-rad slow swing → the same, extend to
 50 kyr (the slow swing's baseline; over 100 kyr its center drifts 1.6 revolutions: non_resonant).</p>
+<p><em>The moving well holds the angle</em> (rule G4w, P3, <code>MMR_WELL_RESIDENCES</code>; <a href="../geometry/#residences-in-the-moving-well">geometry</a>).
+A two-body angle without an episode is no circulation or drift while the outer barrier of its moving well is never
+crossed (<code>insufficient_time</code>/<code>arc</code>: 435092 1M−2 before its episode was found), while a residence holds closed cycles of
+<span class="arithmatex">\(\psi\)</span> the well cannot test (<code>few_cycles</code>, 500732 11J−5; a pause the angle passes through with one untested loop
+(<code>MMR_WELL_PAUSE_REVOLUTIONS</code>) does not count: 269363 2J−1), or when the record ends in a residence the length of half the
+loop with <span class="arithmatex">\(a\)</span> answering (flag <code>terminal_capture</code>, extend: 259636 1M−2).</p>
 <p><em>A slow swing in the resonance's own well</em> (rule G5w, <code>slow_swing_in_well</code>, <code>MMR_SLOW_SWING_IN_WELL</code>).
 A drift needs a center that keeps going: G5a already reads one slow turn back as an arc. With two turns the record holds
 one half-swing between them, and the labeled drifts of 101703 and 142694 1V+3S-7 have two turns too, so the turns
@@ -1944,7 +1989,20 @@ directly averaged well at the half-swing's amplitude <span class="arithmatex">\(
 was. The extension asks for <code>MMR_EXTEND_SLOW_CYCLES</code> = 3 slow periods (a budget). 523683 2U-9 over 100 kyr (its
 379-yr cycles are its own orbital period, cut off by the cutoff ≥ 1.5 <span class="arithmatex">\(P_\text{orb}\)</span>): turns at 11.9 and 67.7 kyr,
 <span class="arithmatex">\(A\)</span> = 114°, identity 1.00, <span class="arithmatex">\(a\)</span> swing 1.07 ×, period 1.00 × → <code>uncertain</code> / <code>insufficient_time</code>, extend to 400 kyr.
-101703 and 142694 fail the slow identity (slope/c −0.27, −0.25) and stay <code>drift</code>.</p>
+101703 and 142694 fail the slow identity (slope/c −0.27, −0.25) and stay <code>drift</code>.
+A G5w reading is not read again at the scale of the center (G2c): there the slow center's two turns are the only
+turning points, and an episode would count the unfinished half-swing as cycles (385458 9N-17 over 100 kyr on its
+Jacobi record, 1.78 cycles, <code>resonant</code>/<code>low</code>; its 300-kyr record is the libration).</p>
+<p><em>The forced wave's scale</em> (rule G1w, <code>MMR_FORCED_WAVE_SCALE</code>). When the minimal policy vetoes a two-body angle (not
+1:1) as the background's forced wave, its fine cycles are no libration of this resonance: their strength lies far
+outside the band. The angle is analyzed once more at the cutoff of the shortest libration its own directly averaged
+potential admits, <span class="arithmatex">\(T_{0,\text{th}}/\sqrt{x}\)</span> / <code>FILTER_MIN_LIBRATION_CUTOFFS</code> (<span class="arithmatex">\(x\)</span> = <code>MMR_STRENGTH_CHECK_RATIO</code>, the
+band's fast edge): of two scales, the one consistent with the resonance's strength. That reading replaces the vetoed
+one only when it is resonant or transient, carries no veto and F passes by direct averaging; otherwise the vetoed
+verdict stays (columns <code>geo_forced_wave_scale_*</code>). Three-body angles have no computed theory and are never eligible.
+523616 5M-4 (an NEA, 20 kyr): the 155-yr wave would need 820 times the strength; at 711 yr (<span class="arithmatex">\(T_{0,\text{th}}\)</span> = 4.49
+kyr) a 1.4-kyr libration from 1.1 to 8.4 kyr and a second at 9.7–10.4 kyr pass F (ratio 6.8), then the angle
+circulates: transient, high.</p>
 <p><em>A cycle faster than the floor</em> (rule G1f, <code>MMR_SUBFLOOR_PASS</code>). The 150-yr floor stays, but a
 two-body angle (not 1:1) without a libration over the record is analyzed once more at the floor of its own averaged
 potential, <span class="arithmatex">\(\max(T_{0,\text{th}}/\sqrt{x},\ 2\Delta t \cdot\)</span> <code>FILTER_MIN_LIBRATION_CUTOFFS</code><span class="arithmatex">\()\)</span>, <span class="arithmatex">\(x\)</span> =
@@ -2000,7 +2058,11 @@ member: the catalog row takes <strong>the member's own status</strong> (an <code
 <code>reason = subresonance_librates</code>, origin <code>subresonance</code>, <code>owner</code> = the member, and also the member's confidence
 (<a href="../confidence/">Confidence</a>); its <code>angle_status</code> stays its own. An accepted member without a verdict of its own gives
 <code>non_resonant / subresonance_librates</code>. When the catalog angle and the member both librate over the record, each
-keeps its own verdict. Example: <a href="../gallery/#transient-subresonance">82831 13M-24</a>.</p>
+keeps its own verdict. The member takes the libration it carries, never more: when the catalog angle covers the record
+by itself (a libration, or a union of episodes, G2u) and the member's row does not, the member is the frame of a part
+of the same resonance and the catalog row keeps its own reading (642537 8J−3 over 50 kyr: the libration is 45 times
+faster than <span class="arithmatex">\(\varpi - \varpi_J\)</span>, so the members add up to one well whose center moves; 8J−3−1−4 holds it on 6–33 kyr
+only, the catalog angle librates in the moving well through the record). Example: <a href="../gallery/#transient-subresonance">82831 13M-24</a>.</p>
 <p><strong>2. Does another resonance drive <span class="arithmatex">\(a\)</span>?</strong> The owner search looks for another commensurability <span class="arithmatex">\(\phi_o\)</span> whose force
 explains <span class="arithmatex">\(\dot a\)</span> better than <span class="arithmatex">\(\sigma\)</span>'s own term. Since <span class="arithmatex">\(\dot\sigma \simeq c\,(a - a_*)\)</span> holds for any oscillation of
 <span class="arithmatex">\(a\)</span>, an <span class="arithmatex">\(a\)</span> driven by <span class="arithmatex">\(\phi_o\)</span> makes <span class="arithmatex">\(\sigma\)</span> oscillate too: an <em>induced</em> libration. The owner is accepted only if its
@@ -2162,8 +2224,10 @@ fit.</p>
 </tr>
 </tbody>
 </table>
-<p>Two kinds of <code>uncertain / origin_unknown</code> leaves: a measurement <strong>contradicts</strong> the angle's own dynamics (5a, 5b,
-5e's failed R0, 5g's failed identity, 5o), or <strong>nothing was measured</strong> (5n, 5x). Where the only missing measurement
+<p>Two kinds of <code>uncertain / origin_unknown</code> leaves: a measurement <strong>contradicts</strong> the angle's own dynamics (5a, 5a*,
+5b, 5e's failed R0, 5f's forced line, 5g's failed identity, 5o), or <strong>nothing was measured</strong> (5n, 5x). Only the first
+kind keeps a reading at the center scale from displacing a fine libration of dynamic origin
+(<a href="../geometry/#the-center-scale">the center scale</a>). Where the only missing measurement
 is missing for lack of length, the action is <code>extend</code>, not <code>review</code> (<a href="../confidence/#actions">Actions</a>).</p>
 <p><strong>6. By the observed behavior.</strong> When the force is measured, or nothing objects, the angle's own behavior gives
 the status:</p>
@@ -2210,7 +2274,10 @@ regimes of one resonance.)</p>
 <p><strong>After the tree.</strong> A non-resonant verdict next to a run of turning points one turn short of an episode
 (<code>LIBRATION_NEAR_EPISODE_TP_DEFICIT</code> = 1) and at least the floor less <code>CONFIDENCE_THIN_BAND</code> long gets the flag and
 cap <code>near_episode</code>; for a 1:1 angle such a run may also be one rejected over the top, when each of its half-swings
-crosses at most one of the planet and L3 (rule <code>coorbital_near_episode</code>); an owner search run on catalog
+crosses at most one of the planet and L3 (rule <code>coorbital_near_episode</code>). A run of <span class="arithmatex">\(\sigma\)</span> with the turning points of
+an episode that the moving well rejected (<code>barrier_crossed</code>: <span class="arithmatex">\(\psi = \sigma - c\)</span> crosses the well's outer barrier, a
+forced passage) gets the flag and cap <code>well_crossed_run</code> instead: the angle and the well disagree. Every run that
+passes its own period and center tests is a candidate (drawn faint, not counted); each cap reads its longest run. An owner search run on catalog
 planet longitudes caps the level (<code>catalogue_longitudes</code>). These change the confidence, not the status.</p>
 <h2 id="every-reason">Every reason<a class="headerlink" href="#every-reason" title="Permanent link">&para;</a></h2>
 <table>
@@ -2435,6 +2502,14 @@ whole record. They differ in four cases:</p>
 <li><strong>Forced waves.</strong> Runs that are forced waves of another argument are not episodes for the status. If the record
   would otherwise be reported <code>circulation</code> or <code>drift</code> while <span class="arithmatex">\(\sigma\)</span> loops in those runs, the librating word is
   reported.</li>
+<li><strong>Planetary inequalities (F6g).</strong> A run below 45° at the period of a near-commensurability of two planets strong
+  enough to force a wave (within <code>MMR_KIN_PERIOD_TOL</code>) whose identity does not pass is that inequality's forced ripple
+  (<code>MMR_PLANET_INEQUALITY_RIPPLE</code>). Strong means that the wave the term makes in its planets' mean longitudes is at
+  least <code>MMR_PLANET_INEQUALITY_MIN_ARCSEC</code> (30″): the Jupiter–Saturn great inequality (2808″ in Saturn) and
+  Uranus–Neptune 1:2 (301″ in Uranus). Saturn–Uranus 1:3, Jupiter–Uranus 1:7 and Venus–Earth 8:13 move the planets by
+  1.5–4.5″ and would match a ripple's period only by chance. Every planet perturbs the body, so a strong inequality is
+  read whichever planets the angle holds. Example: 1036 3M−8J−4 has a 935-yr run of half-swings up to 8.1° against the great inequality's 934 yr,
+  with identity slope/c 0.39 over one cycle (too short to pass).</li>
 <li><strong>Forced (strength).</strong> On a row decided by 5s (not 5s*) every accepted run is marked a forced wave of route
   <code>strength</code> once the verdict is made (<code>MMR_FORCED_WAVE_STRENGTH</code>): its period needs a force ≥ <span class="arithmatex">\(10^3\)</span> times the one
   the disturbing function gives, so it is no libration of this angle. The mark names that ground, not a driver;
@@ -2452,15 +2527,24 @@ edge without one) to the edge.</p>
   circulation whose rate depends on <span class="arithmatex">\(\sigma\)</span> alone completes the next revolution sooner than a full one takes, so
   this is a slowdown. <code>final_regime</code> becomes <code>arc</code> (range ≥ π) or <code>stall</code> from the last revolution, when it was empty or
   <code>circulation</code>, and the flag <code>extend_time</code> is set forward. A <code>non_resonant / circulation</code> verdict there gets the cap
-  <code>record_ends_unresolved</code> (≤ medium): the record ends before it shows whether <span class="arithmatex">\(\sigma\)</span> circulates on or is
-  captured (2022 BB2: 600 yr after 52-yr revolutions).</li>
+  <code>record_ends_unresolved</code>: the record ends before it shows whether <span class="arithmatex">\(\sigma\)</span> circulates on or is captured (2022
+  BB2: 600 yr after 52-yr revolutions). The minimal policy reads that cap as the stretch it names: the arc, from the
+  last revolution to the end, is a candidate span (<code>candidate_episode_ids</code> <code>arc</code>, drawn faint), so the row is at most
+  <code>medium</code>, and the action is <code>extend</code> (clause <code>A5</code>) to round_up(2T). <code>A5</code> reads the arc itself, from its start to the
+  end: <span class="arithmatex">\(\sigma_f\)</span>'s own travel over the arc, below a turn, is the bounded end the clause needs; the
+  ledger keeps the reading without the arc beside it (columns <code>pol_t_last_tp_yr</code>, <code>pol_end_travel_rev</code> give the arc's). Both conventions are read with
+  <code>CONFIDENCE_THIN_BAND</code>, as every comparison that can only add a doubt: a stretch that misses either by less than
+  the band holds as well (733736 1M-3+0+2, FAIR run 3: 13.9 kyr after 7.0-kyr revolutions, 1.99 against 2;
+  non_resonant/high → medium, extend to 100 kyr). The ledger keeps both readings, the comparison with the setting
+  (thin) and the one moved by the band.</li>
 <li><strong>Flag only.</strong> The same slowdown at the start, one reflection of the slow center cut by an edge (less than a
   revolution between the turn and the edge, at least one beyond it: 2008 EZ84 before 144 yr), a clean 1:1 edge leg
   whose turn reflects (G4c's extend) and an edge half-libration that holds its law (G4h) set <code>extend_time</code> with the
   direction of their edge (<code>backward</code> at the start, <code>forward</code> at the end, <code>both</code>); a window that starts at a jump of
   <span class="arithmatex">\(a\)</span> has no record start to extend. One reflection is no cycle: no cap.</li>
 </ul>
-<p>The flag changes no status and no level, whatever the action. <code>extend_direction</code> gives the direction and
+<p>The flag alone changes no status and no level, whatever the action (the end arc of a circulation above is read by the
+policy, not through the flag). <code>extend_direction</code> gives the direction and
 <code>extend_to_years</code> the length: the next check without an estimate, round_up(2T) (with action <code>extend</code> the action's
 length stays). The words <code>libration</code>, <code>drift</code>, <code>insufficient_time</code> and <code>undefined</code> already say how the record ends:
 no edge stretch is read under them.</p>

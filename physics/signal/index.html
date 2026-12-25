@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -718,6 +748,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-frame-of-the-elements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The frame of the elements
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#the-angle-and-its-rate" class="md-nav__link">
@@ -1697,6 +1738,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#the-frame-of-the-elements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The frame of the elements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-angle-and-its-rate" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1861,6 +1913,83 @@ signal is the libration, and is the answer stable when the filter changes? This 
 mean-motion resonance; secular and Lidov-Kozai angles use their own cutoff
 (<a href="../secular-zlk/">Secular and Lidov-Kozai</a>). The <a href="../../dry-run/">dry-run</a> applies the same rules to the initial
 elements, before the integration starts.</p>
+<h2 id="the-frame-of-the-elements">The frame of the elements<a class="headerlink" href="#the-frame-of-the-elements" title="Permanent link">&para;</a></h2>
+<p>Every saved element and every angle (the body's and the planets' <span class="arithmatex">\(a\)</span>, <span class="arithmatex">\(e\)</span>, <span class="arithmatex">\(i\)</span>, <span class="arithmatex">\(\Omega\)</span>, <span class="arithmatex">\(\omega\)</span>, <span class="arithmatex">\(M\)</span>, <span class="arithmatex">\(\lambda\)</span>,
+<span class="arithmatex">\(\varpi\)</span>) is an osculating element about a <strong>primary</strong> with a gravitational parameter <span class="arithmatex">\(\mu\)</span>. The integration itself
+does not depend on this choice; the choice decides how much short-period motion of the frame enters the elements.</p>
+<p><strong>Principle (<code>ELEMENTS_FRAME=jacobi</code>, the default): each orbit is taken about the centre of mass of the Sun and the
+massive bodies interior to it, with <span class="arithmatex">\(\mu = G(M_\odot + \sum_{\text{interior}} m_j + m)\)</span>.</strong> "Interior" means a smaller
+heliocentric <span class="arithmatex">\(a\)</span> at the start of the run; the set is fixed for the run (a frame that changes during the run would put
+steps into the elements). The planets follow the same rule, so Neptune is taken about the barycentre of the Sun and
+Mercury–Uranus. Two cases need a word:</p>
+<ul>
+<li>a body in a planet's co-orbital zone, <span class="arithmatex">\(|a/a_P - 1| &lt;\)</span> <code>ELEMENTS_COORBITAL_HILL_FACTOR</code> <span class="arithmatex">\(\times (m_P/3M_\odot)^{1/3}\)</span>
+  (3 Hill radii, a convention), is neither inside nor outside the planet: it takes the planet's own primary
+  (a Jupiter Trojan: the Sun + Mercury–Mars, as Jupiter; a Neptune Trojan: the Sun + Mercury–Uranus);</li>
+<li>with <code>SOLAR_SYSTEM_MOON=True</code> the Moon counts exactly when the Earth does.</li>
+</ul>
+<p>The result is heliocentric where heliocentric elements are the natural ones and barycentric where those are: for a
+main-belt asteroid, a Hilda, a Jupiter Trojan or an NEA the primary is the Sun plus the inner planets (<span class="arithmatex">\(\le 6\times
+10^{-6} M_\odot\)</span> at <span class="arithmatex">\(\le 1.5\)</span> au: the elements differ from the heliocentric ones only by the inner planets' own
+reflex, <span class="arithmatex">\(\le 4\times10^{-5}\)</span> in <span class="arithmatex">\(e\)</span>), for a TNO it is
+the barycentre of the whole system. Gladman &amp; Volk (2021, ARA&amp;A 59, 203, §2) give the reason: the inner Solar
+System sees the Sun as its centre, while a TNO sees the Solar System as one mass at the barycentre; heliocentric
+elements of a TNO vary with the giant planets' periods because the Sun moves about the barycentre.</p>
+<p><strong>Why it matters for a TNO.</strong> Jupiter and Saturn move the Sun about the barycentre by <span class="arithmatex">\(\approx 0.005\)</span> and <span class="arithmatex">\(0.003\)</span> au
+at <span class="arithmatex">\(\approx 12.5\)</span> and <span class="arithmatex">\(2.8\)</span> m/s (periods 11.86 and 29.46 yr). Seen from the Sun, a body at 43 au (<span class="arithmatex">\(v \approx 4.5\)</span>
+km/s) gets a velocity offset of relative size <span class="arithmatex">\(\beta \approx 2.8\times10^{-3}\)</span>, so its heliocentric eccentricity
+vector wobbles by <span class="arithmatex">\(\beta\)</span> to <span class="arithmatex">\(2\beta\)</span> (rms <span class="arithmatex">\(\approx 0.0045\)</span>). And since <span class="arithmatex">\(\mu = GM_\odot\)</span> omits the planets' mass
+<span class="arithmatex">\(\varepsilon M_\odot\)</span> (<span class="arithmatex">\(\varepsilon \approx 1.34\times10^{-3}\)</span>), <span class="arithmatex">\(1/a_\text{osc} = (1+\varepsilon)/a - 2\varepsilon/r\)</span>:
+<span class="arithmatex">\(a\)</span> and <span class="arithmatex">\(\lambda\)</span> carry a wave at the body's own period of half-amplitude <span class="arithmatex">\(2\varepsilon e a\)</span> (the reason for the orbit
+bound of the cutoff, below). Both vanish in the Jacobi frame. Measured on one 20-kyr trajectory read in both frames
+(SABA(10,6,4), dt = 58 d, 0.5-yr step; the part of each series faster than max(50 yr, 3 P_orb)):</p>
+<table>
+<thead>
+<tr>
+<th>body</th>
+<th>heliocentric: e-vector, <span class="arithmatex">\(a\)</span></th>
+<th>Jacobi: e-vector, <span class="arithmatex">\(a\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>548504 (4N−7, <span class="arithmatex">\(e \approx 0.004\)</span>)</td>
+<td>0.0047, 0.18 au</td>
+<td>0.00028, 0.0026 au</td>
+</tr>
+<tr>
+<td>15807 (4N−7), 15788 (Plutino)</td>
+<td>0.0048, 0.18 au; 0.0043, 0.16 au</td>
+<td>0.00028, 0.0037 au; 0.00014, 0.0064 au</td>
+</tr>
+<tr>
+<td>15874 (scattered, <span class="arithmatex">\(e = 0.58\)</span>)</td>
+<td>0.0051, 0.47 au</td>
+<td>0.00026, 0.044 au</td>
+</tr>
+<tr>
+<td>433, 463, 1921, 1862, 588 (inner, Trojan)</td>
+<td>1e-4 to 2e-3, 1e-4 to 6e-3 au</td>
+<td>the same; differences <span class="arithmatex">\(\le 4\times10^{-5}\)</span> in <span class="arithmatex">\(e\)</span>, <span class="arithmatex">\(2\times10^{-4}\)</span> au in <span class="arithmatex">\(a\)</span>, 0.002° in <span class="arithmatex">\(\lambda\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>A full barycentric frame for every body would be wrong inside: for the same main-belt, Trojan and NEA orbits it
+raises the fast e-vector 1.8–32 times and the fast <span class="arithmatex">\(a\)</span> 1.7–74 times (Jupiter's reflex enters instead of leaving). For
+Centaurs between Saturn and Uranus (2060, 10199, 54598, 5145, 8405; 5 kyr) the Jacobi and the barycentric frames
+agree to about 1 % and are 1.1–4.4 times quieter than heliocentric in the e-vector. With <span class="arithmatex">\(e \approx 0.004\)</span>, 548504's
+heliocentric <span class="arithmatex">\(\varpi\)</span> has no direction (the wobble is as large as <span class="arithmatex">\(e\)</span>, <span class="arithmatex">\(\sigma\)</span> with <span class="arithmatex">\(3\varpi\)</span> steps by ~175°
+between outputs: <code>invalid</code>/<code>undefined_phase</code>); in the Jacobi frame <span class="arithmatex">\(e\)</span> stays within 0.0024–0.0042 and <span class="arithmatex">\(\sigma\)</span>
+circulates cleanly (<code>non_resonant</code>/circulation, 52 turns in 200 kyr).</p>
+<p>The catalogues' elements are heliocentric (AstDyS, MPC, Horizons): bodies are added with the Sun as primary; only the
+output is read in the frame. <code>ELEMENTS_FRAME=heliocentric</code> reads every orbit about the Sun, as every run before
+1.1.0 did. A restored run keeps the frame it was saved in (simulation.json <code>elements_frame</code>; a run written before 1.1.0 has no
+key and is refused): the analysis reads the saved series as they are. Converting a heliocentric run needs the state of the
+planets interior to the body at every output: with them saved (a TNO: Jupiter–Neptune) the conversion is exact per
+row (no integration), but the package does not do it.</p>
+<p>The analysis converts between <span class="arithmatex">\(a\)</span> and the mean motion with <span class="arithmatex">\(GM_\odot\)</span> (<code>a_res</code>, <span class="arithmatex">\(a_*\)</span>, the strength). In the Jacobi
+frame a TNO's true <span class="arithmatex">\(\mu\)</span> is <span class="arithmatex">\(GM_\odot(1+\varepsilon)\)</span>, so these differ from the frame's <span class="arithmatex">\(a\)</span> by <span class="arithmatex">\(\varepsilon/3\)</span>
+(<span class="arithmatex">\(\approx 0.02\)</span> au at 44 au), against <span class="arithmatex">\(4\varepsilon/3\)</span> for the mean heliocentric <span class="arithmatex">\(a\)</span>.</p>
 <h2 id="the-angle-and-its-rate">The angle and its rate<a class="headerlink" href="#the-angle-and-its-rate" title="Permanent link">&para;</a></h2>
 <p>The angle <span class="arithmatex">\(\sigma\)</span>, its rate model <span class="arithmatex">\(\nu(a)\)</span> and the exact resonance <span class="arithmatex">\(a_*\)</span>, where <span class="arithmatex">\(\nu(a_*) = 0\)</span>, are defined on
 <a href="../pendulum/#the-resonant-angle-and-its-rate">The resonant pendulum</a>. Here <span class="arithmatex">\(\nu(a)\)</span> is used only to predict how far
@@ -1964,7 +2093,8 @@ P_c = \max\!\left(1.5\,\max_j P_{\text{syn},j},\ \ 1.5\,P_\text{orb},\ \ \frac{P
 <p>with the factors <code>MMR_FILTER_SYNODIC_FACTOR</code> = 1.5 and <code>MMR_FILTER_ORBIT_FACTOR</code> = 1.5 (a convention), the body's
 own period <span class="arithmatex">\(P_\text{orb} = 2\pi/n(\langle a\rangle)\)</span> and the divisor <code>FILTER_MIN_LIBRATION_CUTOFFS</code> = 2
 (<code>flt_cutoff_binding</code> names the bound that sets <span class="arithmatex">\(P_c\)</span>).</p>
-<p>The orbit bound is there because heliocentric elements osculate about <span class="arithmatex">\(GM_\odot\)</span> alone, while a body moves about the
+<p>The orbit bound is there because heliocentric elements (<code>ELEMENTS_FRAME=heliocentric</code>, every run before 1.1.0)
+osculate about <span class="arithmatex">\(GM_\odot\)</span> alone, while a body moves about the
 Sun and the planets inside its orbit, of mass <span class="arithmatex">\(\varepsilon M_\odot\)</span> (<span class="arithmatex">\(\varepsilon \approx 1.34\times10^{-3}\)</span> for
 Jupiter to Neptune). From the energy integral, <span class="arithmatex">\(1/a_\text{osc} = (1+\varepsilon)/a - 2\varepsilon/r\)</span>, so <span class="arithmatex">\(a\)</span> (and
 <span class="arithmatex">\(\lambda\)</span>) carry a wave at the body's own <span class="arithmatex">\(P_\text{orb}\)</span> of half-amplitude <span class="arithmatex">\(\approx 2\varepsilon e a\)</span>: measured
@@ -1972,7 +2102,9 @@ Jupiter to Neptune). From the energy integral, <span class="arithmatex">\(1/a_\t
 <span class="arithmatex">\(P_{\text{syn},j} &gt; P_\text{orb}\)</span> with every outer planet, and so has an outer body inside the planet's 1:2, so the
 orbit bound acts only beyond a 1:2 (<span class="arithmatex">\(P_\text{orb} &gt; P_{\text{syn},j}\)</span>): TNOs and Centaurs against Uranus or
 Neptune. Without it the synodic bound let that wave through as libration cycles (523683 2U-9, 379 yr). Barycentric
-elements would remove the wave at its source; they change <span class="arithmatex">\(a\)</span> and every angle and are a separate study.
+elements remove the wave at its source: the default frame, <code>ELEMENTS_FRAME=jacobi</code>, has none
+(<a href="#the-frame-of-the-elements">above</a>). The bound is kept for both frames for now (it also sets how fast a TNO
+libration may be read; whether to drop it for Jacobi records is open).
 <span class="arithmatex">\(P_\text{floor}\)</span> is the <strong>shortest libration</strong> the angle may have:</p>
 <ul>
 <li><code>MMR_LIBRATION_PERIOD_MIN_YR</code> = 150 yr for every MMR except the 1:1. This is a convention, not a physical minimum.
@@ -2128,8 +2260,8 @@ see, on the episode the status rests on and its counterpart at <span class="arit
 <td><code>MMR_FILTER_GUARD_BOUNDARY_PERIODS</code> = 1</td>
 </tr>
 <tr>
-<td>stalls</td>
-<td>appear or vanish</td>
+<td>stalls (pattern B)</td>
+<td>appear or vanish; compared only on a record without librating episodes, the only one whose verdict reads pattern B (G3); on a record with episodes it is not checked</td>
 <td>—</td>
 </tr>
 <tr>

@@ -303,6 +303,8 @@
       
         
       
+        
+      
     
     
     
@@ -503,6 +505,34 @@
     
   
     Using with AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../experiments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Organizing a study
   
 
     
@@ -1945,7 +1975,10 @@ the center track that bracket it (or the record's edges), of range <span class="
   band beside it (<span class="arithmatex">\(\ge A_{\max}\)</span> over as long again before or after; an arm the record cuts below
   <code>SECULAR_STALL_ARM_MIN_FRACTION</code> of the episode's span is not read) and keep inside the episode at least
   <code>SECULAR_STALL_RATE_RATIO</code> (0.5, a convention) of that rate. 348018 g−g5+s−s7: a 4° ripple on 4.4 turns, 0.73:
-  <code>non_resonant</code>; the captures of 19289 and 278067 s−s6 read 0.04–0.05, 455327 s−s3 0.24.</li>
+  <code>non_resonant</code>; the captures of 19289 and 278067 s−s6 read 0.04–0.05, 455327 s−s3 0.24.
+  A swing close to a full turn is no stall by itself: for <span class="arithmatex">\(H = p^2/2 - \omega_0^2\cos\sigma\)</span> a half-amplitude of
+  174° gives <span class="arithmatex">\(H/\omega_0^2 = -\cos A = 0.995 &lt; 1\)</span>, still below the separatrix. 165548 s−g5+g6−s6 (one 347° swing
+  at 11.0–14.1 Myr, stall rate 0.498) stays <code>transient</code>.</li>
 </ul>
 <p>A record-covering episode is never a wave (no motion beside it). The rule runs at every scale (a ripple filtered at
 the center scale is still one), and the exit and entry are read again on the episodes left.</p>
@@ -2048,9 +2081,17 @@ in 2s − s4 − s6 over 20 Myr leave their libration near 16 Myr and run 1.9 an
 1999, eqs. 6.146 and 6.150, pp. 251–252). At finite inclination the equation for <span class="arithmatex">\(i\)</span> also contains the perihelion
 derivative, so even <span class="arithmatex">\(q = 0\)</span> need not give a zero response of <span class="arithmatex">\(\sin\frac i2\)</span>. The package fits
 <span class="arithmatex">\(\dot x = A\sin\sigma_f + B\cos\sigma_f + C\)</span> for <span class="arithmatex">\(x = e\)</span> and/or <span class="arithmatex">\(x = \sin\frac i2\)</span>, whichever the angle contains, with
-free amplitudes: a phase and shape diagnostic that does not enforce the theoretical coefficient. It is reported as
-<code>check_secular_e_response</code> (pass at <span class="arithmatex">\(R^2 \ge\)</span> <code>SECULAR_RESPONSE_R2_MIN</code> = 0.5), a column only: it changes no status
-and no confidence.</p>
+free amplitudes: a phase and shape diagnostic that does not enforce the theoretical coefficient. Both <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(\sigma\)</span>
+are low-passed at the response cutoff, <code>SECULAR_RESPONSE_CUTOFF_FACTOR</code> (3) × <span class="arithmatex">\(P_c\)</span> but at most the libration period /
+<code>SECULAR_RESPONSE_LIBRATION_CUTOFFS</code> (1.5) (column <code>rsp_cutoff_yr</code>): the derivative multiplies every forced wave <span class="arithmatex">\(P_c\)</span>
+lets through by its frequency, so at <span class="arithmatex">\(P_c\)</span> a combination angle's forced waves fill <span class="arithmatex">\(\dot x\)</span> (7343
+<span class="arithmatex">\(2(g-g_6)+(s-s_6)\)</span>: <span class="arithmatex">\(R^2\)</span> 0.03 at <span class="arithmatex">\(P_c\)</span>, 0.97 at <span class="arithmatex">\(3P_c\)</span>). A window shorter than
+<code>SECULAR_RESPONSE_MIN_WINDOW_CUTOFFS</code> (1) response cutoff is <code>not_measured</code>: the smoothed series holds less than one
+independent value there, and any slow sine fits it. It is reported as <code>check_secular_e_response</code> (pass at
+<span class="arithmatex">\(R^2 \ge\)</span> <code>SECULAR_RESPONSE_R2_MIN</code> = 0.5), a column only: it changes no status and no confidence. It tells whether
+the term drives <span class="arithmatex">\(e\)</span> (or <span class="arithmatex">\(i\)</span>), not whether <span class="arithmatex">\(\sigma\)</span> librates: the equation holds on both sides of the separatrix, so
+a circulation near the resonance passes too (56232), while a kinematic libration, the <span class="arithmatex">\(e\)</span> vector on a circle of
+constant radius, does not.</p>
 <p><strong>How long to integrate.</strong> An <code>uncertain</code> verdict names the next check in <code>extend_to_years</code>: the baseline
 <span class="arithmatex">\(\tfrac32 P + 2P_c\)</span> with <span class="arithmatex">\(P\)</span> at least the shortest libration (500 kyr for a secular angle at the defaults), capped at
 four and at least twice the record; for ZLK the free-ω gate's cycles or frequency resolution, or <code>review</code> when no
