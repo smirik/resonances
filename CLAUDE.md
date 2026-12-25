@@ -135,8 +135,8 @@ For tests:
   upgrade notes; a table of new or changed settings with links to their docs sections; benchmark changes as "object,
   resonance and record: before → after, why" (no label provenance); fixes; checks; known limitations.
 - The maintainer's own steps (tag, `make publish`, `make publish-docs`, tokens) are given to the maintainer in the chat, never put into the PR.
-- The squash commit gets a short summary with one `Co-Authored-By` line (`gh pr merge --squash --body-file`), not the
-  concatenated commit messages.
+- The squash commit takes the PR's description as its message: keep the description current with every push that
+  changes what the PR does or what its checks show.
 
 ## Code style
 
