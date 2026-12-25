@@ -9,7 +9,7 @@ version: 1.1.0
 identifiers:
   - type: doi
     value: 10.1016/j.ascom.2023.100707
-date-released: 2026-12-24
+date-released: 2026-12-25
 references:
   - type: article
     status: submitted
