@@ -903,15 +903,15 @@ wheels = [
 
 [[package]]
 name = "flake8-bugbear"
-version = "26.12.23"
+version = "26.12.25"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
     { name = "flake8" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e2/f2/663cb09663f931bc52529e8f0e6d4e40b3fced6da28b07a7d4ea39339f3f/flake8_bugbear-26.12.23.tar.gz", hash = "sha256:2d17b121c8bc6d05c2122e8bc47e44d169a0ec371d8e00072a374a02df2433ec", size = 198037, upload-time = "2026-12-23T17:51:49.798Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/48/ba3f7dda4460ee88cba9327b48e9f538d5b1253481cfaff38663a0673c8e/flake8_bugbear-26.12.25.tar.gz", hash = "sha256:aee247de9ba4e5e516735f341185a060b8a1f4f9098000cf6ee32f14eb40547f", size = 207220, upload-time = "2026-12-26T04:54:08.003Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/47/e4/4e06ec221484f30961e9c56d9923506cc4110ba6097228012b9b9e0b01b6/flake8_bugbear-26.12.23-py3-none-any.whl", hash = "sha256:85b256e3438fc139a635ce69c07d123319d15ae7c42567bf0ed0f6d7db06a706", size = 82318, upload-time = "2026-12-23T17:51:48.639Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/f9/691d25b4e7cc913b82ed410433b1a91140c674dc077c262858e26b85de87/flake8_bugbear-26.12.25-py3-none-any.whl", hash = "sha256:a45e89e7dc187c483852504f0777d65558709ebbad11b29f014719873f077c88", size = 86304, upload-time = "2026-12-26T04:54:06.622Z" },
 ]
 
 [[package]]
@@ -2525,11 +2525,11 @@ wheels = [
 
 [[package]]
 name = "python-dotenv"
-version = "1.2.4"
+version = "1.2.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/74/26/2fbeedb218a787a5eea551c7532cac4e009f83d689dd2faa0d0353473f86/python_dotenv-1.2.4.tar.gz", hash = "sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0", size = 60824, upload-time = "2026-10-01T05:36:10Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/6c/4ad2b1fd498588b670e69dede1e18e9e12674789105b7bf0e373abbd06f2/python_dotenv-1.2.5.tar.gz", hash = "sha256:1167a9181eac99aaee333b23145ef2c9c4f616bb079738aa7f4ccd2bbcaac245", size = 73214, upload-time = "2026-12-26T03:55:13.294Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl", hash = "sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc", size = 23266, upload-time = "2026-10-01T05:36:08.633Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/a4/fcf237989bf55cbec89815d0520bc804748ff216537b905b8bc1efa902b6/python_dotenv-1.2.5-py3-none-any.whl", hash = "sha256:073c49d7fb901a4825ab4a42bb8c4b18e1a13b7b920344888a6f40dc1f9ae300", size = 25450, upload-time = "2026-12-26T03:55:11.797Z" },
 ]
 
 [[package]]
