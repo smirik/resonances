@@ -468,8 +468,8 @@ def test_catalogue_reads_positions_not_names(caplog):
 def test_names_can_come_back_wrong_in_the_writers_process():
     """Why nothing reads the names (REBOUND 5.1.1, src/binarydata.c, "Restore names"): a particle's stored name
     pointer is matched against every stored original pointer without stopping at the first match, so when the strings
-    read land on addresses the freed writer used, a name is matched again under another planet. Measured: about 1 read
-    in 3000 in one process; the order and states are never touched. This test documents it: it passes whether or not a
+    read land on addresses the freed writer used, a name is matched again under another planet. Measured: nearly every
+    such read on Linux (glibc), heap-dependent on macOS; the order and states are never touched. This test documents it: it passes whether or not a
     read goes wrong, and fails only if a state or the order ever does."""
     names = ['Sun'] + list(PLANET_NAMES_ORDER)
     folder = Path(TEST_CACHE) / 'writer-freed'

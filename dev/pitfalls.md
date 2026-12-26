@@ -39,12 +39,13 @@ Things that cost a session hours. Each says what happens and what to do instead.
   with `tests.tools.same_values`; the package's own comparisons are list membership and dict keys, where identity decides first (probed on
   test-fast 2026-11-16: no decision reads `==` of two nan-holding dataclasses).
 
-- **REBOUND 5 particle names are not reliable after a read** (5.1.1 and 5.2.5, `src/binarydata.c`, "Restore
+- **REBOUND 5 particle names are not reliable after a read** (5.0.0 to 5.2.5, `src/binarydata.c`, "Restore
   names"): each particle's stored name pointer is matched against every original pointer of the archive's name list
   without stopping at the first match, and the match replaces the pointer by the address of the string just read. When
-  that address was used by the writer (its simulation freed in the same process) or an archive holds several
-  snapshots, a name is matched again under another planet: about 1 read in 3000 in one process, 38 of 300 appended
-  writes. States and order are never touched. So the package reads the solar-system cache by position and checks each
+  that address was used by the writer (its simulation freed in the same process), a name is matched again under
+  another planet: on Linux (glibc) in nearly every such read, on macOS depending on the heap. Appended snapshots fail
+  even with a `break` added: a snapshot without particle data loses every name, and a snapshot appended by a second
+  writer that reused the first's addresses gets the first writer's names. States and order are never touched. So the package reads the solar-system cache by position and checks each
   position from the states (`data.solar_layout.layout_problem`: heliocentric a within 10 % and mass within a factor 2 of the planet's, the Moon
   beside the Earth; an ordered-outward test alone let Neptune and Pluto swap),
   writes it as one snapshot (tmp file + `os.replace`), and tests never assert names read back in the writer's process.
