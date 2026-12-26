@@ -30,7 +30,7 @@ All notable changes to `resonances` are listed here. The format follows
 
 - Solar-system caches written by 1.1.0 and earlier (`cache/solar-*.bin`, REBOUND 4 archives) cannot be read by
   REBOUND 5. On the first run such a file is renamed to `<file>.unreadable` and the planets are fetched from Horizons
-  again at the same date, with a warning ([Configuration](docs/config.md#integration-options), `SOLAR_SYSTEM_FILE`).
+  again at the same date, with a warning ([Configuration](https://smirik.github.io/resonances/config/#integration-options), `SOLAR_SYSTEM_FILE`).
   A run that must start from exactly the old states rebuilds the cache from them with REBOUND 4.
 - Finished runs (CSV series and JSON, no REBOUND archive) are read and restored as before. An interrupted batch run of
   1.1.0 resumes its remaining batches on REBOUND 5, so its bodies come from two REBOUND versions; rerun it from the
