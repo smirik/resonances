@@ -118,14 +118,20 @@ def epoch_solar_cache(monkeypatch):
 
     import rebound
 
+    from resonances.data.const import PLANETS_AXIS, PLANETS_MASS
+
     folder = Path(TEST_CACHE)
     folder.mkdir(parents=True, exist_ok=True)
     monkeypatch.setitem(resonances.config.config, 'SOLAR_SYSTEM_FILE', f'{TEST_CACHE}/solar.bin')
     solar = rebound.Simulation()
-    solar.add(m=1.0, hash='Sun')
-    for index, (name, longitude) in enumerate(EPOCH_2020_LONGITUDES.items()):
-        solar.add(m=1e-9, a=0.4 + index, e=0.01, l=longitude, hash=name, primary=solar.particles[0])
-    solar.save_to_file(str(folder / f'solar-{int(datetime.datetime(2020, 1, 1).timestamp())}.bin'))
+    solar.add(m=1.0, name='Sun')
+    for name, longitude in EPOCH_2020_LONGITUDES.items():
+        solar.add(m=PLANETS_MASS[name], a=PLANETS_AXIS[name], e=0.01, l=longitude, name=name, primary=solar.particles[0])
+    path = folder / f'solar-{int(datetime.datetime(2020, 1, 1).timestamp())}.bin'
+    # A new file: save_to_file appends to an existing one, and REBOUND 5 can restore the names of a multi-snapshot
+    # archive mixed up (the catalogue then reads none)
+    path.unlink(missing_ok=True)
+    solar.save_to_file(str(path))
 
 
 @pytest.hookimpl(hookwrapper=True)

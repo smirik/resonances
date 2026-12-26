@@ -21,11 +21,12 @@ import sys
 import time
 
 import numpy as np
-import rebound
 from scipy.optimize import minimize_scalar
 
+import resonances
+from resonances.simulation.integration import integrator_name, is_saba, set_integrator
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
 ARCSEC_PER_TURN = 1_296_000.0
 EPOCH = datetime.datetime(2026, 9, 29)  # the asteroid-pairs epoch; cache/solar-1790632800.bin
@@ -42,14 +43,18 @@ LA90 = {
 
 
 def integrate(args):
-    sim = rebound.Simulation(os.path.join(REPO_ROOT, "cache", f"solar-{int(EPOCH.timestamp())}.bin"))
-    sim.integrator = args.integrator
+    # The package's own cache of the epoch (fetched from Horizons, or an old REBOUND 4 one moved aside and refetched)
+    engine = resonances.Simulation(date=EPOCH, integrator=args.integrator, solar_system_moon=False, source='nasa').integration_engine
+    engine.create_solar_system()
+    sim = engine.sim
+    # The results in results/ were measured with REBOUND 4 (sim.ri_whfast / sim.ri_saba); REBOUND 5 spells it so.
+    set_integrator(sim, args.integrator)
     sim.dt = args.dt if args.dt is not None else args.dt_days / 365.25 * 2 * np.pi
-    if args.integrator.lower() == "whfast":
-        sim.ri_whfast.safe_mode = 0
-        sim.ri_whfast.corrector = 11
-    elif "saba" in args.integrator.lower():
-        sim.ri_saba.safe_mode = 0
+    if integrator_name(args.integrator) == "whfast":
+        sim.integrator.safe_mode = 0
+        sim.integrator.corrector = 11
+    elif is_saba(args.integrator):
+        sim.integrator.safe_mode = 0
     if args.gr:
         # Post-Newtonian precession of the planets (needs REBOUNDx: uv run --with reboundx ...).
         import reboundx

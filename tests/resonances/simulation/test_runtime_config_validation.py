@@ -16,9 +16,11 @@ These tests focus on:
 import pytest
 import tempfile
 import os
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from resonances.simulation import Simulation
+from tests.tools import assert_com_at_origin, integrator_of, rebound_test_sim
 
 
 class TestRuntimeConfigValidation:
@@ -57,14 +59,15 @@ class TestRuntimeConfigValidation:
         """Test that integration engine maintains parameter consistency throughout run."""
         mock_sim = Mock()
         mock_sim.particles = [Mock() for _ in range(10)]
-        mock_sim.ri_saba = Mock()
 
         # Track parameter changes
         parameter_history = []
 
         def track_integrator_set(self, value):
             parameter_history.append(('integrator', value))
-            mock_sim._integrator = value
+            # REBOUND 5: the name selects the integrator, whose options (type, safe_mode) are set on its state object;
+            # selecting it resets them, so the package selects it only once
+            mock_sim._integrator = SimpleNamespace(name=value.encode(), type='DEFAULT', safe_mode=1)
 
         def track_dt_set(self, value):
             parameter_history.append(('dt', value))
@@ -80,7 +83,7 @@ class TestRuntimeConfigValidation:
         sim = Simulation(integrator='SABA(10,6,4)', dt=0.05, tmax=314)  # Small tmax
 
         # Mock solar system creation
-        with patch('pathlib.Path.exists', return_value=False):
+        with patch('pathlib.Path.exists', return_value=False), patch('resonances.simulation.integration.os.replace'):
             sim.create_solar_system()
 
         # Call setup_integrator multiple times to verify consistency
@@ -92,8 +95,8 @@ class TestRuntimeConfigValidation:
         integrator_sets = [p for p in parameter_history if p[0] == 'integrator']
         dt_sets = [p for p in parameter_history if p[0] == 'dt']
 
-        assert len(integrator_sets) == 3
-        assert all(p[1] == 'SABA(10,6,4)' for p in integrator_sets)
+        assert integrator_sets == [('integrator', 'saba')]  # never reselected: that would reset the options
+        assert mock_sim.integrator.type == '10_6_4'
 
         assert len(dt_sets) == 3
         assert all(p[1] == 0.05 for p in dt_sets)
@@ -117,12 +120,11 @@ class TestRuntimeConfigValidation:
         sim.integration_engine.setup_integrator = track_setup
 
         # Mock the integration engine sim
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
         # Call setup
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Change config after setup
         sim.config.integrator = 'SABA(8,6,4)'
@@ -159,61 +161,57 @@ class TestRuntimeConfigValidation:
         sim = Simulation(integrator='SABA(10,6,4)', dt=2.5, integration_safe_mode=1)
 
         # Mock REBOUND simulation
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
         # Call setup_integrator
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify SABA-specific parameters were applied
-        assert mock_sim.integrator == 'SABA(10,6,4)'
-        assert mock_sim.dt == 2.5
-        assert mock_sim.ri_saba.safe_mode == 1
-        mock_sim.move_to_com.assert_called_once()
+        assert integrator_of(rebound_sim) == ('saba', '10_6_4')
+        assert rebound_sim.dt == 2.5
+        assert rebound_sim.integrator.safe_mode == 1
+        assert_com_at_origin(rebound_sim)
 
     def test_multiple_saba_configurations(self):
         """Test different SABA integrator configurations."""
         # Test SABA(8,6,4)
         sim1 = Simulation(integrator='SABA(8,6,4)', dt=1.0, integration_safe_mode=0)
 
-        mock_sim1 = Mock()
-        mock_sim1.ri_saba = Mock()
-        sim1.integration_engine.sim = mock_sim1
-        sim1.integration_engine.setup_integrator()
+        rebound_sim1 = rebound_test_sim()
+        sim1.integration_engine.sim = rebound_sim1
+        sim1.integration_engine.setup_integrator(N_active=2)
 
-        assert mock_sim1.integrator == 'SABA(8,6,4)'
-        assert mock_sim1.dt == 1.0
-        assert mock_sim1.ri_saba.safe_mode == 0
+        assert integrator_of(rebound_sim1) == ('saba', '8_6_4')
+        assert rebound_sim1.dt == 1.0
+        assert rebound_sim1.integrator.safe_mode == 0
 
         # Test SABA(10,6,4)
         sim2 = Simulation(integrator='SABA(10,6,4)', dt=5.0, integration_safe_mode=1)
 
-        mock_sim2 = Mock()
-        mock_sim2.ri_saba = Mock()
-        sim2.integration_engine.sim = mock_sim2
-        sim2.integration_engine.setup_integrator()
+        rebound_sim2 = rebound_test_sim()
+        sim2.integration_engine.sim = rebound_sim2
+        sim2.integration_engine.setup_integrator(N_active=2)
 
-        assert mock_sim2.integrator == 'SABA(10,6,4)'
-        assert mock_sim2.dt == 5.0
-        assert mock_sim2.ri_saba.safe_mode == 1
+        assert integrator_of(rebound_sim2) == ('saba', '10_6_4')
+        assert rebound_sim2.dt == 5.0
+        assert rebound_sim2.integrator.safe_mode == 1
 
     def test_configuration_parameter_types_at_runtime(self):
         """Test that configuration parameter types are preserved at runtime."""
         sim = Simulation(integrator='SABA(10,6,4)', dt=3.14159, integration_safe_mode=1, tmax=62831)  # str  # float  # int  # int
 
         # Mock setup
-        mock_sim = Mock()
-        mock_sim.ri_saba = Mock()
-        sim.integration_engine.sim = mock_sim
+        rebound_sim = rebound_test_sim()
+        sim.integration_engine.sim = rebound_sim
 
         # Call setup
-        sim.integration_engine.setup_integrator()
+        sim.integration_engine.setup_integrator(N_active=2)
 
         # Verify types were preserved through to REBOUND
-        assert isinstance(mock_sim.integrator, str)
-        assert isinstance(mock_sim.dt, float)
-        assert isinstance(mock_sim.ri_saba.safe_mode, int)
+        assert isinstance(integrator_of(rebound_sim)[0], str)
+        assert isinstance(rebound_sim.dt, float)
+        assert isinstance(rebound_sim.integrator.safe_mode, int)
 
 
 if __name__ == '__main__':

@@ -70,7 +70,9 @@ User docs: `docs/output.md`, `docs/dry-run.md`, `docs/serialization.md`, `docs/c
   simulation_state.json.
 - `mpc_getorb.py`: `MPC_LOOKUP=file_then_api`, the get-orb nominal (KEP, else CAR; no covariance) of an identifier the
   snapshot lacks, through the clones' cache; called from `BodyManager.mpc_elements` in the parent only.
-- `integration.py`: rebound; planets from Horizons (`cache/solar-<timestamp>.bin`), the asteroid added with
+- `integration.py`: rebound 5; planets from Horizons (`cache/solar-<timestamp>.bin`, a REBOUND 5 archive with named
+  particles; one snapshot written to a tmp file and renamed, never appended; read by position, each position checked from the states (`data/solar_layout.py`, plus G = 1 and t = 0: `_layout_problem`), never by name: REBOUND 5 can restore names wrongly, dev/pitfalls.md; an unreadable one (REBOUND 4) or one of another layout is moved aside to `.unreadable` and fetched again, `load_solar_cache`, also under force=True; rebound pinned <5.2 (5.2.x: NaN M at E = pi/2); integrator names
+  through `set_integrator`, which never reselects the current integrator: REBOUND 5 would reset its options), the asteroid added with
   `primary=Sun` (catalogue elements are heliocentric); clones and asteroids are test particles (`N_active` = the
   massive bodies). Every output element is read through `resonances/data/frames.py` (`engine_frame`, `ElementsFrame`; in `data/`
   because the analysis' `mmr.io` reads it too and must not import the simulation package).
@@ -82,7 +84,7 @@ User docs: `docs/output.md`, `docs/dry-run.md`, `docs/serialization.md`, `docs/c
   (`_record_pilot`), the catalogue longitudes (`mmr.io.solar_system_longitudes(path, frame)`). Not converted:
   `body_manager`, `propagate` and the clones' starts (catalogue elements in and out stay heliocentric), `_moids` (geometry).
   Restore: the saved key is the frame (a simulation.json without it, before 1.1.0, is refused); series are never re-framed. Why:
-  docs/physics/signal.md, "The frame of the elements"; the analysis still converts a <-> n with GM_sun (open).
+  docs/physics/signal.md, "The frame of the elements"; a <-> n uses the frame's mu (`mmr/context.PRIMARY_MASS_RATIO`).
 
 ## Units and epochs
 

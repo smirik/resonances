@@ -23,6 +23,8 @@ from __future__ import annotations
 import functools
 import gzip
 import json
+import logging
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -40,6 +42,8 @@ from resonances.resonance.analysis.mmr.models import (
     in_plane,
     plane_of,
 )
+
+logger = logging.getLogger(__name__)
 
 DATA_ENV = 'RESONANCES_BENCHMARK_DATA'
 PLANET_FIELDS = ('a', 'e', 'inc', 'Omega', 'varpi', 'mean_longitude')
@@ -184,7 +188,7 @@ def _run_planets(meta: Dict[str, Any], t_yr: np.ndarray, missing) -> Dict[str, P
 
 def solar_system_longitudes(path: str | Path, frame: str = 'heliocentric') -> Optional[Tuple[float, Dict[str, float]]]:
     """(t [yr], lambda_j [rad] of every planet) of a solar-system cache (a REBOUND binary written by
-    `IntegrationEngine.create_solar_system` at the run's epoch, particles hashed by name), in the elements frame of the
+    `IntegrationEngine.create_solar_system` at the run's epoch, particles named), in the elements frame of the
     saved planets (`data.frames`: 'heliocentric' or 'jacobi'); None when the file is missing or unreadable."""
     path = Path(path)
     if not path.exists():
@@ -205,14 +209,30 @@ def _read_solar_system(path: str, mtime: float, frame: str = 'heliocentric') -> 
     import rebound
 
     from resonances.data.frames import ElementsFrame
+    from resonances.data.const import SOLAR_SYSTEM_WITH_MOON
+    from resonances.data.solar_layout import layout_problem
 
     try:
         sim = rebound.Simulation(path)
         orbits = ElementsFrame(sim, sim.N, frame=frame).orbits()
-        index = {sim.particles[i].hash.value: i for i in range(1, sim.N)}
-        longitudes = {name: float(orbits[index[sim.particles[name].hash.value] - 1].l) for name in PLANET_NAMES_ORDER}
-    except Exception:  # noqa: BLE001 - another REBOUND version or a cache without these hashes: no catalogue
+        named = any(sim.particles[i].name for i in range(sim.N))
+        # a Moon system (option solar_system_moon) is checked whole, the Moon included; the catalogue reads the first nine
+        names = SOLAR_SYSTEM_WITH_MOON if sim.N == len(SOLAR_SYSTEM_WITH_MOON) else ('Sun', *PLANET_NAMES_ORDER)
+        problem = layout_problem(sim, names)
+        if not problem and (sim.G != 1.0 or not math.isfinite(sim.t)):
+            problem = f'G = {sim.G}, t = {sim.t}: not the package units'
+    except Exception as error:  # noqa: BLE001 - a REBOUND 4 cache or an unreadable file: no catalogue
+        logger.warning(f'solar-system cache {path} not read ({type(error).__name__}: {error}): no catalogue longitudes')
         return None
+    # The planets are read by position (Sun, Mercury..Neptune, ...: the layout IntegrationEngine writes), each checked
+    # from its state (data.solar_layout), never by name: REBOUND 5 can restore the names of a cache wrongly
+    # (dev/pitfalls.md). An unnamed cache gives no catalogue, as with REBOUND 4.
+    if not named:
+        return None
+    if problem:
+        logger.warning(f'solar-system cache {path}: {problem}: no catalogue longitudes')
+        return None
+    longitudes = {name: float(orbits[i].l) for i, name in enumerate(PLANET_NAMES_ORDER)}
     return float(sim.t / TWO_PI), longitudes
 
 

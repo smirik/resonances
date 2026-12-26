@@ -76,7 +76,7 @@ ecliptic Ω of Jupiter, Saturn, Uranus, Neptune turns at 0.000. Only Mercury's, 
 1. Literature: Laskar (1990), Icarus 88, 266, Tables II–III (frequencies and J2000 phases of the
    leading terms of every planet; ecliptic and equinox J2000). Compare with the table above.
 2. Re-run: `uv run python dev/measurements/planetary-frequencies/measure.py --integrator whfast --dt-days 3 --years 10000000`
-   (~10 min). With GR: `uv run --with rebound==4.6.0 --with reboundx python … --gr`.
+   (~10 min). With GR: `uv run --with reboundx==5.1.0 python … --gr` (REBOUNDx 5.1 runs on the package's REBOUND 5.1). The results below were measured with REBOUND 4.6.0 (and REBOUNDx 4.x for GR); with REBOUND 5 the integration agrees only to round-off growth, and the script needs a solar-system cache that REBOUND 5 reads (the package moves an old one aside and fetches the planets again).
 3. Re-analyse a saved run with another window or more terms:
    `… measure.py --analyse output/<file>.npz --nterms 15 --split 2`.
 4. Any other frequency analysis (e.g. TRIP/NAFF, SBDART, a plain FFT of `k + i h` over 20 Myr with

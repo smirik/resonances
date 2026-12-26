@@ -1,6 +1,6 @@
 [project]
 name = "resonances"
-version = "1.1.0"
+version = "1.2.0"
 description = "Identification of mean-motion, secular and Lidov-Kozai resonances of small bodies"
 authors = [{ name = "Evgeny Smirnov", email = "smirik@gmail.com" }]
 license = { text = "MIT" }
@@ -27,7 +27,7 @@ dependencies = [
     # Astronomy specific
     "astropy>=7.1.0",
     "astroquery>=0.4.10",
-    "rebound>=4.4.8,<5",  # rebound 5 renamed Particle hash to name and reads no rebound 4 archive
+    "rebound>=5.1.1,<5.2",  # 5.2.0-5.2.5 compute E with asin: M, l = NaN at E = +-pi/2 (rounding), 0 at apocentre
     "astdys>=1.0.2",
     # Utilities
     "tqdm>=4.67.1",

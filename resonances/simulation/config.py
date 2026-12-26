@@ -174,7 +174,7 @@ INTEGRATORS_WITH_MOON = ('ias15',)
 
 def check_integrator_with_moon(integrator: str):
     """Raise ValueError unless `integrator` can integrate the separate Moon."""
-    if str(integrator).lower() not in INTEGRATORS_WITH_MOON:
+    if ''.join(str(integrator).lower().split()) not in INTEGRATORS_WITH_MOON:
         raise ValueError(
             f"solar_system_moon needs an adaptive integrator ({', '.join(INTEGRATORS_WITH_MOON)}), got {integrator!r}: "
             "a symplectic step of days to months cannot follow the Moon around the Earth."

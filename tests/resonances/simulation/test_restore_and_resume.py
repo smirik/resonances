@@ -513,13 +513,13 @@ class TestSafeMode:
         engine.sim.add(m=9.5e-4, a=5.2, e=0.048, inc=0.02)
         engine.sim.add(a=2.6, e=0.1, inc=0.1, Omega=1.0, omega=2.0, M=3.0)
         engine.setup_integrator(N_active=2)
-        state = engine.sim.ri_saba if integrator.startswith('SABA') else engine.sim.ri_whfast
+        state = engine.sim.integrator
         if check_default is not None:
             assert state.safe_mode == check_default
         out = []
         for t in np.linspace(0.0, 2000.0 * 2 * np.pi, 41)[1:]:
             engine.sim.integrate(t)
-            assert state.is_synchronized
+            assert engine.sim.is_synchronized
             orbit = engine.sim.particles[2].orbit(primary=engine.sim.particles[0])
             out.append([orbit.a, orbit.e, orbit.l, orbit.pomega])
         return np.array(out)

@@ -1,5 +1,8 @@
+import filecmp
 import os
+import shutil
 import ssl
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from typing import List
@@ -12,6 +15,7 @@ from resonances.logger import logger
 from .config import SimulationConfig, check_integrator_with_moon
 from resonances.body import Body
 from resonances.data.const import SOLAR_SYSTEM_WITH_SUN, SOLAR_SYSTEM_WITH_MOON, HORIZONS_IDS_WITH_MOON, MOON
+from resonances.data.solar_layout import layout_problem
 from resonances.data.frames import engine_frame
 
 
@@ -46,16 +50,155 @@ def horizons_tls():
         rh.urlopen = original
 
 
+# REBOUND's WHFast shortcuts: (corrector, kernel) on top of 'whfast'.
+WHFAST_SHORTCUTS = {
+    'wh': (0, 'default'),
+    'whc': (17, 'default'),
+    'whckl': (17, 'lazy'),
+    'whckm': (17, 'modifiedkick'),
+    'whckc': (17, 'composition'),
+}
+
+
 # A fixed step must sample a body's orbit this many times. Measured with SABA(10,6,4) against ias15
 # over 2 kyr (non-crossing orbits): 8 steps per orbit misplace the mean longitude by 0.003 deg,
 # 3 steps by 39 deg. With the default dt = 1.0 (58 d) this is a < 1.36 AU.
 MIN_STEPS_PER_ORBIT = 10
 
 
+def integrator_name(integrator: str) -> str:
+    """The integrator's name as the package compares it: lower case, without spaces ('SABA(10, 6, 4)' -> 'saba(10,6,4)')."""
+    return ''.join(str(integrator).lower().split())
+
+
 def is_fixed_step(integrator: str) -> bool:
     """Whether the integrator keeps sim.dt (symplectic and leapfrog) rather than adapting it (ias15, bs...)."""
-    name = str(integrator).lower()
-    return name.startswith('saba') or name in ('whfast', 'whfast512', 'leapfrog', 'janus', 'eos')
+    name = integrator_name(integrator)
+    return name.startswith('saba') or name in ('whfast', 'whfast512', 'leapfrog', 'janus', 'eos', *WHFAST_SHORTCUTS)
+
+
+def is_saba(integrator: str) -> bool:
+    """Whether the name is one of the SABA family ('SABA(10,6,4)', 'SABA4', 'SABACM4', 'SABAH(8,6,4)', ...)."""
+    return integrator_name(integrator).startswith('saba')
+
+
+def saba_type(integrator: str):
+    """REBOUND 5's `integrator.type` of a SABA name as REBOUND 4 spelled it (spaces and case ignored):
+    'SABA(10,6,4)' -> '10_6_4', 'SABACM4' -> 'CM_4', 'SABAH(8,4,4)' -> 'H_8_4_4', 'SABA1' -> 'DEFAULT' (SABA1).
+    None for a bare 'SABA', which (as in REBOUND 4) keeps the type already set: SABA(10,6,4) on a new simulation."""
+    rest = ''.join(str(integrator).upper().split())[len('SABA') :]
+    rest = rest.replace('(', '').replace(')', '').replace(',', '_')
+    if not rest:
+        return None
+    for family in ('CM', 'CL', 'H'):
+        if rest.startswith(family):
+            return f'{family}_{rest[len(family):].lstrip("_")}'
+    return 'DEFAULT' if rest == '1' else rest
+
+
+def set_integrator(sim, integrator: str):
+    """Select `integrator` (the package's spelling, REBOUND 4's: 'SABA(10,6,4)', 'whfast', 'whc', 'ias15', ...) on a
+    REBOUND 5 simulation. REBOUND 5 reads a SABA name only as 'saba' + `integrator.type`. An integrator already
+    selected is not selected again: in REBOUND 5 that resets its options (`epsilon`, `safe_mode`, ...) to their
+    defaults, and options set on `sim.integration_engine.sim.integrator` before `run()` must survive, as they did
+    in REBOUND 4."""
+    name = integrator_name(integrator)
+    shortcut = WHFAST_SHORTCUTS.get(name)
+    target = 'saba' if is_saba(name) else 'whfast' if shortcut else name
+    if sim.integrator.name.decode() != target:
+        sim.integrator = target
+    if shortcut:
+        sim.integrator.corrector, sim.integrator.kernel = shortcut
+    kind = saba_type(name) if target == 'saba' else None
+    if kind is not None and sim.integrator.type != kind:
+        sim.integrator.type = kind
+
+
+def _layout_problem(sim, names):
+    """What makes the cache not the engine's initial system `names` (None: it is): the particle count, each position's
+    body read from the states (`data.solar_layout`; never the names, which REBOUND 5 can restore wrongly,
+    dev/pitfalls.md), and the units and epoch Horizons gives (G = 1, t = 0: the run starts its output grid at 0)."""
+    if sim.N != len(names):
+        return f'{sim.N} particles, {len(names)} expected'
+    if sim.G != 1.0 or sim.t != 0.0:
+        return f'G = {sim.G}, t = {sim.t}: not an initial state in the package units'
+    return layout_problem(sim, names)
+
+
+def _move_aside(path: Path, reason) -> None:
+    """Move an unusable cache to `<name>.unreadable[.k]` (never overwritten: a hard link, or on a file system without
+    hard links (FAT, exFAT) an exclusive copy, each failing on an existing name; then the old name removed, unless
+    another process has meanwhile put a new cache there) and say so; a file another process moved first is left alone."""
+    index = 0
+    while True:
+        aside = path.with_name(path.name + '.unreadable' + (f'.{index}' if index else ''))
+        try:
+            _backup(path, aside)
+            break
+        except FileExistsError:
+            index += 1
+        except FileNotFoundError:
+            return
+    try:
+        if os.path.samefile(path, aside) or filecmp.cmp(path, aside, shallow=False):
+            path.unlink()
+    except FileNotFoundError:
+        pass
+    logger.warning(
+        f"Solar-system cache {path} cannot be used with REBOUND {rebound.__version__} ({reason}); moved to {aside}. "
+        "The planets are fetched from Horizons again at the same date (docs/config.md, SOLAR_SYSTEM_FILE)."
+    )
+
+
+def _backup(path: Path, aside: Path) -> None:
+    """`aside` as a copy of `path`; FileExistsError when `aside` exists, FileNotFoundError when `path` is gone."""
+    try:
+        os.link(path, aside)
+        return
+    except (FileExistsError, FileNotFoundError):
+        raise
+    except OSError:  # no hard links on this file system
+        pass
+    with open(path, 'rb') as source, open(aside, 'xb') as target:
+        shutil.copyfileobj(source, target)
+
+
+def _read_cache(path: Path, names):
+    """(sim, None) or (None, why it is unusable). An OSError (missing, unreadable, a directory) is raised."""
+    with open(path, 'rb') as handle:  # an I/O failure is not a bad archive: raised, the file untouched
+        handle.read(1)
+    try:
+        sim = rebound.Simulation(str(path))
+    except RuntimeError as error:  # REBOUND's own refusal of the archive (REBOUND 4, damaged)
+        return None, error
+    if names is not None:
+        problem = _layout_problem(sim, names)
+        if problem:
+            return None, problem
+    return sim, None
+
+
+def load_solar_cache(path: Path, names=None):
+    """The cached solar system, or None when it cannot be used: REBOUND cannot read it (a cache written by REBOUND 4,
+    i.e. resonances 1.1.0 and earlier, or a damaged one) or it is not the engine's system `names` (`_layout_problem`).
+    Such a file is read once more (another process may have replaced it) and then moved aside (`_move_aside`); the
+    caller builds the system again from Horizons at the same date. A file that cannot be opened (an I/O or encoding
+    error) is not touched: the error is raised; a file that is gone is a cache miss."""
+    try:
+        sim, problem = _read_cache(path, names)
+    except FileNotFoundError:  # moved aside by another process meanwhile: a cache miss
+        return None
+    if sim is None:
+        try:  # another process may have replaced or moved it meanwhile
+            sim, problem = _read_cache(path, names)
+        except FileNotFoundError:
+            sim, problem = None, None
+        if sim is None:
+            if problem is not None:
+                _move_aside(path, problem)
+            return None
+    logger.info(f"Loading solar system from cache: {path}")
+    return sim
 
 
 class IntegrationEngine:
@@ -87,8 +230,8 @@ class IntegrationEngine:
     def create_solar_system_with_moon(self, force=False):
         """Create or load the Solar System with a separate Moon.
 
-        Sun, Mercury, Venus, Earth = the geocentre (Horizons 399, hash 'Earth'), Mars..Neptune, Pluto,
-        then the Moon (Horizons 301, hash 'Moon') last, so the planets keep their indices. Earth and Moon
+        Sun, Mercury, Venus, Earth = the geocentre (Horizons 399, name 'Earth'), Mars..Neptune, Pluto,
+        then the Moon (Horizons 301, name 'Moon') last, so the planets keep their indices. Earth and Moon
         together have the mass and the centre of mass of the barycentre that `create_solar_system` uses.
         Only ias15 is accepted (`check_integrator_with_moon`). A direct call also turns
         `config.solar_system_moon` on, so batch workers, simulation.json and the resume hash describe the
@@ -103,17 +246,25 @@ class IntegrationEngine:
         solar_file = Path(filename)
         self.massive_bodies = list(names)
 
-        if solar_file.exists() and not force:
-            logger.info(f"Loading solar system from cache: {solar_file}")
-            self.sim = rebound.Simulation(str(solar_file))
-            return
+        if solar_file.exists():
+            # force=True refetches, but an unreadable old cache is still moved aside first, never overwritten
+            self.sim = load_solar_cache(solar_file, names)
+            if self.sim is not None and not force:
+                return
 
         self.sim = rebound.Simulation()
         logger.info(f"Creating new solar system simulation. Date = {self.config.date.isoformat()}")
         with horizons_tls():
             for name in names:
-                self.sim.add(horizons_ids.get(name, name), date=self.config.date, hash=name)
-        self.sim.save_to_file(str(solar_file))
+                self.sim.add(horizons_ids.get(name, name), date=self.config.date)
+                # REBOUND 5 names a Horizons particle by Horizons' own name ('Jupiter Barycenter') and refuses name=
+                self.sim.particles[-1].name = name
+        # A new file, never appended to: REBOUND 5 can restore the names of an archive written several times wrongly
+        # (mmr.io.solar_system_longitudes); os.replace also keeps a reader from seeing a half-written file.
+        solar_file.parent.mkdir(parents=True, exist_ok=True)
+        partial = solar_file.with_name(f'{solar_file.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp')
+        self.sim.save_to_file(str(partial))
+        os.replace(partial, solar_file)
 
     def _solar_system_filename(self, moon=False) -> str:
         """Generate filename for solar system cache: solar-<timestamp>.bin, or solar-moon-<timestamp>.bin."""
@@ -130,19 +281,19 @@ class IntegrationEngine:
         """
         if MOON in self.massive_bodies:
             check_integrator_with_moon(self.config.integrator)
-        self.sim.integrator = self.config.integrator
+        set_integrator(self.sim, self.config.integrator)
         self.sim.dt = self.config.dt
         self.sim.N_active = len(self.massive_bodies) if N_active is None else N_active
 
         # Unset safe_mode: WHFast 0 (its corrector would otherwise run at every step), SABA 1. Both are what
         # earlier versions used, so their runs are reproduced bit for bit; 0 and 1 differ at round-off.
         safe_mode = self.config.integration_safe_mode
-        if 'whfast' == self.config.integrator.lower():
-            self.sim.ri_whfast.safe_mode = 0 if safe_mode is None else safe_mode
+        if integrator_name(self.config.integrator) == 'whfast':
+            self.sim.integrator.safe_mode = 0 if safe_mode is None else safe_mode
             if self.config.integration_corrector is not None:
-                self.sim.ri_whfast.corrector = self.config.integration_corrector
-        elif 'SABA' in self.config.integrator:
-            self.sim.ri_saba.safe_mode = 1 if safe_mode is None else safe_mode
+                self.sim.integrator.corrector = self.config.integration_corrector
+        elif is_saba(self.config.integrator):
+            self.sim.integrator.safe_mode = 1 if safe_mode is None else safe_mode
 
         self.sim.move_to_com()
 
