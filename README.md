@@ -14,6 +14,10 @@ For more information, [read the documentation](https://smirik.github.io/resonanc
 
 Working with a coding agent? `resonances skill install` puts the package's agent skill (how to set up runs and read the verdicts) into `.claude/skills/` of your project ([Using the package with AI agents](https://smirik.github.io/resonances/agents/)).
 
+## What's new in 1.2.0
+
+The package now runs on REBOUND 5.1 (`rebound>=5.1.1,<5.2`) with every other dependency at its latest version. The integrator names and options are the same as before. Solar-system caches written by 1.1.0 and earlier cannot be read by REBOUND 5: they are renamed to `<file>.unreadable` and the planets are fetched again from Horizons at the same date. Integrations are not bit-identical to REBOUND 4 (round-off grows to ~3·10⁻⁶ AU after 2 kyr), so chaotic orbits diverge from runs made with 1.1.0; the verdicts of the classification benchmark are unchanged. See [CHANGELOG.md](https://github.com/smirik/resonances/blob/main/CHANGELOG.md).
+
 ## What's new in 1.1.0
 
 The saved elements and every angle are now read in the hierarchical (Jacobi) frame by default (`ELEMENTS_FRAME`; `heliocentric` reproduces earlier runs, and a run saved before 1.1.0 without the frame is refused on restore). MMR arguments may carry node (Ω) terms (`3J-1+0+0-1-1`). A two-body mean-motion angle is also read in the moving well of its resonance: the stays between crossings of the well's outer barrier, tested against the theory's loop, lift or reject episodes, so a slow circulation near the separatrix is no longer taken for a libration. See [CHANGELOG.md](https://github.com/smirik/resonances/blob/main/CHANGELOG.md) for the full list.

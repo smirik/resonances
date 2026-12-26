@@ -4,7 +4,7 @@ All notable changes to `resonances` are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-26
 
 ### Changed
 
@@ -14,8 +14,8 @@ All notable changes to `resonances` are listed here. The format follows
   select the same method; options set on `sim.integration_engine.sim.integrator` before `run()` (IAS15's `epsilon`,
   ...) are kept, as before. Particles are named (`name=`) instead of hashed; a numeric body name becomes a string.
 - The solar-system cache is written as a new file (a temporary file, then renamed), never appended to, and read by
-  position: REBOUND 5 can restore particle names wrongly (an appended archive, or a read in the process that wrote
-  the file). Each position is checked from the states (the planet's distance and mass, the Moon beside the Earth,
+  position: REBOUND 5 can restore particle names wrongly (seen when the file is read in the process that wrote
+  it). Each position is checked from the states (the planet's distance and mass, the Moon beside the Earth,
   finite states, the units and epoch); a cache that fails is moved aside and fetched again, and the MMR catalogue reads no
   longitudes from it and logs a warning. Integrator names are compared without spaces or case everywhere (dry-run
   and orbit warnings included), and the WHFast shortcuts count as fixed-step.
@@ -369,6 +369,7 @@ Code and scripts written for 0.5.x must be updated for these changes:
 
 See "Changes before 1.0.0" in the [README](https://github.com/smirik/resonances#changes-before-100).
 
+[1.2.0]: https://github.com/smirik/resonances/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/smirik/resonances/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/smirik/resonances/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/smirik/resonances/compare/v0.5.0...v1.0.0

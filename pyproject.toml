@@ -1,6 +1,6 @@
 [project]
 name = "resonances"
-version = "1.1.0"
+version = "1.2.0"
 description = "Identification of mean-motion, secular and Lidov-Kozai resonances of small bodies"
 authors = [{ name = "Evgeny Smirnov", email = "smirik@gmail.com" }]
 license = { text = "MIT" }
